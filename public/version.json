@@ -1,5 +1,5 @@
 {
-  "version": "5.29.0",
-  "buildTime": "2026-11-27T10:21:00Z",
-  "release": "auto-hide-setup-card-after-install-and-alerts-v5.29.0"
+  "version": "5.30.0",
+  "buildTime": "2026-11-27T10:36:00Z",
+  "release": "fix-noella-session-persistence-across-reloads-v5.30.0"
 }

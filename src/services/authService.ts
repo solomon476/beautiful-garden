@@ -100,7 +100,26 @@ class AuthService {
   private initialized = false;
 
   constructor() {
+    this.restoreLocalSessionSync();
     this.init();
+  }
+
+  private restoreLocalSessionSync(): void {
+    if (typeof window === 'undefined') return;
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_SESSION) || sessionStorage.getItem(STORAGE_KEY_SESSION);
+      if (raw) {
+        const session: AuthSession = JSON.parse(raw);
+        if (session && session.expiresAt > Date.now() && session.user) {
+          const canonicalUsername = session.user.username === 'solomon' ? 'solomon' : 'noella';
+          this.activeUser = AUTHORIZED_PROFILES[canonicalUsername];
+        } else {
+          this.clearLocalSession();
+        }
+      }
+    } catch {
+      this.clearLocalSession();
+    }
   }
 
   public async init(): Promise<UserProfile | null> {
@@ -123,10 +142,10 @@ class AuthService {
         }
 
         // Listen for live Supabase Auth changes
-        supabase.auth.onAuthStateChange((_event, session) => {
-          if (!session?.user) {
+        supabase.auth.onAuthStateChange((event, session) => {
+          if (event === 'SIGNED_OUT') {
             this.activeUser = null;
-          } else {
+          } else if (session?.user) {
             const email = session.user.email?.toLowerCase() || '';
             const metaUsername = (session.user.user_metadata?.username || '').toLowerCase();
             if (email.includes('solomon') || metaUsername === 'solomon') {
@@ -269,6 +288,13 @@ class AuthService {
           console.warn('Supabase sign-in error:', error.message);
         } else if (data?.user) {
           this.activeUser = targetProfile;
+          const duration = rememberMe ? 30 * 24 * 60 * 60 * 1000 : 24 * 60 * 60 * 1000;
+          const serialized = JSON.stringify({
+            token: data.session?.access_token || 'pt_supabase_' + Date.now(),
+            user: targetProfile,
+            expiresAt: Date.now() + duration,
+          });
+          setAuthItem(STORAGE_KEY_SESSION, serialized);
           this.notifyListeners();
           return { success: true, user: targetProfile };
         }
