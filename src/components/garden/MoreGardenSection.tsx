@@ -13,8 +13,27 @@ import {
   KeyRound,
   ShieldCheck,
   RotateCw,
+  Download,
+  Bell,
+  Share2,
+  Copy,
+  Check,
+  Send,
+  Smartphone,
 } from 'lucide-react';
 import { forceAppSync } from '../../utils/appSync';
+import {
+  subscribePwaState,
+  getPwaStateSnapshot,
+  promptNativeInstall,
+  requestPhoneAlertPermission,
+  dispatchLocalAlert,
+  getPartnerInviteDetails,
+  sharePartnerInvite,
+  copyPartnerInvite,
+  getWhatsAppInviteUrl,
+  type PwaStateSnapshot,
+} from '../../utils/pwaSetup';
 import { soundEngine } from '../../utils/audio';
 import { authService } from '../../services/authService';
 import type { UserProfile } from '../../types/garden';
@@ -36,19 +55,71 @@ export const MoreGardenSection: React.FC<MoreGardenSectionProps> = ({
   const [isChangePhotoOpen, setIsChangePhotoOpen] = useState(false);
   const [isChangePasscodeOpen, setIsChangePasscodeOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [pwaState, setPwaState] = useState<PwaStateSnapshot>(() => getPwaStateSnapshot());
+  const [showInstallGuide, setShowInstallGuide] = useState(false);
+  const [copiedInvite, setCopiedInvite] = useState(false);
+  const [alertFeedback, setAlertFeedback] = useState<string | null>(null);
 
   useEffect(() => {
     setCurrentUser(authService.getCurrentUser());
     const unsub = authService.subscribeUser((u) => {
       setCurrentUser(u);
     });
+    const unsubPwa = subscribePwaState(setPwaState);
     const handleAvatarUpdate = () => setCurrentUser(authService.getCurrentUser());
     window.addEventListener('garden-profile-updated', handleAvatarUpdate);
     return () => {
       unsub();
+      unsubPwa();
       window.removeEventListener('garden-profile-updated', handleAvatarUpdate);
     };
   }, []);
+
+  const partnerInvite = getPartnerInviteDetails(currentUser.username);
+  const whatsappInviteUrl = getWhatsAppInviteUrl(currentUser.username);
+
+  const handleInstallPhoneApp = async () => {
+    const res = await promptNativeInstall();
+    if (res === 'unavailable') {
+      setShowInstallGuide((prev) => !prev);
+    }
+  };
+
+  const handlePhoneAlertSetup = async () => {
+    if (pwaState.notificationPermission === 'granted') {
+      soundEngine.playChime(587.33, 1.0, 0.08);
+      await dispatchLocalAlert(
+        'Perfect Time 🌷 Test Alert',
+        `Alerts are working on your phone for ${currentUser.displayName}!`
+      );
+      setAlertFeedback('Test alert sent to your phone!');
+      setTimeout(() => setAlertFeedback(null), 3000);
+      return;
+    }
+
+    const perm = await requestPhoneAlertPermission();
+    if (perm === 'denied') {
+      setAlertFeedback('Blocked in browser settings — allow Notifications for this site in Chrome/Safari settings.');
+    }
+  };
+
+  const handleCopyInviteLink = async () => {
+    soundEngine.playSparkle();
+    const ok = await copyPartnerInvite(currentUser.username, 'link');
+    if (ok) {
+      setCopiedInvite(true);
+      setTimeout(() => setCopiedInvite(false), 2500);
+    }
+  };
+
+  const handleNativeShareInvite = async () => {
+    soundEngine.playSparkle();
+    const res = await sharePartnerInvite(currentUser.username);
+    if (res === 'copied') {
+      setCopiedInvite(true);
+      setTimeout(() => setCopiedInvite(false), 2500);
+    }
+  };
 
   const moreFeatures = [
     { id: 'petals', label: 'Petal Notes', icon: Sparkles, desc: 'Whispers of love & thoughts' },
@@ -141,7 +212,7 @@ export const MoreGardenSection: React.FC<MoreGardenSectionProps> = ({
       </div>
 
       {/* App Version & 1-Tap Sync Card */}
-      <div className="p-4 rounded-2xl bg-purple-950/40 border border-purple-400/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg my-4">
+      <div className={styles.syncCard}>
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-pink-500/20 border border-pink-400/30 flex items-center justify-center text-pink-300 shrink-0">
             <RotateCw className="w-5 h-5 text-pink-300" />
@@ -149,7 +220,7 @@ export const MoreGardenSection: React.FC<MoreGardenSectionProps> = ({
           <div>
             <h4 className="text-sm font-bold text-white flex items-center gap-1.5 flex-wrap">
               <span>Sanctuary Sync & Updates</span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-pink-500/30 text-pink-200 border border-pink-400/40 font-mono">v5.25.0</span>
+              <span className={styles.hubBadge}>v5.27.0</span>
             </h4>
             <p className="text-xs text-pink-200/70">
               Tap anytime to force-refresh & clear mobile cache immediately
@@ -162,10 +233,153 @@ export const MoreGardenSection: React.FC<MoreGardenSectionProps> = ({
             soundEngine.playSparkle();
             forceAppSync();
           }}
-          className="self-end sm:self-center px-4 py-2 rounded-full bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-400 hover:to-purple-500 text-white font-semibold text-xs shadow-md shadow-pink-500/25 active:scale-95 transition-all shrink-0 cursor-pointer"
+          className={styles.syncBtn}
         >
           Sync Now 🔄
         </button>
+      </div>
+
+      {/* Phone App Install, Alerts & 2-User Partner Invite Hub */}
+      <div className={styles.shareHubCard}>
+        <div className={styles.shareHubHeader}>
+          <div className={styles.shareHubLead}>
+            <img
+              src="/icon-192.png"
+              alt="Perfect Time App"
+              className={styles.hubAppIcon}
+            />
+            <div>
+              <h4 className={styles.hubTitle}>
+                <span>Phone App & 2-User Setup</span>
+                <span className={styles.hubBadge}>Solomon & Noella</span>
+              </h4>
+              <p className={styles.hubSubtitle}>
+                Install on this phone, verify lock screen alerts, or send the personal invite link to {partnerInvite.partnerShortName}.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className={styles.hubGrid}>
+          {/* Install / Reinstall on This Phone */}
+          <div className={styles.hubActionBox}>
+            <div className={styles.hubBoxLabel}>
+              <span>This Phone (App Mode)</span>
+              {pwaState.isStandalone && <span className={styles.hubStatusOk}>Installed ✓</span>}
+            </div>
+            {pwaState.isStandalone ? (
+              <p className={styles.hubSubtitle}>
+                You are already using Perfect Time in full-screen app mode ✨
+              </p>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={handleInstallPhoneApp}
+                  className={styles.hubActionBtn}
+                >
+                  {pwaState.canOneTapInstall ? (
+                    <>
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Install / Reinstall App ✨</span>
+                    </>
+                  ) : (
+                    <>
+                      <Smartphone className="w-3.5 h-3.5" />
+                      <span>{showInstallGuide ? 'Hide Install Steps' : 'How to Install App on Phone'}</span>
+                    </>
+                  )}
+                </button>
+                {showInstallGuide && (
+                  <div className={styles.guideSteps}>
+                    {pwaState.env.isIos
+                      ? 'On iPhone Safari: tap Share ⎋ → "Add to Home Screen".'
+                      : 'On Android Chrome: tap the ⋮ menu (top right) → "Add to Home screen" or "Install app".'}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          {/* Lock Screen Alerts */}
+          <div className={styles.hubActionBox}>
+            <div className={styles.hubBoxLabel}>
+              <span>Lock Screen Alerts</span>
+              {pwaState.notificationPermission === 'granted' && (
+                <span className={styles.hubStatusOk}>Active 🔔</span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={handlePhoneAlertSetup}
+              className={
+                pwaState.notificationPermission === 'granted'
+                  ? styles.hubSecondaryBtn
+                  : styles.hubActionBtn
+              }
+            >
+              <Bell className="w-3.5 h-3.5" />
+              <span>
+                {pwaState.notificationPermission === 'granted'
+                  ? 'Send Test Phone Alert 🔔'
+                  : 'Turn On Phone Alerts ♡'}
+              </span>
+            </button>
+            {alertFeedback && <p className={styles.hubSubtitle}>{alertFeedback}</p>}
+          </div>
+        </div>
+
+        {/* Send App to Partner Card */}
+        <div className={styles.partnerInviteBox}>
+          <div className={styles.partnerHeaderRow}>
+            <img
+              src={partnerInvite.partnerProfile.avatarUrl}
+              alt={partnerInvite.partnerProfile.displayName}
+              className={styles.partnerMiniAvatar}
+            />
+            <div>
+              <div className={styles.hubBoxLabel}>
+                <span>Send App to {partnerInvite.partnerProfile.displayName}</span>
+              </div>
+              <p className={styles.hubSubtitle}>
+                This personal link opens straight to {partnerInvite.partnerShortName}’s phone install & login screen.
+              </p>
+            </div>
+          </div>
+
+          <div className={styles.inviteUrlBar}>{partnerInvite.inviteUrl}</div>
+
+          <div className={styles.shareBtnsRow}>
+            <a
+              href={whatsappInviteUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => soundEngine.playSparkle()}
+              className={`${styles.hubSecondaryBtn} ${styles.shareBtnFlex} ${styles.whatsappBtn}`}
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>Send on WhatsApp</span>
+            </a>
+
+            <button
+              type="button"
+              onClick={handleNativeShareInvite}
+              className={`${styles.hubActionBtn} ${styles.shareBtnFlex}`}
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              <span>Share App Link</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleCopyInviteLink}
+              className={`${styles.hubSecondaryBtn} ${styles.shareBtnFlex}`}
+            >
+              {copiedInvite ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Copy className="w-3.5 h-3.5" />}
+              <span>{copiedInvite ? 'Copied Link ✓' : 'Copy Invite Link'}</span>
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* 8 Features Grid */}

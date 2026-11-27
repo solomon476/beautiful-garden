@@ -166,8 +166,8 @@ function triggerSystemNotification(title: string, body: string, targetTab?: stri
   const url = window.location.origin + (targetTab ? `/?tab=${targetTab}` : '');
   const options: NotificationOptions = {
     body,
-    icon: '/icon.svg',
-    badge: '/icon.svg',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
     data: { url },
   };
 

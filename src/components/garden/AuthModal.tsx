@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Sparkles, Lock, KeyRound, Eye, EyeOff, ShieldCheck, Heart } from 'lucide-react';
 import { authService, AUTHORIZED_PROFILES } from '../../services/authService';
 import type { UserProfile } from '../../types/garden';
 import { soundEngine } from '../../utils/audio';
+import { clearRememberedInviteUser } from '../../utils/pwaSetup';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -23,6 +24,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen && initialUser) {
+      setSelectedUser(initialUser);
+      setErrorMessage(null);
+    }
+  }, [isOpen, initialUser]);
 
   if (!isOpen) return null;
 
@@ -50,6 +58,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
       if (result.success && result.user) {
         soundEngine.playChime(659.25, 1.2, 0.08);
+        clearRememberedInviteUser();
         onSuccess(result.user);
         onClose();
       } else {

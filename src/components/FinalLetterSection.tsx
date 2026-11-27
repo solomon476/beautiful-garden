@@ -3,6 +3,12 @@ import { Mail, Heart, Sparkles, Download, ArrowUp, Check } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { giftContent } from '../data/giftContent';
 import { soundEngine } from '../utils/audio';
+import {
+  subscribePwaState,
+  getPwaStateSnapshot,
+  promptNativeInstall,
+  type PwaStateSnapshot,
+} from '../utils/pwaSetup';
 
 interface FinalLetterSectionProps {
   onScrollToTop: () => void;
@@ -10,19 +16,11 @@ interface FinalLetterSectionProps {
 
 export const FinalLetterSection: React.FC<FinalLetterSectionProps> = ({ onScrollToTop }) => {
   const [isOpen, setIsOpen] = useState<boolean>(false);
-  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
-  const [isInstalled, setIsInstalled] = useState<boolean>(
-    () => typeof window !== 'undefined' && window.matchMedia('(display-mode: standalone)').matches
-  );
+  const [pwaState, setPwaState] = useState<PwaStateSnapshot>(() => getPwaStateSnapshot());
+  const [showInstallHint, setShowInstallHint] = useState<boolean>(false);
 
   useEffect(() => {
-    const handleBeforeInstall = (e: Event) => {
-      e.preventDefault();
-      setDeferredPrompt(e);
-    };
-
-    window.addEventListener('beforeinstallprompt', handleBeforeInstall);
-    return () => window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
+    return subscribePwaState(setPwaState);
   }, []);
 
   const handleOpenLetter = () => {
@@ -37,17 +35,9 @@ export const FinalLetterSection: React.FC<FinalLetterSectionProps> = ({ onScroll
   };
 
   const handleInstallApp = async () => {
-    if (deferredPrompt) {
-      deferredPrompt.prompt();
-      const choiceResult = await deferredPrompt.userChoice;
-      if (choiceResult.outcome === 'accepted') {
-        setIsInstalled(true);
-      }
-      setDeferredPrompt(null);
-    } else {
-      alert(
-        'To install this garden to your phone:\n\n• On iPhone: Tap the Share button in Safari, then choose "Add to Home Screen".\n• On Android: Tap the 3 dots in Chrome, then choose "Install App" or "Add to Home screen".'
-      );
+    const res = await promptNativeInstall();
+    if (res === 'unavailable') {
+      setShowInstallHint((prev) => !prev);
     }
   };
 
@@ -140,7 +130,7 @@ export const FinalLetterSection: React.FC<FinalLetterSectionProps> = ({ onScroll
               onClick={handleInstallApp}
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-pink-500 to-rose-500 text-white font-medium text-xs uppercase tracking-wider shadow-lg shadow-pink-500/25 hover:shadow-pink-500/40 hover:scale-105 active:scale-95 transition-all"
             >
-              {isInstalled ? (
+              {pwaState.isStandalone ? (
                 <>
                   <Check className="w-4 h-4" />
                   <span>Installed on Home Screen</span>
@@ -161,6 +151,14 @@ export const FinalLetterSection: React.FC<FinalLetterSectionProps> = ({ onScroll
               <span>Back to Garden Top</span>
             </button>
           </div>
+
+          {showInstallHint && !pwaState.isStandalone && (
+            <div className="mt-4 max-w-md mx-auto p-3.5 rounded-2xl bg-slate-900/90 border border-pink-400/35 text-xs text-pink-100 leading-relaxed">
+              {pwaState.env.isIos
+                ? 'On iPhone Safari: tap Share ⎋ at the bottom, then choose "Add to Home Screen".'
+                : 'On Android Chrome: tap the ⋮ menu in the top right, then choose "Install app" or "Add to Home screen".'}
+            </div>
+          )}
         </div>
       )}
     </section>

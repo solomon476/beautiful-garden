@@ -10,7 +10,9 @@ import { FinalLetterSection } from './components/FinalLetterSection';
 import { OurGardenModal } from './components/garden/OurGardenModal';
 import { MobileBottomNav } from './components/garden/MobileBottomNav';
 import { LiveNotificationToast } from './components/garden/LiveNotificationToast';
-import { PwaInstallPrompt } from './components/garden/PwaInstallPrompt';
+import { AuthModal } from './components/garden/AuthModal';
+import { authService } from './services/authService';
+import { syncInviteParamFromUrl, type InviteUserKey } from './utils/pwaSetup';
 import { giftContent } from './data/giftContent';
 import { Sparkles } from 'lucide-react';
 
@@ -18,9 +20,26 @@ export const App: React.FC = () => {
   const [activeSection, setActiveSection] = useState<string>('welcome');
   const [isOurGardenOpen, setIsOurGardenOpen] = useState<boolean>(false);
   const [gardenInitialTab, setGardenInitialTab] = useState<any>('garden');
+  const [invitedUser, setInvitedUser] = useState<InviteUserKey | null>(() => syncInviteParamFromUrl());
+  const [currentUser, setCurrentUser] = useState(() => authService.getCurrentUser());
+  const [isAuthenticated, setIsAuthenticated] = useState(() => authService.isAuthenticated());
+  const [inviteAuthTarget, setInviteAuthTarget] = useState<InviteUserKey | null>(null);
+  const [isInviteAuthOpen, setIsInviteAuthOpen] = useState(false);
+
+  useEffect(() => {
+    const unsub = authService.subscribeUser((user) => {
+      setCurrentUser(user);
+      setIsAuthenticated(authService.isAuthenticated());
+    });
+    return unsub;
+  }, []);
 
   useEffect(() => {
     try {
+      const detectedInvite = syncInviteParamFromUrl();
+      if (detectedInvite) {
+        setInvitedUser(detectedInvite);
+      }
       const params = new URLSearchParams(window.location.search);
       const tabParam = params.get('tab');
       if (tabParam) {
@@ -112,7 +131,16 @@ export const App: React.FC = () => {
       {/* Main Experience Stream */}
       <main className="relative z-10 flex-grow pb-24 sm:pb-16">
         {/* Step 1: The Welcome Portal */}
-        <WelcomeScreen onEnter={() => scrollToSection('timing')} />
+        <WelcomeScreen
+          onEnter={() => scrollToSection('timing')}
+          invitedUser={invitedUser}
+          currentUsername={currentUser.username}
+          isAuthenticated={isAuthenticated}
+          onUnlockInvitedUser={(target) => {
+            setInviteAuthTarget(target);
+            setIsInviteAuthOpen(true);
+          }}
+        />
 
         {/* Step 2: Timing Section — Journal Message */}
         <TimingSection />
@@ -185,8 +213,16 @@ export const App: React.FC = () => {
         />
       )}
 
-      {/* PWA Home Screen Install & Lock Screen Alerts Prompt */}
-      <PwaInstallPrompt />
+      {/* Auth Modal for Invited Partner Onboarding */}
+      <AuthModal
+        isOpen={isInviteAuthOpen}
+        initialUser={inviteAuthTarget || invitedUser || 'noella'}
+        onClose={() => setIsInviteAuthOpen(false)}
+        onSuccess={() => {
+          setIsInviteAuthOpen(false);
+          setInvitedUser(null);
+        }}
+      />
     </div>
   );
 };

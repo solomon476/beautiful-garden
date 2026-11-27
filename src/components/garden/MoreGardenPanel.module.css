@@ -437,3 +437,267 @@
   }
 }
 
+/* Sync Card & 2-User App Setup / Partner Share Hub */
+.syncCard {
+  padding: 15px 16px;
+  margin-bottom: 16px;
+  border: 1px solid rgba(192, 132, 252, 0.28);
+  border-radius: 18px;
+  background: linear-gradient(125deg, rgba(38, 12, 64, 0.72), rgba(22, 8, 42, 0.86));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+}
+
+@media (min-width: 640px) {
+  .syncCard {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.syncBtn {
+  align-self: flex-end;
+  padding: 9px 16px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #ec4899, #9333ea);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(236, 72, 153, 0.25);
+  transition: transform 0.15s ease, opacity 0.15s ease;
+  flex-shrink: 0;
+}
+
+.syncBtn:active {
+  transform: scale(0.96);
+}
+
+@media (min-width: 640px) {
+  .syncBtn {
+    align-self: center;
+  }
+}
+
+.shareHubCard {
+  padding: 16px;
+  margin-bottom: 18px;
+  border: 1px solid rgba(244, 114, 182, 0.36);
+  border-radius: 20px;
+  background: linear-gradient(140deg, rgba(29, 10, 52, 0.9), rgba(14, 7, 30, 0.95));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.shareHubHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.shareHubLead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.hubAppIcon {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  border-radius: 12px;
+  border: 1px solid rgba(244, 114, 182, 0.5);
+  object-fit: cover;
+  display: block;
+}
+
+.hubTitle {
+  margin: 0;
+  font-family: 'Playfair Display', serif;
+  font-size: 15px;
+  font-weight: 700;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hubBadge {
+  font-family: ui-monospace, monospace;
+  font-size: 10px;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: rgba(236, 72, 153, 0.2);
+  color: #fbcfe8;
+  border: 1px solid rgba(244, 114, 182, 0.4);
+}
+
+.hubSubtitle {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  color: #d6b8e8;
+  line-height: 1.35;
+}
+
+.hubGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 640px) {
+  .hubGrid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.hubActionBox {
+  padding: 12px;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(238, 137, 255, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hubBoxLabel {
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.hubStatusOk {
+  font-family: ui-monospace, monospace;
+  font-size: 10px;
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  border-radius: 9999px;
+  padding: 2px 8px;
+}
+
+.hubActionBtn {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #ec4899, #9333ea);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.hubActionBtn:active {
+  transform: scale(0.97);
+}
+
+.hubSecondaryBtn {
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(238, 137, 255, 0.35);
+  color: #fbcfe8;
+  font-size: 11.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 0.2s ease;
+}
+
+.hubSecondaryBtn:hover {
+  background: rgba(236, 72, 153, 0.18);
+}
+
+.partnerInviteBox {
+  padding: 13px;
+  border-radius: 15px;
+  background: linear-gradient(130deg, rgba(236, 72, 153, 0.13), rgba(147, 51, 234, 0.15));
+  border: 1px solid rgba(244, 114, 182, 0.36);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.partnerHeaderRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.partnerMiniAvatar {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  border-radius: 50%;
+  border: 1.5px solid #f472b6;
+  object-fit: cover;
+  display: block;
+}
+
+.inviteUrlBar {
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-family: ui-monospace, monospace;
+  font-size: 10.5px;
+  color: #fbcfe8;
+  word-break: break-all;
+  user-select: all;
+}
+
+.shareBtnsRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.shareBtnFlex {
+  flex: 1 1 118px;
+  white-space: nowrap;
+  font-size: 11px;
+  padding: 9px 10px;
+}
+
+.whatsappBtn {
+  background: linear-gradient(90deg, #10b981, #059669);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+.guideSteps {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 11px;
+  color: #e9d5ff;
+  line-height: 1.45;
+}
+
+

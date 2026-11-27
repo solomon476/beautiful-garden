@@ -2,12 +2,24 @@ import React from 'react';
 import { Sparkles, Heart, ChevronDown } from 'lucide-react';
 import { giftContent } from '../data/giftContent';
 import { soundEngine } from '../utils/audio';
+import { PwaInstallPrompt } from './garden/PwaInstallPrompt';
+import type { InviteUserKey } from '../utils/pwaSetup';
 
 interface WelcomeScreenProps {
   onEnter: () => void;
+  invitedUser?: InviteUserKey | null;
+  currentUsername?: string;
+  isAuthenticated?: boolean;
+  onUnlockInvitedUser?: (userKey: InviteUserKey) => void;
 }
 
-export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onEnter }) => {
+export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
+  onEnter,
+  invitedUser = null,
+  currentUsername = 'solomon',
+  isAuthenticated = false,
+  onUnlockInvitedUser,
+}) => {
   const handleEnterClick = async () => {
     // Initiate audio on direct user touch
     await soundEngine.start();
@@ -26,8 +38,8 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onEnter }) => {
   };
 
   return (
-    <section id="welcome" className="relative min-h-[92vh] flex flex-col items-center justify-center px-4 py-12 text-center z-10">
-      <div className="max-w-xl mx-auto flex flex-col items-center">
+    <section id="welcome" className="relative min-h-[calc(100vh-5rem)] flex flex-col items-center justify-center px-4 py-8 sm:py-12 text-center z-10">
+      <div className="max-w-xl mx-auto flex flex-col items-center w-full">
         {/* Intimate Badge */}
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-pink-500/15 border border-pink-400/30 text-pink-200 text-xs tracking-wider uppercase font-medium mb-6 backdrop-blur-md shadow-lg shadow-pink-500/10 animate-fade-in">
           <Sparkles className="w-3.5 h-3.5 text-pink-300 animate-spin" style={{ animationDuration: '6s' }} />
@@ -66,10 +78,18 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onEnter }) => {
         </p>
 
         {/* Down indicator */}
-        <div className="mt-16 flex flex-col items-center gap-1 text-slate-400/70 animate-bounce">
+        <div className="mt-8 sm:mt-14 flex flex-col items-center gap-1 text-slate-400/70 animate-bounce">
           <span className="text-[11px] uppercase tracking-widest font-mono">Explore Path</span>
           <ChevronDown className="w-4 h-4 text-pink-300" />
         </div>
+
+        {/* Non-overlapping Phone Install, Alerts & 2-User Invite Dock */}
+        <PwaInstallPrompt
+          invitedUser={invitedUser}
+          currentUsername={currentUsername}
+          isAuthenticated={isAuthenticated}
+          onUnlockInvitedUser={onUnlockInvitedUser}
+        />
       </div>
     </section>
   );
