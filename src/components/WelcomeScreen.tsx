@@ -3,7 +3,7 @@ import { Sparkles, Heart, ChevronDown } from 'lucide-react';
 import { giftContent } from '../data/giftContent';
 import { soundEngine } from '../utils/audio';
 import { PwaInstallPrompt } from './garden/PwaInstallPrompt';
-import type { InviteUserKey } from '../utils/pwaSetup';
+import { requestPhoneAlertPermission, type InviteUserKey } from '../utils/pwaSetup';
 
 interface WelcomeScreenProps {
   onEnter: () => void;
@@ -27,11 +27,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
 
     // Politely prompt for browser/system notifications on first user tap
     if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
-      try {
-        await Notification.requestPermission();
-      } catch {
-        // Ignore fallback
-      }
+      await requestPhoneAlertPermission();
     }
 
     onEnter();

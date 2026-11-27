@@ -55,7 +55,11 @@ export const PwaInstallPrompt: React.FC<PwaInstallPromptProps> = ({
 
   const handleInstall = async () => {
     const res = await promptNativeInstall();
-    if (res === 'unavailable' || res === 'dismissed') {
+    if (res === 'accepted') {
+      dismissInstallBanner();
+      setInstallDismissed(true);
+      setShowManualSteps(false);
+    } else if (res === 'unavailable' || res === 'dismissed') {
       setShowManualSteps(true);
     }
   };
@@ -63,7 +67,12 @@ export const PwaInstallPrompt: React.FC<PwaInstallPromptProps> = ({
   const handleEnableAlerts = async () => {
     const perm = await requestPhoneAlertPermission();
     if (perm === 'granted') {
+      dismissNotifBanner();
+      setNotifDismissed(true);
       setAlertStatusNote('Phone alerts are active 🔔');
+      setTimeout(() => {
+        setAlertStatusNote(null);
+      }, 1800);
     } else if (perm === 'denied') {
       setAlertStatusNote('Notifications are blocked in your browser. Tap the lock/tune icon in the address bar → Permissions → Allow.');
     } else if (perm === 'unsupported') {
