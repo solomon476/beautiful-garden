@@ -220,7 +220,7 @@ export const MoreGardenSection: React.FC<MoreGardenSectionProps> = ({
           <div>
             <h4 className="text-sm font-bold text-white flex items-center gap-1.5 flex-wrap">
               <span>Sanctuary Sync & Updates</span>
-              <span className={styles.hubBadge}>v5.35.0</span>
+              <span className={styles.hubBadge}>v5.35.1</span>
             </h4>
             <p className="text-xs text-pink-200/70">
               Tap anytime to force-refresh & clear mobile cache immediately

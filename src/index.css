@@ -1086,23 +1086,28 @@ button:hover { opacity: 0.95; }
   position: absolute;
   top: 6px;
   right: 6px;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px !important;
+  aspect-ratio: 1 / 1;
+  padding: 0;
   display: grid;
   place-items: center;
   border: 1px solid rgba(244, 114, 182, 0.55);
   border-radius: 50%;
-  background: rgba(24, 8, 44, 0.8);
+  background: rgba(20, 6, 36, 0.85);
   color: #fbcfe8;
   cursor: pointer;
   z-index: 5;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
   transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
 }
 
-.archive-card-favourite:hover {
-  transform: scale(1.12);
-  background: rgba(236, 72, 153, 0.5);
+.archive-card-favourite:hover,
+.archive-card-favourite:focus-visible {
+  transform: scale(1.08);
+  background: rgba(34, 10, 56, 0.96);
   border-color: rgba(244, 114, 182, 0.9);
 }
 
@@ -1200,16 +1205,19 @@ button:hover { opacity: 0.95; }
 }
 
 .archive-card-stat-btn {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 3px;
-  background: transparent;
-  border: none;
+  gap: 4px;
+  min-height: 28px !important;
+  background: rgba(244, 114, 182, 0.12);
+  border: 1px solid rgba(244, 114, 182, 0.28);
+  border-radius: 999px;
   color: inherit;
-  font-size: 10px;
+  font-size: 11px;
+  font-weight: 600;
   cursor: pointer;
-  padding: 0;
-  transition: transform 0.2s ease;
+  padding: 3px 9px;
+  transition: transform 0.2s ease, background 0.2s ease;
 }
 
 .archive-card-stat-btn:active {
