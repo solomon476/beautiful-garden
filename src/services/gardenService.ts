@@ -758,12 +758,14 @@ export const soundGardenService = {
       }
     }
 
+    const cleanArtist = song.artist?.trim() || 'Spotify Track';
+
     const entry: SongEntry = {
       id: `song-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       addedBy: user.id,
       addedByName: user.displayName,
       title: song.title.trim(),
-      artist: song.artist.trim(),
+      artist: cleanArtist,
       musicUrl: cleanMusicUrl,
       audioUrl: song.audioUrl,
       audioFileName: song.audioFileName,
@@ -777,7 +779,7 @@ export const soundGardenService = {
     };
 
     if (isLiveSupabaseConfigured && supabase) {
-      await supabase.from('songs').insert({
+      const { error } = await supabase.from('songs').insert({
         id: entry.id,
         added_by: user.id,
         title: entry.title,
@@ -785,9 +787,13 @@ export const soundGardenService = {
         music_url: song.audioUrl || cleanMusicUrl || '',
         message: entry.message,
         status: entry.status,
+        is_shared: true,
         cover_url: entry.coverUrl || null,
         reaction: entry.reaction || null,
       });
+      if (error) {
+        console.error('Supabase addSong insert error:', error);
+      }
     }
 
     const all = loadLocal<SongEntry[]>(STORAGE_KEYS.SONGS, DEFAULT_INITIAL_SONGS);

@@ -159,36 +159,51 @@ const listeners = new Set<() => void>();
 let realtimeChannel: any = null;
 let isChannelSubscribed = false;
 let realtimeSubscribersCount = 0;
+let activeRealtimeUserId: string | null = null;
+let lastVisibilitySyncAt = 0;
+let visibilityListenerAttached = false;
 
-function triggerSystemNotification(title: string, body: string, targetTab?: string): void {
-  if (typeof window === 'undefined' || !('Notification' in window) || Notification.permission !== 'granted') return;
+function triggerSystemNotification(
+  title: string,
+  body: string,
+  targetTab?: string,
+  tag?: string
+): void {
+  if (typeof window === 'undefined' || !('Notification' in window) || Notification.permission !== 'granted') {
+    return;
+  }
 
   const url = window.location.origin + (targetTab ? `/?tab=${targetTab}` : '');
   const options: NotificationOptions = {
     body,
     icon: '/icon-192.png',
     badge: '/icon-192.png',
+    tag: tag || `garden-${Date.now()}`,
     data: { url },
   };
 
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.ready
-      .then((reg) => {
-        reg.showNotification(title, options);
-      })
-      .catch(() => {
-        try {
-          new Notification(title, options);
-        } catch (e) {
-          console.warn('System notification fallback failed:', e);
-        }
-      });
-  } else {
+  const fallbackNotification = () => {
     try {
       new Notification(title, options);
     } catch (e) {
       console.warn('System notification fallback failed:', e);
     }
+  };
+
+  if ('serviceWorker' in navigator) {
+    // Race ready with a short timeout so PWA startup never hangs notifications silently
+    const swReadyWithTimeout = Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('SW ready timeout')), 1200)),
+    ]);
+
+    swReadyWithTimeout
+      .then((reg) => reg.showNotification(title, options))
+      .catch(() => {
+        fallbackNotification();
+      });
+  } else {
+    fallbackNotification();
   }
 }
 
@@ -226,6 +241,8 @@ export const notificationService = {
    * Initializes persistent Supabase Realtime broadcast and change stream
    */
   initRealtime(currentUserId: string): () => void {
+    activeRealtimeUserId = currentUserId;
+
     if (typeof window === 'undefined' || !isLiveSupabaseConfigured || !supabase) {
       return () => {};
     }
@@ -245,6 +262,20 @@ export const notificationService = {
       }
     };
 
+    if (!visibilityListenerAttached && typeof document !== 'undefined') {
+      visibilityListenerAttached = true;
+      document.addEventListener('visibilitychange', () => {
+        if (
+          document.visibilityState === 'visible' &&
+          activeRealtimeUserId &&
+          Date.now() - lastVisibilitySyncAt > 5000
+        ) {
+          lastVisibilitySyncAt = Date.now();
+          this.syncCloudNotifications(activeRealtimeUserId, true);
+        }
+      });
+    }
+
     if (realtimeChannel && isChannelSubscribed) {
       return cleanup;
     }
@@ -255,7 +286,8 @@ export const notificationService = {
       // 1. Listen for instant cross-device broadcast messages
       realtimeChannel.on('broadcast', { event: 'garden_notification' }, ({ payload }: any) => {
         if (!payload) return;
-        if (payload.recipientId === currentUserId) {
+        const targetUserId = activeRealtimeUserId || currentUserId;
+        if (payload.recipientId === targetUserId) {
           this.handleIncomingNotification(payload);
         }
       });
@@ -263,12 +295,13 @@ export const notificationService = {
       // 2. Listen for Postgres INSERT changes across all garden tables
       const handleDbChange = (_table: string, row: any) => {
         if (!row) return;
+        const targetUserId = activeRealtimeUserId || currentUserId;
         // Don't notify self for self-initiated rows
         const authorId = row.suggested_by || row.author_id || row.added_by || row.contributor_id || row.user_id;
-        if (authorId === currentUserId) return;
+        if (authorId === targetUserId) return;
 
-        // Sync cloud notifications to catch the new row
-        this.syncCloudNotifications(currentUserId);
+        // Sync cloud notifications and alert immediately for genuine new partner rows
+        this.syncCloudNotifications(targetUserId, true);
       };
 
       realtimeChannel
@@ -294,6 +327,8 @@ export const notificationService = {
       realtimeChannel.subscribe((status: string) => {
         if (status === 'SUBSCRIBED') {
           isChannelSubscribed = true;
+        } else if (status === 'CLOSED' || status === 'CHANNEL_ERROR') {
+          isChannelSubscribed = false;
         }
       });
 
@@ -347,7 +382,7 @@ export const notificationService = {
       }
 
       // Trigger browser/system banner if permitted
-      triggerSystemNotification(notif.title, notif.message, notif.targetTab);
+      triggerSystemNotification(notif.title, notif.message, notif.targetTab, notif.id);
 
       this.notifyListeners();
     }
@@ -357,7 +392,7 @@ export const notificationService = {
    * Synchronizes recent partner activities from Supabase into notifications
    * (Ensures offline / missed notifications are never lost!)
    */
-  async syncCloudNotifications(userId: string): Promise<void> {
+  async syncCloudNotifications(userId: string, triggerAlertsForFresh = false): Promise<void> {
     if (typeof window === 'undefined' || !isLiveSupabaseConfigured || !supabase) return;
 
     try {
@@ -583,6 +618,20 @@ export const notificationService = {
 
       // Merge cloud notifications with local ones and deduplicate
       const existing = loadNotifications();
+      const existingIds = new Set(existing.map((n) => n.id));
+      const existingFingerprints = new Set(
+        existing.map(
+          (n) =>
+            `${n.type || ''}-${n.senderId || ''}-${n.recipientId || ''}-${(n.title || '')
+              .toLowerCase()
+              .replace(/[^a-z0-9]/g, '')
+              .slice(0, 25)}-${(n.message || '')
+              .toLowerCase()
+              .replace(/[^a-z0-9]/g, '')
+              .slice(0, 45)}`
+        )
+      );
+
       const merged = deduplicateNotifications([...cloudNotifs, ...existing]);
 
       // Sort newest first
@@ -591,6 +640,41 @@ export const notificationService = {
 
       saveNotifications(merged);
       this.notifyListeners();
+
+      // Surface toast + OS banner for genuine brand-new partner items (from postgres_changes or recent arrival)
+      if (typeof window !== 'undefined' && cloudNotifs.length > 0) {
+        const nowMs = Date.now();
+        const freshPartnerNotifs = cloudNotifs
+          .filter((n) => {
+            if (existingIds.has(n.id) || n.isRead || n.senderId === userId) return false;
+            const fp = `${n.type || ''}-${n.senderId || ''}-${n.recipientId || ''}-${(n.title || '')
+              .toLowerCase()
+              .replace(/[^a-z0-9]/g, '')
+              .slice(0, 25)}-${(n.message || '')
+              .toLowerCase()
+              .replace(/[^a-z0-9]/g, '')
+              .slice(0, 45)}`;
+            if (existingFingerprints.has(fp)) return false;
+            const isRecent = nowMs - new Date(n.createdAt).getTime() < 15 * 60 * 1000;
+            return triggerAlertsForFresh || isRecent;
+          })
+          .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+        if (freshPartnerNotifs.length > 0) {
+          const newest = freshPartnerNotifs[0];
+          const alertKey = `pt_sys_alerted_${newest.id}`;
+          if (!sessionStorage.getItem(alertKey)) {
+            sessionStorage.setItem(alertKey, 'true');
+            try {
+              soundEngine.playChime(659.25, 1.0, 0.08);
+            } catch {
+              // Audio autoplay policy fallback
+            }
+            window.dispatchEvent(new CustomEvent('garden-toast-notification', { detail: newest }));
+            triggerSystemNotification(newest.title, newest.message, newest.targetTab, newest.id);
+          }
+        }
+      }
     } catch (err) {
       console.warn('Syncing cloud notifications error:', err);
     }
@@ -644,20 +728,38 @@ export const notificationService = {
     if (typeof window !== 'undefined' && isLiveSupabaseConfigured && supabase) {
       try {
         const channel = realtimeChannel || supabase.channel('garden_notifications_stream');
-        channel.send({
-          type: 'broadcast',
-          event: 'garden_notification',
-          payload: notif,
-        }).catch((err: any) => {
-          console.warn('Realtime notification broadcast error:', err);
-        });
+        if (isChannelSubscribed && realtimeChannel) {
+          channel
+            .send({
+              type: 'broadcast',
+              event: 'garden_notification',
+              payload: notif,
+            })
+            .catch((err: any) => {
+              console.warn('Realtime notification broadcast error:', err);
+            });
+        } else if (typeof channel.httpSend === 'function') {
+          channel.httpSend('garden_notification', notif).catch((err: any) => {
+            console.warn('Realtime httpSend notification broadcast error:', err);
+          });
+        } else {
+          channel
+            .send({
+              type: 'broadcast',
+              event: 'garden_notification',
+              payload: notif,
+            })
+            .catch((err: any) => {
+              console.warn('Realtime notification broadcast error:', err);
+            });
+        }
       } catch (err) {
         console.warn('Failed to broadcast realtime notification:', err);
       }
     }
 
     // Trigger system notification if supported and granted
-    triggerSystemNotification(params.title, params.message, params.targetTab);
+    triggerSystemNotification(params.title, params.message, params.targetTab, notif.id);
   },
 
   markAsRead(id: string, userId?: string): void {

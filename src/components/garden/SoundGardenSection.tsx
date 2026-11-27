@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Music,
   ExternalLink,
@@ -25,6 +26,7 @@ import {
   MessageSquare,
   Maximize2,
   ChevronDown,
+  Bell,
 } from 'lucide-react';
 import { soundGardenService, authService } from '../../services/gardenService';
 import { notificationService } from '../../services/notificationService';
@@ -32,12 +34,18 @@ import type { SongEntry, SongStatus, UserProfile } from '../../types/garden';
 import { soundEngine } from '../../utils/audio';
 import { mediaStorage } from '../../utils/mediaStorage';
 import {
+  extractMusicUrl,
   isSpotifyUrl,
   openSpotifyApp,
   SpotifyIcon,
   getCleanSpotifyUrl,
   fetchSpotifyOEmbed,
 } from '../../utils/spotify';
+import {
+  getNotificationPermissionState,
+  requestPhoneAlertPermission,
+  subscribePwaState,
+} from '../../utils/pwaSetup';
 import { VoiceNoteRecorder } from './VoiceNoteRecorder';
 import { GardenAudioPlayer } from './GardenAudioPlayer';
 import styles from './SoundGardenSection.module.css';
@@ -72,6 +80,11 @@ export const SoundGardenSection: React.FC = () => {
   const [selectedSong, setSelectedSong] = useState<SongEntry | null>(null);
   const [likeNotificationToast, setLikeNotificationToast] = useState<string | null>(null);
   const [lastLikedSongId, setLastLikedSongId] = useState<string | null>(null);
+  const [notifPermission, setNotifPermission] = useState<NotificationPermission | 'unsupported'>(() =>
+    getNotificationPermissionState()
+  );
+  const [alertsStatusHint, setAlertsStatusHint] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
   const [likedSongIds, setLikedSongIds] = useState<Record<string, boolean>>(() => {
     try {
       const saved = localStorage.getItem('perfect_time_liked_songs');
@@ -122,13 +135,52 @@ export const SoundGardenSection: React.FC = () => {
       setCurrentUser(u);
       loadSongs();
     });
-    return unsubscribe;
+    const unsubPwa = subscribePwaState((snap) => {
+      setNotifPermission(snap.notificationPermission);
+    });
+    return () => {
+      unsubscribe();
+      unsubPwa();
+      if (toastTimerRef.current) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
   }, []);
+
+  const triggerConfirmationToast = (text: string, songId?: string, durationMs = 5000) => {
+    setLastLikedSongId(songId || null);
+    setLikeNotificationToast(text);
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setLikeNotificationToast(null);
+    }, durationMs);
+  };
+
+  const handleEnablePhoneAlerts = async () => {
+    const perm = await requestPhoneAlertPermission();
+    setNotifPermission(perm);
+    if (perm === 'granted') {
+      setAlertsStatusHint(null);
+      triggerConfirmationToast('🔔 Phone pop-up alerts are now ON!', undefined, 4000);
+    } else if (perm === 'denied') {
+      setAlertsStatusHint(
+        'Notifications are blocked in your browser. Open browser Site Settings / lock icon → Notifications → Allow.'
+      );
+    } else if (perm === 'unsupported') {
+      setAlertsStatusHint(
+        'This browser view does not support system notifications. Open in Chrome or add to Home Screen.'
+      );
+    } else {
+      setAlertsStatusHint('Prompt closed before allowing. Tap Enable Alerts again when ready.');
+    }
+  };
 
   const handleOpenAdd = () => {
     soundEngine.playSparkle();
     setTitle('');
-    setArtist(currentUser.displayName);
+    setArtist('');
     setMusicUrl('');
     setMessage('');
     setStatus('want_to_listen');
@@ -143,8 +195,9 @@ export const SoundGardenSection: React.FC = () => {
 
     if (typeof navigator !== 'undefined' && navigator.clipboard?.readText) {
       navigator.clipboard.readText().then((clip) => {
-        if (clip && isSpotifyUrl(clip)) {
-          handleMusicUrlChange(clip);
+        const extracted = extractMusicUrl(clip);
+        if (extracted && isSpotifyUrl(extracted)) {
+          handleMusicUrlChange(extracted);
         }
       }).catch(() => {});
     }
@@ -173,11 +226,15 @@ export const SoundGardenSection: React.FC = () => {
   };
 
   const handleMusicUrlChange = async (url: string) => {
-    setMusicUrl(url);
-    if (isSpotifyUrl(url)) {
+    setErrorMsg(null);
+    const extracted = extractMusicUrl(url);
+    const valueToStore = extracted || url;
+    setMusicUrl(valueToStore);
+
+    if (isSpotifyUrl(valueToStore)) {
       setSpotifyLoading(true);
       try {
-        const clean = getCleanSpotifyUrl(url);
+        const clean = getCleanSpotifyUrl(valueToStore);
         setMusicUrl(clean);
         const meta = await fetchSpotifyOEmbed(clean);
         if (meta) {
@@ -192,6 +249,8 @@ export const SoundGardenSection: React.FC = () => {
           if (meta.artist) {
             setArtist(meta.artist);
           }
+        } else {
+          setSpotifyDetected(null);
         }
       } catch (err) {
         console.warn('Spotify oEmbed parse notice:', err);
@@ -204,15 +263,22 @@ export const SoundGardenSection: React.FC = () => {
   };
 
   const handlePasteMusicUrl = async () => {
+    setErrorMsg(null);
     try {
       if (navigator.clipboard?.readText) {
         const text = await navigator.clipboard.readText();
-        if (text) {
-          handleMusicUrlChange(text.trim());
+        const cleaned = extractMusicUrl(text);
+        if (cleaned) {
+          await handleMusicUrlChange(cleaned);
+          return;
         }
+        setErrorMsg('Your clipboard is empty. Copy a link in Spotify first, then tap Paste.');
+        return;
       }
+      setErrorMsg('Tap inside the link box and long-press → Paste your link.');
     } catch (err) {
       console.warn('Clipboard read error', err);
+      setErrorMsg('Browser blocked auto-paste — tap inside the link box and long-press → Paste.');
     }
   };
 
@@ -247,11 +313,31 @@ export const SoundGardenSection: React.FC = () => {
 
   const handleSaveSong = async (e: React.FormEvent) => {
     e.preventDefault();
-    const resolvedTitle = title.trim() || spotifyDetected?.title?.trim() || '';
+    setErrorMsg(null);
+    const cleanedUrl = extractMusicUrl(musicUrl);
+
+    let metaTitle = spotifyDetected?.title?.trim();
+    let metaArtist = spotifyDetected?.artist?.trim();
+    let metaThumb = spotifyDetected?.thumbnail;
+
+    if (addMode === 'spotify' && cleanedUrl && isSpotifyUrl(cleanedUrl) && !metaTitle && !title.trim()) {
+      const quickMeta = await fetchSpotifyOEmbed(cleanedUrl);
+      if (quickMeta) {
+        metaTitle = quickMeta.title?.trim();
+        metaArtist = quickMeta.artist?.trim();
+        metaThumb = quickMeta.thumbnailUrl;
+      }
+    }
+
+    const resolvedTitle =
+      title.trim() ||
+      metaTitle ||
+      (addMode === 'spotify' && cleanedUrl ? 'Shared Spotify Track' : '');
+
     if (!resolvedTitle) {
       setErrorMsg(
         addMode === 'spotify'
-          ? 'Please paste a valid Spotify track link.'
+          ? 'Please paste a song link or enter the song title.'
           : 'Please enter a title for the song or voice note.'
       );
       return;
@@ -259,25 +345,35 @@ export const SoundGardenSection: React.FC = () => {
 
     const resolvedArtist =
       artist.trim() ||
-      spotifyDetected?.artist?.trim() ||
+      metaArtist ||
       (addMode === 'spotify' ? 'Spotify Track' : currentUser.displayName);
 
     try {
-      await soundGardenService.addSong({
+      const savedEntry = await soundGardenService.addSong({
         title: resolvedTitle,
         artist: resolvedArtist,
-        musicUrl: musicUrl.trim() || undefined,
+        musicUrl: cleanedUrl || undefined,
         audioUrl,
         audioFileName,
         isVoiceNote: addMode === 'record' || isVoiceNote,
         message,
         status,
-        coverUrl: spotifyDetected?.thumbnail || undefined,
+        coverUrl: metaThumb || undefined,
       });
 
       soundEngine.playChime(523.25, 1.2, 0.08);
       setIsAdding(false);
+      setNowPlayingIndex(0);
       await loadSongs();
+
+      const hasOsAlerts = getNotificationPermissionState() === 'granted';
+      triggerConfirmationToast(
+        hasOsAlerts
+          ? `🎵 Shared "${savedEntry.title}" with ${partner.displayName} ♡`
+          : `🎵 Shared "${savedEntry.title}" — Turn on Alerts above for phone pop-ups`,
+        savedEntry.id,
+        5500
+      );
     } catch (err: any) {
       setErrorMsg(err?.message || 'Could not save song recommendation.');
     }
@@ -351,9 +447,7 @@ export const SoundGardenSection: React.FC = () => {
       });
 
       // Immediate confirmation toast to self (matches Archive)
-      setLastLikedSongId(song.id);
-      setLikeNotificationToast(`❤️ You loved "${song.title}"! Tap to view 🎶`);
-      setTimeout(() => setLikeNotificationToast(null), 4000);
+      triggerConfirmationToast(`❤️ You loved "${song.title}"! Tap to view 🎶`, song.id, 4000);
     }
   };
 
@@ -526,45 +620,77 @@ export const SoundGardenSection: React.FC = () => {
 
   const handleSendStudio = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    setErrorMsg(null);
     soundEngine.playSparkle();
+
+    const cleanedStudioUrl = extractMusicUrl(musicUrl);
+    const hasCustomLink = Boolean(cleanedStudioUrl);
+
+    let metaTitle = spotifyDetected?.title?.trim();
+    let metaArtist = spotifyDetected?.artist?.trim();
+    let metaThumb = spotifyDetected?.thumbnail;
+
+    if (hasCustomLink && isSpotifyUrl(cleanedStudioUrl) && !metaTitle && !title.trim()) {
+      const quickMeta = await fetchSpotifyOEmbed(cleanedStudioUrl);
+      if (quickMeta) {
+        metaTitle = quickMeta.title?.trim();
+        metaArtist = quickMeta.artist?.trim();
+        metaThumb = quickMeta.thumbnailUrl;
+      }
+    }
 
     const resolvedTitle =
       title.trim() ||
-      spotifyDetected?.title?.trim() ||
+      metaTitle ||
       (studioTab === 'voice'
         ? `Voice Note for ${partner.displayName}`
+        : hasCustomLink
+        ? 'Shared Track'
         : currentNowPlaying?.title || 'Our Romantic Track');
 
     const resolvedArtist =
       artist.trim() ||
-      spotifyDetected?.artist?.trim() ||
+      metaArtist ||
       (studioTab === 'voice'
         ? currentUser.displayName
+        : hasCustomLink
+        ? 'Spotify Track'
         : currentNowPlaying?.artist || 'Spotify Track');
 
     try {
-      await soundGardenService.addSong({
+      const savedEntry = await soundGardenService.addSong({
         title: resolvedTitle,
         artist: resolvedArtist,
-        musicUrl: musicUrl.trim() || currentNowPlaying?.musicUrl || undefined,
+        musicUrl: cleanedStudioUrl || (isChangingSong ? undefined : currentNowPlaying?.musicUrl) || undefined,
         audioUrl,
         audioFileName,
         isVoiceNote: studioTab === 'voice' || studioTab === 'both' || isVoiceNote,
         message: message.trim() || undefined,
         status: 'want_to_listen',
-        coverUrl: spotifyDetected?.thumbnail || currentNowPlaying?.coverUrl || undefined,
+        coverUrl: metaThumb || (hasCustomLink ? undefined : currentNowPlaying?.coverUrl) || undefined,
       });
 
       soundEngine.playChime(523.25, 1.2, 0.08);
       setMessage('');
       setTitle('');
+      setArtist('');
       setMusicUrl('');
       setIsVoiceNote(false);
       setAudioUrl(undefined);
       setSpotifyDetected(null);
       setIsChangingSong(false);
       setIsAdding(false);
+      setNowPlayingIndex(0);
       await loadSongs();
+
+      const hasOsAlerts = getNotificationPermissionState() === 'granted';
+      triggerConfirmationToast(
+        hasOsAlerts
+          ? `🎵 Shared "${savedEntry.title}" with ${partner.displayName} ♡`
+          : `🎵 Shared "${savedEntry.title}" — Turn on Alerts above for phone pop-ups`,
+        savedEntry.id,
+        5500
+      );
     } catch (err: any) {
       setErrorMsg(err?.message || 'Could not send song.');
     }
@@ -610,23 +736,25 @@ export const SoundGardenSection: React.FC = () => {
 
   return (
     <div className={styles.soundGarden}>
-      {/* Realtime Like Confirmation Toast (Matches Archive Design & Tap Behavior) */}
-      {likeNotificationToast && (
-        <div
-          onClick={() => {
-            if (lastLikedSongId) {
-              handleOpenLikedSongDirectly(lastLikedSongId);
-            }
-          }}
-          role="button"
-          tabIndex={0}
-          className="fixed left-1/2 -translate-x-1/2 z-50 backdrop-blur-md text-white text-xs font-medium px-4 py-2 rounded-full shadow-lg border border-pink-400/40 animate-fade-in flex items-center gap-2 cursor-pointer hover:scale-105 active:scale-95 transition-all"
-          style={{ top: '4.5rem', background: 'linear-gradient(90deg, rgba(219,39,119,0.92), rgba(147,51,234,0.92))' }}
-        >
-          <span>{likeNotificationToast}</span>
-          <span className="text-[10px] opacity-80 underline ml-1">Open ↗</span>
-        </div>
-      )}
+      {/* Realtime Confirmation Toast rendered via portal above all studio cards */}
+      {likeNotificationToast &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            onClick={() => {
+              if (lastLikedSongId) {
+                handleOpenLikedSongDirectly(lastLikedSongId);
+              }
+            }}
+            role="button"
+            tabIndex={0}
+            className={styles.sgToastPill}
+          >
+            <span className={styles.sgToastText}>{likeNotificationToast}</span>
+            {lastLikedSongId && <span className={styles.sgToastAction}>Open ↗</span>}
+          </div>,
+          document.body
+        )}
 
       {/* 1. Panoramic Themed Hero Banner matching target visual */}
       <section className={styles.sgHero}>
@@ -704,6 +832,28 @@ export const SoundGardenSection: React.FC = () => {
           <span>Shared Vibes</span>
         </button>
       </nav>
+
+      {/* 2.1 Phone Notification Status Notice (when off or reset after app reinstall) */}
+      {notifPermission !== 'granted' && notifPermission !== 'unsupported' && (
+        <div className={styles.alertsStatusBar}>
+          <span>
+            {notifPermission === 'denied'
+              ? '🔕 Phone notification pop-ups are blocked in your browser for this site.'
+              : '🔔 Phone notification pop-ups are turned off on this device.'}
+          </span>
+          <button
+            type="button"
+            onClick={handleEnablePhoneAlerts}
+            className={styles.alertsEnablePill}
+          >
+            <Bell className="w-3.5 h-3.5" />
+            <span>{notifPermission === 'denied' ? 'Check Alerts' : 'Turn On Phone Alerts'}</span>
+          </button>
+          {alertsStatusHint && (
+            <p className="w-full text-[11px] text-pink-200/85 m-0">{alertsStatusHint}</p>
+          )}
+        </div>
+      )}
 
       {/* 3. Main Studio Workspace Layout */}
       {loading ? (
@@ -889,18 +1039,19 @@ export const SoundGardenSection: React.FC = () => {
                   <div className={styles.selectedSongActionRow}>
                     {isChangingSong ? (
                       <div className="space-y-2 pt-2 border-t border-purple-400/20 w-full">
-                        <div className="flex items-center gap-2">
+                        <div className={styles.studioInputRow}>
                           <input
                             type="url"
                             value={musicUrl}
                             onChange={(e) => handleMusicUrlChange(e.target.value)}
-                            placeholder="Paste Spotify link..."
-                            className="w-full text-xs font-mono"
+                            placeholder="Paste Spotify or music link..."
+                            className={styles.studioUrlInput}
                           />
                           <button
                             type="button"
                             onClick={handlePasteMusicUrl}
-                            className="px-3 py-1.5 rounded-xl bg-emerald-500 text-black font-bold text-xs shrink-0 cursor-pointer"
+                            className={styles.spotifyPasteBtn}
+                            style={{ padding: '8px 14px', borderRadius: '12px' }}
                           >
                             Paste
                           </button>
@@ -909,6 +1060,20 @@ export const SoundGardenSection: React.FC = () => {
                           <p className="text-[11px] font-mono text-emerald-300 animate-pulse">
                             Fetching Spotify song details...
                           </p>
+                        )}
+                        {spotifyDetected?.title && !spotifyLoading && (
+                          <p className="text-[11px] text-emerald-300 m-0">
+                            ✓ Linked: <strong>{spotifyDetected.title}</strong>
+                          </p>
+                        )}
+                        {extractMusicUrl(musicUrl) && !spotifyDetected && !spotifyLoading && (
+                          <input
+                            type="text"
+                            value={title}
+                            onChange={(e) => setTitle(e.target.value)}
+                            placeholder="Enter song title (optional)"
+                            className={styles.studioUrlInput}
+                          />
                         )}
                       </div>
                     ) : (
@@ -997,6 +1162,12 @@ export const SoundGardenSection: React.FC = () => {
                 </div>
               )}
 
+              {errorMsg && !isAdding && (
+                <p className={styles.studioErrorBanner}>
+                  {errorMsg}
+                </p>
+              )}
+
               {/* Master CTA Button */}
               <button
                 type="button"
@@ -1046,7 +1217,17 @@ export const SoundGardenSection: React.FC = () => {
                   return (
                     <div key={song.id} className={styles.shelfTrackItem}>
                       <div className={styles.shelfTrackCover}>
-                        <img src={coverImage} alt={song.title} />
+                        <img
+                          src={coverImage}
+                          alt={song.title}
+                          onError={(e) => {
+                            const img = e.currentTarget;
+                            if (!img.dataset.fallback) {
+                              img.dataset.fallback = '1';
+                              img.src = '/assets/garden/card_sound.jpg';
+                            }
+                          }}
+                        />
                       </div>
 
                       <div className={styles.shelfTrackMeta}>
@@ -1826,35 +2007,39 @@ export const SoundGardenSection: React.FC = () => {
                     </p>
                   )}
 
-                  {/* Detected Track Preview Card */}
-                  {spotifyDetected && (
+                  {/* Detected Track Preview Card + Editable Details */}
+                  {(spotifyDetected || extractMusicUrl(musicUrl)) && (
                     <div className="space-y-3 pt-1 animate-fade-in">
-                      <div className={styles.spotifyDetectedCard}>
-                        {spotifyDetected.thumbnail ? (
-                          <img
-                            src={spotifyDetected.thumbnail}
-                            alt="Album Cover"
-                            className={styles.spotifyDetectedImg}
-                          />
-                        ) : (
-                          <div className={styles.spotifyDetectedPlaceholder}>
-                            <SpotifyIcon className="w-7 h-7" style={{ fill: '#1db954' }} />
+                      {spotifyDetected ? (
+                        <div className={styles.spotifyDetectedCard}>
+                          {spotifyDetected.thumbnail ? (
+                            <img
+                              src={spotifyDetected.thumbnail}
+                              alt="Album Cover"
+                              className={styles.spotifyDetectedImg}
+                            />
+                          ) : (
+                            <div className={styles.spotifyDetectedPlaceholder}>
+                              <SpotifyIcon className="w-7 h-7" style={{ fill: '#1db954' }} />
+                            </div>
+                          )}
+                          <div className={styles.spotifyDetectedDetails}>
+                            <div className={styles.spotifyDetectedTitle}>
+                              {spotifyDetected.title || 'Spotify Track'}
+                            </div>
+                            <div className={styles.spotifyDetectedArtist}>
+                              {artist ? `by ${artist}` : 'Album cover synced automatically'}
+                            </div>
                           </div>
-                        )}
-                        <div className={styles.spotifyDetectedDetails}>
-                          <div className={styles.spotifyDetectedTitle}>
-                            {spotifyDetected.title || 'Spotify Track'}
-                          </div>
-                          <div className={styles.spotifyDetectedArtist}>
-                            {artist && artist !== currentUser.displayName
-                              ? `by ${artist}`
-                              : 'Album cover synced automatically'}
-                          </div>
+                          <span className={styles.spotifyLinkedBadge}>
+                            Linked ✓
+                          </span>
                         </div>
-                        <span className={styles.spotifyLinkedBadge}>
-                          Linked ✓
-                        </span>
-                      </div>
+                      ) : !spotifyLoading ? (
+                        <p className="text-[11px] text-emerald-200/85 m-0">
+                          🔗 Link attached — give this song a title below if Spotify preview was unavailable:
+                        </p>
+                      ) : null}
 
                       {/* Compact Title & Artist row for customization */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5">
@@ -1876,7 +2061,7 @@ export const SoundGardenSection: React.FC = () => {
                           </label>
                           <input
                             type="text"
-                            value={artist === currentUser.displayName ? '' : artist}
+                            value={artist}
                             onChange={(e) => setArtist(e.target.value)}
                             placeholder="e.g. Artist or band name"
                             className="w-full text-xs"
@@ -1933,7 +2118,7 @@ export const SoundGardenSection: React.FC = () => {
                   </button>
                   <button
                     type="submit"
-                    disabled={!title.trim() && !spotifyDetected?.title}
+                    disabled={!title.trim() && !spotifyDetected?.title && !extractMusicUrl(musicUrl)}
                     className={`${styles.btnSpotify} disabled:opacity-50 disabled:cursor-not-allowed`}
                     style={{ padding: '0.625rem 1.5rem' }}
                   >

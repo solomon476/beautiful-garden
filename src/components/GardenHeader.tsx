@@ -27,6 +27,7 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({ onScrollTo, activeSe
     const unsubNotif = notificationService.subscribe(refreshCount);
     const unsubUser = authService.subscribeUser((newUser) => {
       refreshCount();
+      notificationService.initRealtime(newUser.id);
       notificationService.syncCloudNotifications(newUser.id);
     });
     return () => {

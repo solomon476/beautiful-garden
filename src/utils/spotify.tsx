@@ -14,11 +14,23 @@ export interface SpotifyTrackMeta {
 }
 
 /**
+ * Extracts the first URL or Spotify URI from pasted text (handles mobile share text)
+ */
+export function extractMusicUrl(input?: string | null): string {
+  if (!input) return '';
+  const trimmed = input.trim();
+  const match = trimmed.match(/https?:\/\/[^\s]+|spotify:[^\s]+/i);
+  return (match ? match[0] : trimmed).trim();
+}
+
+/**
  * Checks if a URL or URI points to Spotify
  */
 export function isSpotifyUrl(url?: string | null): boolean {
   if (!url) return false;
-  return /spotify\.com|spotify:track/i.test(url);
+  return /spotify\.com|spotify\.link|spoti\.fi|spotify:(?:track|album|playlist|episode)/i.test(
+    extractMusicUrl(url)
+  );
 }
 
 /**
@@ -26,7 +38,8 @@ export function isSpotifyUrl(url?: string | null): boolean {
  */
 export function extractSpotifyTrackId(url?: string | null): string | null {
   if (!url) return null;
-  const match = url.match(/(?:track\/|spotify:track:)([a-zA-Z0-9]{22})/);
+  const cleanInput = extractMusicUrl(url);
+  const match = cleanInput.match(/(?:track\/|spotify:track:)([a-zA-Z0-9]{22})/);
   return match ? match[1] : null;
 }
 
@@ -34,11 +47,21 @@ export function extractSpotifyTrackId(url?: string | null): string | null {
  * Cleans Spotify tracking parameters (?si=... &utm_source=...)
  */
 export function getCleanSpotifyUrl(url: string): string {
-  const trackId = extractSpotifyTrackId(url);
+  const cleanInput = extractMusicUrl(url);
+  const trackId = extractSpotifyTrackId(cleanInput);
   if (trackId) {
     return `https://open.spotify.com/track/${trackId}`;
   }
-  return url;
+  try {
+    const parsed = new URL(cleanInput);
+    if (parsed.hostname.includes('spotify.com')) {
+      parsed.search = '';
+      return parsed.toString();
+    }
+  } catch {
+    // non-URL input; return trimmed string
+  }
+  return cleanInput;
 }
 
 /**
@@ -65,7 +88,7 @@ export function openSpotifySearch(query: string): void {
  */
 export async function fetchSpotifyOEmbed(url: string): Promise<SpotifyTrackMeta | null> {
   const cleanUrl = getCleanSpotifyUrl(url);
-  if (!cleanUrl.includes('open.spotify.com/track/')) {
+  if (!isSpotifyUrl(cleanUrl)) {
     return null;
   }
 
