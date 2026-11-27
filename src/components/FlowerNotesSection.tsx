@@ -3,6 +3,7 @@ import { Sparkles, CheckCircle2, X } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { giftContent, type FlowerNoteItem } from '../data/giftContent';
 import { soundEngine } from '../utils/audio';
+import { GardenHeartButton } from './garden/GardenHeartButton';
 
 export const FlowerNotesSection: React.FC = () => {
   const [unlockedIds, setUnlockedIds] = useState<string[]>([]);
@@ -116,9 +117,17 @@ export const FlowerNotesSection: React.FC = () => {
               <p className="text-xs text-pink-200/80 mb-2 font-mono">
                 {flower.name}
               </p>
-              <p className="text-xs sm:text-sm text-slate-300 line-clamp-3 font-light leading-relaxed">
+              <p className="text-xs sm:text-sm text-slate-300 line-clamp-3 font-light leading-relaxed mb-3">
                 {isUnlocked ? flower.note : 'A hidden note waiting to be read...'}
               </p>
+              <div className="flex items-center justify-end">
+                <GardenHeartButton
+                  kind="flower"
+                  itemId={flower.id}
+                  title={flower.title}
+                  targetTab="garden"
+                />
+              </div>
             </div>
           );
         })}
@@ -162,13 +171,23 @@ export const FlowerNotesSection: React.FC = () => {
               </p>
             </div>
 
-            <button
-              onClick={handleClose}
-              className="w-full py-3 rounded-full text-pink-200 text-xs sm:text-sm font-semibold uppercase tracking-wider border border-pink-400/40 transition-all shadow-md active:scale-95"
-              style={{ background: 'linear-gradient(90deg, rgba(236,72,153,0.28), rgba(168,85,247,0.28))' }}
-            >
-              Close & Keep in Heart 🌸
-            </button>
+            <div className="flex items-center gap-3">
+              <GardenHeartButton
+                kind="flower"
+                itemId={activeNote.id}
+                title={activeNote.title}
+                targetTab="garden"
+                label="Love Note"
+                likedLabel="Loved"
+              />
+              <button
+                onClick={handleClose}
+                className="flex-1 py-3 rounded-full text-pink-200 text-xs sm:text-sm font-semibold uppercase tracking-wider border border-pink-400/40 transition-all shadow-md active:scale-95"
+                style={{ background: 'linear-gradient(90deg, rgba(236,72,153,0.28), rgba(168,85,247,0.28))' }}
+              >
+                Close & Keep in Heart 🌸
+              </button>
+            </div>
           </div>
         </div>
       )}

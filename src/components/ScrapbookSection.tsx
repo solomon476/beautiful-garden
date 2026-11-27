@@ -17,7 +17,7 @@ import { giftContent, type MemoryItem } from '../data/giftContent';
 import { PhotoLightbox } from './PhotoLightbox';
 import { soundEngine } from '../utils/audio';
 import { memoryArchiveService, authService } from '../services/gardenService';
-import { notificationService } from '../services/notificationService';
+import { likesService } from '../services/likesService';
 import { formatMemoryDisplayTitle } from './garden/LittleArchiveSection';
 
 interface ScrapbookSectionProps {
@@ -28,9 +28,16 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({ onOpenArchiv
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [archiveMemories, setArchiveMemories] = useState<MemoryItem[]>([]);
   const [viewMode, setViewMode] = useState<'cards' | 'grid'>('grid');
-  const [likedCards, setLikedCards] = useState<Record<string, boolean>>({});
+  const [likedCards, setLikedCards] = useState<Record<string, boolean>>(() =>
+    likesService.getLikedMemoryMap()
+  );
   const [likeCounts, setLikeCounts] = useState<Record<string, number>>({});
-  const [likeToast, setLikeToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    return likesService.subscribe(() => {
+      setLikedCards(likesService.getLikedMemoryMap());
+    });
+  }, []);
 
   const loadArchiveMemories = async () => {
     try {
@@ -121,36 +128,20 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({ onOpenArchiv
 
   const handleToggleLike = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    soundEngine.playSparkle();
-    const isLiked = !likedCards[id];
+    const mem = allMemories.find((m) => m.id === id);
+    const displayTitle = mem ? formatMemoryDisplayTitle(mem.title, mem.caption, mem.date) : 'Memory';
+    const isLiked = likesService.toggleLike({
+      kind: 'memory',
+      id,
+      title: displayTitle,
+      targetTab: 'archive',
+      isPrivate: false,
+    });
     setLikedCards((prev) => ({ ...prev, [id]: isLiked }));
     setLikeCounts((prev) => ({
       ...prev,
-      [id]: (prev[id] || getInitialLikes(id)) + (isLiked ? 1 : -1),
+      [id]: Math.max(0, (prev[id] ?? getInitialLikes(id)) + (isLiked ? 1 : -1)),
     }));
-
-    if (isLiked) {
-      const mem = allMemories.find((m) => m.id === id);
-      const displayTitle = mem ? formatMemoryDisplayTitle(mem.title, mem.caption, mem.date) : 'Memory';
-      const partner = authService.getPartner();
-      const user = authService.getCurrentUser();
-
-      // Realtime notification to partner
-      notificationService.sendNotification({
-        type: 'memory',
-        title: '❤️ Liked a Photo',
-        message: `${user.displayName} liked "${displayTitle}" in Our Archive! ♡`,
-        targetTab: 'archive',
-        senderId: user.id,
-        senderName: user.displayName,
-        recipientId: partner.id,
-        entityId: id,
-      });
-
-      // Immediate confirmation toast to self
-      setLikeToast(`❤️ You liked "${displayTitle}"! Notification sent to ${partner.displayName} ✨`);
-      setTimeout(() => setLikeToast(null), 3800);
-    }
   };
 
   const getInitialLikes = (id: string) => {
@@ -167,15 +158,6 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({ onOpenArchiv
 
   return (
     <section id="memories" className="relative py-12 px-3 sm:px-4 z-10 max-w-5xl mx-auto">
-      {likeToast && (
-        <div
-          className="fixed top-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full text-white text-xs font-semibold backdrop-blur-md shadow-2xl border border-white/30 animate-bounce-subtle pointer-events-none"
-          style={{ zIndex: 10001, backgroundColor: 'rgba(219, 39, 119, 0.95)' }}
-        >
-          {likeToast}
-        </div>
-      )}
-
       {/* Top Banner Button — Matching Mockup Reference */}
       <div
         onClick={() => {

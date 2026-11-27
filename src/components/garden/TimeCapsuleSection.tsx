@@ -11,6 +11,7 @@ import {
 import { timeCapsuleService, authService } from '../../services/gardenService';
 import type { TimeCapsuleEntry, UserProfile } from '../../types/garden';
 import { soundEngine } from '../../utils/audio';
+import { GardenHeartButton } from './GardenHeartButton';
 import styles from './TimeCapsuleSection.module.css';
 
 export const TimeCapsuleSection: React.FC = () => {
@@ -221,7 +222,14 @@ export const TimeCapsuleSection: React.FC = () => {
                       From: {isAuthor ? 'You 🌷' : (cap.authorName || partner.displayName) + ' ✨'}
                     </span>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <GardenHeartButton
+                        kind="capsule"
+                        itemId={cap.id}
+                        title={cap.title}
+                        targetTab="capsule"
+                        isPrivate={!cap.isShared}
+                      />
                       {(isUnlocked || isAuthor) && (
                         <button
                           type="button"
@@ -437,13 +445,22 @@ export const TimeCapsuleSection: React.FC = () => {
               <span>
                 From: {selectedCapsule.authorId === currentUser.id ? 'You' : selectedCapsule.authorName || partner.displayName}
               </span>
-              <span>
-                Unlock: {new Date(selectedCapsule.releaseAt).toLocaleDateString('en-US', {
-                  month: 'short',
-                  day: 'numeric',
-                  year: 'numeric',
-                })}
-              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <GardenHeartButton
+                  kind="capsule"
+                  itemId={selectedCapsule.id}
+                  title={selectedCapsule.title}
+                  targetTab="capsule"
+                  isPrivate={!selectedCapsule.isShared}
+                />
+                <span>
+                  Unlock: {new Date(selectedCapsule.releaseAt).toLocaleDateString('en-US', {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric',
+                  })}
+                </span>
+              </div>
             </div>
           </div>
         </div>

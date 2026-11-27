@@ -910,24 +910,40 @@ export const SoundGardenSection: React.FC = () => {
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (currentNowPlaying) {
-                          handleTogglePlay();
-                        } else if (songs.length > 0) {
-                          handlePlayTrack(0);
-                        }
-                      }}
-                      className={styles.selectedSongPlayCircle}
-                      title={isPlaying ? "Pause preview" : "Play preview"}
-                    >
-                      {isPlaying ? (
-                        <Pause className="w-4 h-4 fill-white text-white" />
-                      ) : (
-                        <Play className="w-4 h-4 ml-0.5 fill-white text-white" />
+                    <div className="flex items-center gap-2 shrink-0">
+                      {currentNowPlaying && (
+                        <button
+                          type="button"
+                          onClick={(e) => handleToggleLike(currentNowPlaying, e)}
+                          className={styles.shelfPlayBtn}
+                          title={isSongLiked(currentNowPlaying) ? 'Loved ♡ Tap to unlike' : 'Love this track'}
+                        >
+                          <Heart
+                            className={`w-4 h-4 transition-transform active:scale-125 ${
+                              isSongLiked(currentNowPlaying) ? 'fill-pink-400 text-pink-400' : 'text-pink-300'
+                            }`}
+                          />
+                        </button>
                       )}
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (currentNowPlaying) {
+                            handleTogglePlay();
+                          } else if (songs.length > 0) {
+                            handlePlayTrack(0);
+                          }
+                        }}
+                        className={styles.selectedSongPlayCircle}
+                        title={isPlaying ? "Pause preview" : "Play preview"}
+                      >
+                        {isPlaying ? (
+                          <Pause className="w-4 h-4 fill-white text-white" />
+                        ) : (
+                          <Play className="w-4 h-4 ml-0.5 fill-white text-white" />
+                        )}
+                      </button>
+                    </div>
                   </div>
 
                   <div className={styles.selectedSongActionRow}>

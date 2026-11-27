@@ -16,6 +16,7 @@ import {
 } from '../../services/gardenService';
 import type { QuestionResponseEntry, UserProfile } from '../../types/garden';
 import { soundEngine } from '../../utils/audio';
+import { GardenHeartButton } from './GardenHeartButton';
 import styles from './LittleQuestionsSection.module.css';
 
 interface CustomPrompt {
@@ -202,17 +203,26 @@ export const LittleQuestionsSection: React.FC = () => {
           </button>
         </div>
 
-        {/* 3. Bottom Row: Shuffle / Next Prompt & Ask a New Question ＋ */}
+        {/* 3. Bottom Row: Shuffle / Next Prompt, Like & Ask a New Question ＋ */}
         <div className={styles.bottomBar}>
-          <button
-            type="button"
-            onClick={handleNextPrompt}
-            className={styles.shuffleBtn}
-            title="Cycle to next question"
-          >
-            <RefreshCw className="w-4 h-4" />
-            <span>Next Question ({activePromptIndex + 1}/{prompts.length})</span>
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={handleNextPrompt}
+              className={styles.shuffleBtn}
+              title="Cycle to next question"
+            >
+              <RefreshCw className="w-4 h-4" />
+              <span>Next Question ({activePromptIndex + 1}/{prompts.length})</span>
+            </button>
+
+            <GardenHeartButton
+              kind="question"
+              itemId={currentPrompt.id}
+              title={currentPrompt.question}
+              targetTab="questions"
+            />
+          </div>
 
           <button
             type="button"
@@ -246,9 +256,17 @@ export const LittleQuestionsSection: React.FC = () => {
             {/* Partner's answer if available */}
             {partnerResponse && (
               <div className={styles.partnerWhisperCard}>
-                <div className={styles.partnerWhisperHeader}>
-                  <MessageCircle className="w-4 h-4" />
-                  <span>{partner.displayName}'s Shared Response</span>
+                <div className={styles.partnerWhisperHeader} style={{ justifyContent: 'space-between' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <MessageCircle className="w-4 h-4" />
+                    <span>{partner.displayName}'s Shared Response</span>
+                  </div>
+                  <GardenHeartButton
+                    kind="question"
+                    itemId={partnerResponse.id || `${currentPrompt.id}-resp`}
+                    title={partnerResponse.answer.slice(0, 35)}
+                    targetTab="questions"
+                  />
                 </div>
                 <p className={styles.partnerWhisperText}>
                   “{partnerResponse.answer}”

@@ -1086,22 +1086,24 @@ button:hover { opacity: 0.95; }
   position: absolute;
   top: 6px;
   right: 6px;
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
   display: grid;
   place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  border: 1px solid rgba(244, 114, 182, 0.55);
   border-radius: 50%;
-  background: rgba(30, 10, 55, 0.65);
-  color: white;
+  background: rgba(24, 8, 44, 0.8);
+  color: #fbcfe8;
   cursor: pointer;
   z-index: 5;
-  transition: transform 0.2s ease, background 0.2s ease;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+  transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
 }
 
 .archive-card-favourite:hover {
-  transform: scale(1.15);
-  background: rgba(255, 120, 210, 0.45);
+  transform: scale(1.12);
+  background: rgba(236, 72, 153, 0.5);
+  border-color: rgba(244, 114, 182, 0.9);
 }
 
 .archive-card-photo-count {

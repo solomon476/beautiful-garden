@@ -22,6 +22,7 @@ import { soundEngine } from '../../utils/audio';
 import { mediaStorage } from '../../utils/mediaStorage';
 import { VoiceNoteRecorder } from './VoiceNoteRecorder';
 import { GardenAudioPlayer } from './GardenAudioPlayer';
+import { GardenHeartButton } from './GardenHeartButton';
 import styles from './ExchangeShelfSection.module.css';
 
 const CATEGORY_MAP: Record<ShelfCategory, { label: string; icon: any; color: string; badge: string }> = {
@@ -438,6 +439,13 @@ export const ExchangeShelfSection: React.FC = () => {
                   </div>
 
                   <div className={styles.cardActionBtns}>
+                    <GardenHeartButton
+                      kind="shelf"
+                      itemId={item.id}
+                      title={item.title}
+                      targetTab="shelf"
+                    />
+
                     <button
                       type="button"
                       onClick={() => handleToggleReaction(item)}

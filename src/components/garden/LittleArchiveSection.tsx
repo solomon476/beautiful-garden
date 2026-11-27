@@ -26,6 +26,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { memoryArchiveService, soundGardenService, authService } from '../../services/gardenService';
+import { likesService } from '../../services/likesService';
 import type { MemoryEntry, UserProfile, SongEntry } from '../../types/garden';
 import { soundEngine } from '../../utils/audio';
 import { compressImageWithStats, extractVideoThumbnail, type CompressionResult } from '../../utils/imageCompressor';
@@ -35,7 +36,6 @@ import { VoiceNoteRecorder } from './VoiceNoteRecorder';
 import { GardenAudioPlayer } from './GardenAudioPlayer';
 import { OnThisDayTimeMachine } from './OnThisDayTimeMachine';
 import { getOnThisDayFlashbacks } from '../../services/onThisDayService';
-import { notificationService } from '../../services/notificationService';
 import { generateRomanticMetadata, isRawMachineName } from '../../services/aiCaptionService';
 import { fetchSpotifyOEmbed, isSpotifyUrl } from '../../utils/spotify';
 import styles from './LittleArchiveSection.module.css';
@@ -118,8 +118,14 @@ export const LittleArchiveSection: React.FC = () => {
   const [activeFilter, setActiveFilter] = useState<'all' | 'shared' | 'private'>('all');
   const [viewMode, setViewMode] = useState<'cards' | 'grid'>('grid');
   const [isGeneratingAi, setIsGeneratingAi] = useState<boolean>(false);
-  const [likedCards, setLikedCards] = useState<Record<string, boolean>>({});
+  const [likedCards, setLikedCards] = useState<Record<string, boolean>>(() => likesService.getLikedMemoryMap());
   const [likeCounts, setLikeCounts] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    return likesService.subscribe(() => {
+      setLikedCards(likesService.getLikedMemoryMap());
+    });
+  }, []);
 
   // Soundtrack / Music state
   const [musicUrl, setMusicUrl] = useState<string | undefined>(undefined);
@@ -138,32 +144,20 @@ export const LittleArchiveSection: React.FC = () => {
 
   const handleToggleLike = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    soundEngine.playSparkle();
-    const isLiked = !likedCards[id];
+    const mem = memories.find((m) => m.id === id);
+    const displayTitle = mem ? formatMemoryDisplayTitle(mem.title, mem.caption, mem.dateTaken) : 'Memory';
+    const isLiked = likesService.toggleLike({
+      kind: 'memory',
+      id,
+      title: displayTitle,
+      targetTab: 'archive',
+      isPrivate: mem ? !mem.isShared : false,
+    });
     setLikedCards((prev) => ({ ...prev, [id]: isLiked }));
     setLikeCounts((prev) => ({
       ...prev,
-      [id]: (prev[id] || getInitialLikes(id)) + (isLiked ? 1 : -1),
+      [id]: Math.max(0, (prev[id] ?? getInitialLikes(id)) + (isLiked ? 1 : -1)),
     }));
-
-    if (isLiked) {
-      const mem = memories.find((m) => m.id === id);
-      const displayTitle = mem ? formatMemoryDisplayTitle(mem.title, mem.caption, mem.dateTaken) : 'Memory';
-      const partner = authService.getPartner();
-      const user = authService.getCurrentUser();
-
-      // Realtime notification to partner
-      notificationService.sendNotification({
-        type: 'memory',
-        title: '❤️ Liked a Photo',
-        message: `${user.displayName} liked "${displayTitle}" in Our Archive! ♡`,
-        targetTab: 'archive',
-        senderId: user.id,
-        senderName: user.displayName,
-        recipientId: partner.id,
-        entityId: id,
-      });
-    }
   };
 
   const getInitialLikes = (id: string) => {

@@ -4,7 +4,7 @@ import { X, ChevronLeft, ChevronRight, Calendar, Heart, Sparkles, Film, Maximize
 import type { MemoryItem } from '../data/giftContent';
 import { soundEngine } from '../utils/audio';
 import { authService } from '../services/gardenService';
-import { notificationService } from '../services/notificationService';
+import { likesService } from '../services/likesService';
 import { formatMemoryDisplayTitle, formatMemoryDisplayCaption, isVideoMoment } from './garden/LittleArchiveSection';
 import { mediaStorage } from '../utils/mediaStorage';
 
@@ -25,14 +25,15 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({
   currentIndex,
   totalCount,
 }) => {
-  const [likedPhotos, setLikedPhotos] = useState<Record<string, boolean>>(() => {
-    try {
-      const saved = localStorage.getItem('garden_photo_liked');
-      return saved ? JSON.parse(saved) : {};
-    } catch {
-      return {};
-    }
-  });
+  const [likedPhotos, setLikedPhotos] = useState<Record<string, boolean>>(() =>
+    likesService.getLikedMemoryMap()
+  );
+
+  useEffect(() => {
+    return likesService.subscribe(() => {
+      setLikedPhotos(likesService.getLikedMemoryMap());
+    });
+  }, []);
 
   const [likeCounts, setLikeCounts] = useState<Record<string, number>>(() => {
     try {
@@ -132,8 +133,14 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({
 
   const handleLike = () => {
     if (!memory) return;
-    soundEngine.playSparkle();
-    const newLiked = !isLiked;
+    const displayTitle = formatMemoryDisplayTitle(memory.title, memory.caption, memory.date);
+    const newLiked = likesService.toggleLike({
+      kind: 'memory',
+      id: memory.id,
+      title: displayTitle,
+      targetTab: 'archive',
+      isPrivate: (memory as any).isShared === false,
+    });
     const newCount = Math.max(0, currentLikes + (newLiked ? 1 : -1));
 
     const updatedLikes = { ...likedPhotos, [memory.id]: newLiked };
@@ -143,27 +150,12 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({
     setLikeCounts(updatedCounts);
 
     if (newLiked) {
-      const user = authService.getCurrentUser();
       const partner = authService.getPartner();
-      const displayTitle = formatMemoryDisplayTitle(memory.title, memory.caption, memory.date);
-      // Notify partner
-      notificationService.sendNotification({
-        type: 'memory',
-        title: '❤️ Liked a Photo',
-        message: `${user.displayName} liked "${displayTitle}" in Our Archive! ♡`,
-        targetTab: 'archive',
-        senderId: user.id,
-        senderName: user.displayName,
-        recipientId: partner.id,
-        entityId: memory.id,
-      });
-      // Show instant confirmation toast to self
       setLikeToast(`❤️ You liked "${displayTitle}"! Notification sent to ${partner.displayName} ✨`);
       setTimeout(() => setLikeToast(null), 3800);
     }
 
     try {
-      localStorage.setItem('garden_photo_liked', JSON.stringify(updatedLikes));
       localStorage.setItem('garden_photo_like_counts', JSON.stringify(updatedCounts));
     } catch {
       // ignore storage errors

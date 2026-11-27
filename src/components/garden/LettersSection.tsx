@@ -14,6 +14,7 @@ import { notesService, authService } from '../../services/gardenService';
 import type { NoteEntry, UserProfile } from '../../types/garden';
 import { soundEngine } from '../../utils/audio';
 import { DecoratedPrivacyToggle } from './DecoratedPrivacyToggle';
+import { GardenHeartButton } from './GardenHeartButton';
 import styles from './LettersSection.module.css';
 
 export const LettersSection: React.FC = () => {
@@ -305,8 +306,16 @@ export const LettersSection: React.FC = () => {
                     </span>
                   </div>
 
-                  {/* Reaction Pill & Read Button */}
+                  {/* Heart Like, Reaction Pill & Read Button */}
                   <div className={styles.actionsGroup}>
+                    <GardenHeartButton
+                      kind="letter"
+                      itemId={note.id}
+                      title={note.title || 'Love Letter'}
+                      targetTab="letters"
+                      isPrivate={!note.isShared}
+                    />
+
                     <button
                       type="button"
                       onClick={() => handleToggleReaction(note)}
@@ -515,13 +524,25 @@ export const LettersSection: React.FC = () => {
                 </span>
               )}
 
-              <button
-                type="button"
-                onClick={() => setSelectedNote(null)}
-                className={styles.foldLetterBtn}
-              >
-                <span>Fold Letter ✉️</span>
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <GardenHeartButton
+                  kind="letter"
+                  itemId={selectedNote.id}
+                  title={selectedNote.title || 'Love Letter'}
+                  targetTab="letters"
+                  isPrivate={!selectedNote.isShared}
+                  label="Like Letter"
+                  likedLabel="Liked Letter"
+                />
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedNote(null)}
+                  className={styles.foldLetterBtn}
+                >
+                  <span>Fold Letter ✉️</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>

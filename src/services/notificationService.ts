@@ -694,8 +694,12 @@ export const notificationService = {
     // If it's private, NEVER notify the partner!
     if (params.isPrivate) return;
 
-    // Use deterministic entity-based ID to ensure cloud-sync never duplicates local actions
-    const notifId = params.entityId
+    // Use deterministic entity-based ID for content uploads, and unique ID for ❤️ reactions
+    // so liking an existing photo/letter/song always delivers a fresh notification.
+    const isLikeNotif = params.title.includes('❤️');
+    const notifId = isLikeNotif
+      ? `notif-like-${params.type}-${params.entityId || 'item'}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+      : params.entityId
       ? `notif-${params.type}-${params.entityId}`
       : `notif-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 

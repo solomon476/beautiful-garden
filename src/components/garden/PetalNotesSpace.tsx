@@ -10,6 +10,7 @@ import { petalNotesService, authService } from '../../services/gardenService';
 import type { PetalNoteEntry, UserProfile } from '../../types/garden';
 import { soundEngine } from '../../utils/audio';
 import { DecoratedPrivacyToggle } from './DecoratedPrivacyToggle';
+import { GardenHeartButton } from './GardenHeartButton';
 import styles from './PetalNotesSpace.module.css';
 
 const PALETTE = [
@@ -420,10 +421,17 @@ export const PetalNotesSpace: React.FC = () => {
                     </p>
                   </div>
 
-                  <div className={styles.petalFooter}>
+                  <div className={styles.petalFooter} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
                     <span className={styles.petalAuthorSignature}>
                       From: {isMine ? 'You 🌸' : (petal.authorName || partner.displayName) + ' ✨'}
                     </span>
+                    <GardenHeartButton
+                      kind="petal"
+                      itemId={petal.id}
+                      title={petal.body.slice(0, 32)}
+                      targetTab="petals"
+                      isPrivate={!petal.isShared}
+                    />
                   </div>
                 </div>
               );
@@ -520,7 +528,16 @@ export const PetalNotesSpace: React.FC = () => {
               borderTop: '1px solid rgba(244, 114, 182, 0.2)',
             }}>
               <span>From: {activePetal.authorId === currentUser.id ? 'You' : activePetal.authorName || partner.displayName}</span>
-              <span>{new Date(activePetal.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <GardenHeartButton
+                  kind="petal"
+                  itemId={activePetal.id}
+                  title={activePetal.body.slice(0, 32)}
+                  targetTab="petals"
+                  isPrivate={!activePetal.isShared}
+                />
+                <span>{new Date(activePetal.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+              </div>
             </div>
           </div>
         </div>

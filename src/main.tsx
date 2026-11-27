@@ -4,7 +4,7 @@ import './index.css'
 import App from './App.tsx'
 import { forceAppSync } from './utils/appSync'
 
-const APP_VERSION = '5.34.0';
+const APP_VERSION = '5.35.0';
 
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
   // Automatically purge stale service worker caches when a newer version is live on the server

@@ -18,6 +18,7 @@ import {
 } from '../../services/celebrationService';
 import type { HangoutEntry, HangoutStatus, UserProfile } from '../../types/garden';
 import { soundEngine } from '../../utils/audio';
+import { GardenHeartButton } from './GardenHeartButton';
 import styles from './OurTimeSection.module.css';
 
 const STATUS_MAP: Record<HangoutStatus, { label: string; icon: string; badge: string }> = {
@@ -465,6 +466,13 @@ export const OurTimeSection: React.FC = () => {
                   </div>
 
                   <div className={styles.cardActionBtns}>
+                    <GardenHeartButton
+                      kind="date"
+                      itemId={plan.id}
+                      title={plan.title}
+                      targetTab="time"
+                    />
+
                     <a
                       href={getGoogleCalendarUrl(plan)}
                       target="_blank"
@@ -618,6 +626,13 @@ export const OurTimeSection: React.FC = () => {
                   Suggested by {selectedPlan.suggestedByName || partner.displayName}
                 </span>
               )}
+
+              <GardenHeartButton
+                kind="date"
+                itemId={selectedPlan.id}
+                title={selectedPlan.title}
+                targetTab="time"
+              />
 
               <a
                 href={getGoogleCalendarUrl(selectedPlan)}

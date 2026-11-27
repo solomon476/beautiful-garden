@@ -16,6 +16,7 @@ import {
 } from '../../services/gardenService';
 import type { MoodEntry, UserProfile } from '../../types/garden';
 import { soundEngine } from '../../utils/audio';
+import { GardenHeartButton } from './GardenHeartButton';
 import styles from './MoodGardenSection.module.css';
 
 interface MoodOptionConfig {
@@ -402,23 +403,32 @@ export const MoodGardenSection: React.FC = () => {
                   )}
                 </div>
 
-                <span
-                  className={`${styles.historyItemPrivacy} ${
-                    item.isShared ? styles.historyItemShared : styles.historyItemPrivate
-                  }`}
-                >
-                  {item.isShared ? (
-                    <>
-                      <Globe2 className="w-3 h-3 text-pink-300" />
-                      <span>Shared 🌸</span>
-                    </>
-                  ) : (
-                    <>
-                      <Lock className="w-3 h-3 text-purple-300" />
-                      <span>Private 🔒</span>
-                    </>
-                  )}
-                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <GardenHeartButton
+                    kind="mood"
+                    itemId={item.id}
+                    title={item.moodLabel}
+                    targetTab="moods"
+                    isPrivate={!item.isShared}
+                  />
+                  <span
+                    className={`${styles.historyItemPrivacy} ${
+                      item.isShared ? styles.historyItemShared : styles.historyItemPrivate
+                    }`}
+                  >
+                    {item.isShared ? (
+                      <>
+                        <Globe2 className="w-3 h-3 text-pink-300" />
+                        <span>Shared 🌸</span>
+                      </>
+                    ) : (
+                      <>
+                        <Lock className="w-3 h-3 text-purple-300" />
+                        <span>Private 🔒</span>
+                      </>
+                    )}
+                  </span>
+                </div>
               </div>
             ))}
           </div>
