@@ -12,7 +12,11 @@ import { MobileBottomNav } from './components/garden/MobileBottomNav';
 import { LiveNotificationToast } from './components/garden/LiveNotificationToast';
 import { AuthModal } from './components/garden/AuthModal';
 import { authService } from './services/authService';
-import { syncInviteParamFromUrl, type InviteUserKey } from './utils/pwaSetup';
+import {
+  syncInviteParamFromUrl,
+  clearRememberedInviteUser,
+  type InviteUserKey,
+} from './utils/pwaSetup';
 import { giftContent } from './data/giftContent';
 import { Sparkles } from 'lucide-react';
 
@@ -29,7 +33,12 @@ export const App: React.FC = () => {
   useEffect(() => {
     const unsub = authService.subscribeUser((user) => {
       setCurrentUser(user);
-      setIsAuthenticated(authService.isAuthenticated());
+      const authed = authService.isAuthenticated();
+      setIsAuthenticated(authed);
+      if (authed) {
+        clearRememberedInviteUser();
+        setInvitedUser(null);
+      }
     });
     return unsub;
   }, []);
@@ -139,6 +148,10 @@ export const App: React.FC = () => {
           onUnlockInvitedUser={(target) => {
             setInviteAuthTarget(target);
             setIsInviteAuthOpen(true);
+          }}
+          onDismissInvite={() => {
+            clearRememberedInviteUser();
+            setInvitedUser(null);
           }}
         />
 

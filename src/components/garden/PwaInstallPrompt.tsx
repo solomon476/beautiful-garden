@@ -8,6 +8,7 @@ import {
   dismissInstallBanner,
   isNotifBannerDismissed,
   dismissNotifBanner,
+  clearRememberedInviteUser,
   type InviteUserKey,
   type PwaStateSnapshot,
   getPwaStateSnapshot,
@@ -20,13 +21,15 @@ interface PwaInstallPromptProps {
   currentUsername?: string;
   isAuthenticated?: boolean;
   onUnlockInvitedUser?: (userKey: InviteUserKey) => void;
+  onDismissInvite?: () => void;
 }
 
 export const PwaInstallPrompt: React.FC<PwaInstallPromptProps> = ({
   invitedUser = null,
-  currentUsername = 'solomon',
+  currentUsername: _currentUsername = 'solomon',
   isAuthenticated = false,
   onUnlockInvitedUser,
+  onDismissInvite,
 }) => {
   const [pwaState, setPwaState] = useState<PwaStateSnapshot>(() => getPwaStateSnapshot());
   const [installDismissed, setInstallDismissed] = useState<boolean>(() => isInstallBannerDismissed());
@@ -42,7 +45,7 @@ export const PwaInstallPrompt: React.FC<PwaInstallPromptProps> = ({
   const showInviteCard =
     Boolean(invitedUser) &&
     !inviteDismissed &&
-    (!isAuthenticated || currentUsername.toLowerCase() !== invitedUser);
+    !isAuthenticated;
 
   const showInstallBtn = !pwaState.isStandalone && !installDismissed;
   const showAlertsBtn = pwaState.notificationPermission === 'default' && !notifDismissed;
@@ -94,6 +97,12 @@ export const PwaInstallPrompt: React.FC<PwaInstallPromptProps> = ({
     setAlertStatusNote(null);
   };
 
+  const handleDismissInvite = () => {
+    clearRememberedInviteUser();
+    setInviteDismissed(true);
+    onDismissInvite?.();
+  };
+
   const dockClass = showInviteCard
     ? styles.setupDock
     : `${styles.setupDock} ${styles.setupDockMobileOnly}`;
@@ -122,7 +131,7 @@ export const PwaInstallPrompt: React.FC<PwaInstallPromptProps> = ({
             </div>
             <button
               type="button"
-              onClick={() => setInviteDismissed(true)}
+              onClick={handleDismissInvite}
               className={styles.closeBtn}
               aria-label="Dismiss invite"
             >

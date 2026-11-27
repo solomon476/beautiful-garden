@@ -1,5 +1,5 @@
 {
-  "version": "5.30.0",
-  "buildTime": "2026-11-27T10:36:00Z",
-  "release": "fix-noella-session-persistence-across-reloads-v5.30.0"
+  "version": "5.31.0",
+  "buildTime": "2026-11-27T11:10:00Z",
+  "release": "clear-invite-banner-when-dismissed-or-logged-in-v5.31.0"
 }

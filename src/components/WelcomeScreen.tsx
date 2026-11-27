@@ -11,6 +11,7 @@ interface WelcomeScreenProps {
   currentUsername?: string;
   isAuthenticated?: boolean;
   onUnlockInvitedUser?: (userKey: InviteUserKey) => void;
+  onDismissInvite?: () => void;
 }
 
 export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
@@ -19,6 +20,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   currentUsername = 'solomon',
   isAuthenticated = false,
   onUnlockInvitedUser,
+  onDismissInvite,
 }) => {
   const handleEnterClick = async () => {
     // Initiate audio on direct user touch
@@ -85,6 +87,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
           currentUsername={currentUsername}
           isAuthenticated={isAuthenticated}
           onUnlockInvitedUser={onUnlockInvitedUser}
+          onDismissInvite={onDismissInvite}
         />
       </div>
     </section>
