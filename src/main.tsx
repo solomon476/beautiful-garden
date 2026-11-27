@@ -2,9 +2,24 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
-import './utils/appSync'
+import { forceAppSync } from './utils/appSync'
+
+const APP_VERSION = '5.28.0';
 
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+  // Automatically purge stale service worker caches when a newer version is live on the server
+  fetch('/version.json?t=' + Date.now(), { cache: 'no-store' })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((meta) => {
+      const serverVersion = meta?.version;
+      const syncGuardKey = `pt_auto_synced_${serverVersion}`;
+      if (serverVersion && serverVersion !== APP_VERSION && !sessionStorage.getItem(syncGuardKey)) {
+        sessionStorage.setItem(syncGuardKey, 'true');
+        forceAppSync();
+      }
+    })
+    .catch(() => {});
+
   // Whenever an updated service worker takes over, reload so the running app gets fresh code immediately
   let refreshing = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {

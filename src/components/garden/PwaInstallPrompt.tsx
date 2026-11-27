@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Download, Sparkles, X, Bell, Share, Smartphone, Lock } from 'lucide-react';
+import { Download, X, Bell, Share, Smartphone, Lock, Check } from 'lucide-react';
 import {
   subscribePwaState,
   promptNativeInstall,
@@ -33,6 +33,7 @@ export const PwaInstallPrompt: React.FC<PwaInstallPromptProps> = ({
   const [notifDismissed, setNotifDismissed] = useState<boolean>(() => isNotifBannerDismissed());
   const [inviteDismissed, setInviteDismissed] = useState<boolean>(false);
   const [showManualSteps, setShowManualSteps] = useState<boolean>(false);
+  const [alertStatusNote, setAlertStatusNote] = useState<string | null>(null);
 
   useEffect(() => {
     return subscribePwaState(setPwaState);
@@ -43,37 +44,45 @@ export const PwaInstallPrompt: React.FC<PwaInstallPromptProps> = ({
     !inviteDismissed &&
     (!isAuthenticated || currentUsername.toLowerCase() !== invitedUser);
 
-  const showInstallCard = !pwaState.isStandalone && !installDismissed;
-  const showNotifCard = pwaState.notificationPermission === 'default' && !notifDismissed;
+  const showInstallBtn = !pwaState.isStandalone && !installDismissed;
+  const showAlertsBtn = pwaState.notificationPermission === 'default' && !notifDismissed;
+  const showUnifiedCard = pwaState.env.isMobile && (showInstallBtn || showAlertsBtn || Boolean(alertStatusNote));
 
-  if (!pwaState.env.isMobile && !showInviteCard) return null;
-  if (!showInviteCard && !showInstallCard && !showNotifCard) return null;
+  if (!showInviteCard && !showUnifiedCard) return null;
 
   const invitedProfile = invitedUser ? AUTHORIZED_PROFILES[invitedUser] : null;
   const invitedName = invitedUser === 'noella' ? 'Noella' : 'Solomon';
 
   const handleInstall = async () => {
     const res = await promptNativeInstall();
-    if (res === 'unavailable') {
-      setShowManualSteps((prev) => !prev);
+    if (res === 'unavailable' || res === 'dismissed') {
+      setShowManualSteps(true);
     }
-  };
-
-  const handleDismissInstall = () => {
-    dismissInstallBanner();
-    setInstallDismissed(true);
   };
 
   const handleEnableAlerts = async () => {
     const perm = await requestPhoneAlertPermission();
-    if (perm !== 'default') {
-      setNotifDismissed(true);
+    if (perm === 'granted') {
+      setAlertStatusNote('Phone alerts are active 🔔');
+    } else if (perm === 'denied') {
+      setAlertStatusNote('Notifications are blocked in your browser. Tap the lock/tune icon in the address bar → Permissions → Allow.');
+    } else if (perm === 'unsupported') {
+      setAlertStatusNote(
+        pwaState.env.isIos
+          ? 'On iPhone, add the app to your Home Screen first so lock screen alerts can turn on.'
+          : 'Your current browser tab does not support alerts. Open in Chrome or Safari.'
+      );
+    } else {
+      setAlertStatusNote('Permission prompt dismissed by browser — tap the lock/tune icon near the URL bar to enable notifications.');
     }
   };
 
-  const handleDismissNotifs = () => {
+  const handleDismissCard = () => {
+    dismissInstallBanner();
     dismissNotifBanner();
+    setInstallDismissed(true);
     setNotifDismissed(true);
+    setAlertStatusNote(null);
   };
 
   const dockClass = showInviteCard
@@ -81,7 +90,7 @@ export const PwaInstallPrompt: React.FC<PwaInstallPromptProps> = ({
     : `${styles.setupDock} ${styles.setupDockMobileOnly}`;
 
   return (
-    <div className={dockClass} aria-label="Phone app setup and alerts">
+    <div className={dockClass} aria-label="Phone app setup and partner invite">
       {/* 1. Personalized Partner Invite Card (when opened from 2-user share link) */}
       {showInviteCard && invitedUser && invitedProfile && (
         <div className={`${styles.card} ${styles.inviteCard}`}>
@@ -98,7 +107,7 @@ export const PwaInstallPrompt: React.FC<PwaInstallPromptProps> = ({
                   <span className={styles.pillTag}>Private Side</span>
                 </div>
                 <p className={styles.subtitle}>
-                  Unlock your account ({invitedProfile.displayName}) on this phone after installing.
+                  Tap below to unlock your account after adding to your phone.
                 </p>
               </div>
             </div>
@@ -112,11 +121,11 @@ export const PwaInstallPrompt: React.FC<PwaInstallPromptProps> = ({
             </button>
           </div>
 
-          <div className={styles.actionsRow}>
+          <div className={styles.buttonsRow}>
             <button
               type="button"
               onClick={() => onUnlockInvitedUser?.(invitedUser)}
-              className={`${styles.primaryBtn} ${styles.inviteBtn}`}
+              className={styles.actionBtn}
             >
               <Lock className="w-3.5 h-3.5" />
               <span>Enter as {invitedName} ✨</span>
@@ -125,9 +134,9 @@ export const PwaInstallPrompt: React.FC<PwaInstallPromptProps> = ({
         </div>
       )}
 
-      {/* 2. Install App Banner (when on phone browser & not standalone) */}
-      {pwaState.env.isMobile && showInstallCard && (
-        <div className={`${styles.card} ${styles.installCard}`}>
+      {/* 2. Single Compact Unified Phone App & Alerts Bar */}
+      {showUnifiedCard && (
+        <div className={`${styles.card} ${styles.setupCard}`}>
           <div className={styles.cardTop}>
             <div className={styles.cardLead}>
               <img
@@ -137,133 +146,117 @@ export const PwaInstallPrompt: React.FC<PwaInstallPromptProps> = ({
               />
               <div className={styles.textBlock}>
                 <div className={styles.titleRow}>
-                  <h4 className={styles.title}>Install Perfect Time</h4>
+                  <h4 className={styles.title}>Phone App & Alerts</h4>
                   <span className={styles.pillTag}>App Mode</span>
                 </div>
                 <p className={styles.subtitle}>
-                  {pwaState.env.isInAppBrowser
-                    ? 'Opened inside an in-app browser. Open in Chrome or Safari first to install.'
-                    : pwaState.env.isIos
-                      ? 'Add to your iPhone Home Screen for full-screen app mode.'
-                      : 'Add to your phone for a full-screen app with zero browser clutter ✨'}
+                  {showInstallBtn && showAlertsBtn
+                    ? 'Install full-screen to your phone & turn on alerts.'
+                    : showInstallBtn
+                      ? 'Add to Home Screen for full-screen app mode.'
+                      : 'Get notified when notes or memories arrive.'}
                 </p>
               </div>
             </div>
             <button
               type="button"
-              onClick={handleDismissInstall}
+              onClick={handleDismissCard}
               className={styles.closeBtn}
-              aria-label="Dismiss install prompt"
+              aria-label="Dismiss phone setup card"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
 
-          <div className={styles.actionsRow}>
-            {pwaState.canOneTapInstall && !pwaState.env.isInAppBrowser ? (
-              <button
-                type="button"
-                onClick={handleInstall}
-                className={styles.primaryBtn}
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Install to Phone ✨</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setShowManualSteps((prev) => !prev)}
-                className={styles.guideBtn}
-              >
-                {pwaState.env.isIos ? (
-                  <>
-                    <Share className="w-3.5 h-3.5" />
-                    <span>{showManualSteps ? 'Hide iPhone Steps' : 'Share ➔ Add to Home Screen'}</span>
-                  </>
-                ) : (
-                  <>
-                    <Smartphone className="w-3.5 h-3.5" />
-                    <span>{showManualSteps ? 'Hide Install Steps' : 'How to Install / Reinstall on Phone'}</span>
-                  </>
-                )}
-              </button>
+          <div className={styles.buttonsRow}>
+            {showInstallBtn && (
+              pwaState.canOneTapInstall && !pwaState.env.isInAppBrowser ? (
+                <button
+                  type="button"
+                  onClick={handleInstall}
+                  className={styles.actionBtn}
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Install App ✨</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowManualSteps((prev) => !prev)}
+                  className={styles.guideBtn}
+                >
+                  {pwaState.env.isIos ? (
+                    <>
+                      <Share className="w-3.5 h-3.5" />
+                      <span>{showManualSteps ? 'Hide iPhone Steps' : 'Add to Home Screen'}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Smartphone className="w-3.5 h-3.5" />
+                      <span>{showManualSteps ? 'Hide Steps' : 'Install / Reinstall'}</span>
+                    </>
+                  )}
+                </button>
+              )
             )}
 
-            {showManualSteps && (
-              <div className={styles.stepsBox}>
-                {pwaState.env.isInAppBrowser ? (
-                  <>
-                    <span>
-                      1. Tap the menu (<span className={styles.stepHighlight}>⋮</span> or Safari icon) and pick{' '}
-                      <span className={styles.stepHighlight}>Open in Chrome / Safari</span>.
-                    </span>
-                    <span>
-                      2. Then tap <span className={styles.stepHighlight}>Install app / Add to Home screen</span>.
-                    </span>
-                  </>
-                ) : pwaState.env.isIos ? (
-                  <>
-                    <span>
-                      1. Tap <span className={styles.stepHighlight}>Share ⎋</span> in Safari’s toolbar.
-                    </span>
-                    <span>
-                      2. Scroll down and choose <span className={styles.stepHighlight}>Add to Home Screen</span>.
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <span>
-                      1. Tap Chrome’s <span className={styles.stepHighlight}>⋮ menu</span> in the top-right corner.
-                    </span>
-                    <span>
-                      2. Tap <span className={styles.stepHighlight}>Add to Home screen</span> or{' '}
-                      <span className={styles.stepHighlight}>Install app</span>.
-                    </span>
-                  </>
-                )}
-              </div>
+            {showAlertsBtn && (
+              <button
+                type="button"
+                onClick={handleEnableAlerts}
+                className={`${styles.actionBtn} ${styles.alertBtn}`}
+              >
+                <Bell className="w-3.5 h-3.5" />
+                <span>Turn On Alerts 🔔</span>
+              </button>
             )}
           </div>
-        </div>
-      )}
 
-      {/* 3. Lock Screen Alerts Banner */}
-      {pwaState.env.isMobile && showNotifCard && (
-        <div className={`${styles.card} ${styles.alertCard}`}>
-          <div className={styles.cardTop}>
-            <div className={styles.cardLead}>
-              <div className={styles.iconBox}>
-                <Bell className="w-4 h-4" />
-              </div>
-              <div className={styles.textBlock}>
-                <div className={styles.titleRow}>
-                  <h4 className={styles.title}>Enable Lock Screen Alerts 🔔</h4>
-                </div>
-                <p className={styles.subtitle}>
-                  Get notified when memories are liked or new notes arrive.
-                </p>
-              </div>
+          {showManualSteps && showInstallBtn && (
+            <div className={styles.stepsBox}>
+              {pwaState.env.isInAppBrowser ? (
+                <>
+                  <span>
+                    1. Tap the menu (<span className={styles.stepHighlight}>⋮</span> or Safari icon) and choose{' '}
+                    <span className={styles.stepHighlight}>Open in Chrome / Safari</span>.
+                  </span>
+                  <span>
+                    2. Then tap <span className={styles.stepHighlight}>Install app / Add to Home screen</span>.
+                  </span>
+                </>
+              ) : pwaState.env.isIos ? (
+                <>
+                  <span>
+                    1. Tap <span className={styles.stepHighlight}>Share ⎋</span> in Safari’s bottom bar.
+                  </span>
+                  <span>
+                    2. Tap <span className={styles.stepHighlight}>Add to Home Screen</span>.
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span>
+                    1. Tap Chrome’s <span className={styles.stepHighlight}>⋮ menu</span> in the top-right corner.
+                  </span>
+                  <span>
+                    2. Tap <span className={styles.stepHighlight}>Add to Home screen</span> or{' '}
+                    <span className={styles.stepHighlight}>Install app</span>.
+                  </span>
+                </>
+              )}
             </div>
-            <button
-              type="button"
-              onClick={handleDismissNotifs}
-              className={styles.closeBtn}
-              aria-label="Dismiss alert prompt"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
+          )}
 
-          <div className={styles.actionsRow}>
-            <button
-              type="button"
-              onClick={handleEnableAlerts}
-              className={`${styles.primaryBtn} ${styles.alertBtn}`}
-            >
-              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-              <span>Turn On Phone Alerts ♡</span>
-            </button>
-          </div>
+          {alertStatusNote && (
+            <div className={styles.stepsBox}>
+              <span className="inline-flex items-center gap-1.5">
+                {pwaState.notificationPermission === 'granted' && (
+                  <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                )}
+                <span>{alertStatusNote}</span>
+              </span>
+            </div>
+          )}
         </div>
       )}
     </div>

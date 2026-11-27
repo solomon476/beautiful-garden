@@ -111,11 +111,13 @@ export function subscribePwaState(listener: (snap: PwaStateSnapshot) => void): (
 export async function promptNativeInstall(): Promise<'accepted' | 'dismissed' | 'unavailable'> {
   soundEngine.playSparkle();
   if (!deferredInstallPrompt) return 'unavailable';
+  const promptEvent = deferredInstallPrompt;
+  deferredInstallPrompt = null;
+  notifyPwaListeners();
   try {
-    deferredInstallPrompt.prompt();
-    const result = await deferredInstallPrompt.userChoice;
+    await promptEvent.prompt();
+    const result = await promptEvent.userChoice;
     if (result?.outcome === 'accepted') {
-      deferredInstallPrompt = null;
       notifyPwaListeners();
       return 'accepted';
     }
@@ -133,7 +135,17 @@ export async function requestPhoneAlertPermission(): Promise<NotificationPermiss
   }
 
   try {
-    const permission = await Notification.requestPermission();
+    let permission: NotificationPermission;
+    if (Notification.requestPermission.length > 0) {
+      permission = await new Promise<NotificationPermission>((resolve) => {
+        const maybePromise = Notification.requestPermission((perm) => resolve(perm));
+        if (maybePromise && typeof (maybePromise as Promise<NotificationPermission>).then === 'function') {
+          (maybePromise as Promise<NotificationPermission>).then(resolve);
+        }
+      });
+    } else {
+      permission = await Notification.requestPermission();
+    }
     notifyPwaListeners();
 
     if (permission === 'granted') {
