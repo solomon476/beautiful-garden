@@ -194,7 +194,8 @@ export const GardenBinModal: React.FC<GardenBinModalProps> = ({
                     <button
                       type="button"
                       onClick={() => handleRestore(item.id)}
-                      className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer shadow-lg shadow-emerald-500/20"
+                      className="px-4 py-2 rounded-2xl text-white text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer shadow-lg"
+                      style={{ background: 'linear-gradient(90deg, #10b981, #14b8a6)' }}
                       title="Restore memory back to album"
                     >
                       <RotateCcw className="w-3.5 h-3.5 text-white" />
@@ -235,7 +236,8 @@ export const GardenBinModal: React.FC<GardenBinModalProps> = ({
       {/* Deleted Memory Preview Modal (When user taps an item to open it) */}
       {previewItem && (
         <div
-          className="fixed inset-0 z-[25000] flex items-center justify-center p-3 sm:p-4 bg-black/90 backdrop-blur-xl animate-fade-in"
+          className="fixed inset-0 flex items-center justify-center p-3 sm:p-4 bg-black/90 backdrop-blur-xl animate-fade-in"
+          style={{ zIndex: 25000 }}
           onClick={() => setPreviewItem(null)}
         >
           <div
@@ -298,7 +300,8 @@ export const GardenBinModal: React.FC<GardenBinModalProps> = ({
                   await handleRestore(previewItem.id);
                   setPreviewItem(null);
                 }}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-lg shadow-emerald-500/20"
+                className="px-4 py-2 rounded-2xl text-white text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-lg"
+                style={{ background: 'linear-gradient(90deg, #10b981, #14b8a6)' }}
               >
                 <RotateCcw className="w-3.5 h-3.5 text-white" />
                 <span>Restore to Archive ↺</span>

@@ -102,7 +102,8 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({ onScrollTo, activeSe
           {/* Dedicated Our Garden Access */}
           <button
             onClick={onOpenOurGarden}
-            className="relative flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-full bg-gradient-to-r from-pink-500/25 to-purple-500/25 text-pink-200 border border-pink-400/40 hover:scale-105 active:scale-95 transition-all shadow-sm shadow-pink-500/10 ml-1"
+            className="relative flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-full text-pink-200 border border-pink-400/40 hover:scale-105 active:scale-95 transition-all shadow-sm ml-1"
+            style={{ background: 'linear-gradient(90deg, rgba(236,72,153,0.28), rgba(168,85,247,0.28))' }}
           >
             <Sparkles className="w-3 h-3 text-pink-300" />
             <span>Our Garden 🌿</span>
@@ -117,7 +118,8 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({ onScrollTo, activeSe
           {/* Mobile-Only Garden Access Button */}
           <button
             onClick={onOpenOurGarden}
-            className="mobile-garden-btn sm:hidden relative flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold bg-gradient-to-r from-pink-500/25 to-purple-500/25 text-pink-200 border border-pink-400/40 active:scale-95 transition-all"
+            className="mobile-garden-btn sm:hidden relative flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold text-pink-200 border border-pink-400/40 active:scale-95 transition-all"
+            style={{ background: 'linear-gradient(90deg, rgba(236,72,153,0.28), rgba(168,85,247,0.28))' }}
             aria-label="Open Our Garden"
           >
             <Sparkles className="w-3 h-3 text-pink-300" />

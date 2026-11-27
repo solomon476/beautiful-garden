@@ -168,7 +168,10 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({ onOpenArchiv
   return (
     <section id="memories" className="relative py-12 px-3 sm:px-4 z-10 max-w-5xl mx-auto">
       {likeToast && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-pink-600/95 text-white text-xs font-semibold backdrop-blur-md shadow-2xl border border-white/30 z-[10001] animate-bounce-subtle pointer-events-none">
+        <div
+          className="fixed top-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full text-white text-xs font-semibold backdrop-blur-md shadow-2xl border border-white/30 animate-bounce-subtle pointer-events-none"
+          style={{ zIndex: 10001, backgroundColor: 'rgba(219, 39, 119, 0.95)' }}
+        >
           {likeToast}
         </div>
       )}

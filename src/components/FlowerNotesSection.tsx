@@ -164,7 +164,8 @@ export const FlowerNotesSection: React.FC = () => {
 
             <button
               onClick={handleClose}
-              className="w-full py-3 rounded-full bg-gradient-to-r from-pink-500/25 to-purple-500/25 hover:from-pink-500/35 hover:to-purple-500/35 text-pink-200 text-xs sm:text-sm font-semibold uppercase tracking-wider border border-pink-400/40 transition-all shadow-md active:scale-95"
+              className="w-full py-3 rounded-full text-pink-200 text-xs sm:text-sm font-semibold uppercase tracking-wider border border-pink-400/40 transition-all shadow-md active:scale-95"
+              style={{ background: 'linear-gradient(90deg, rgba(236,72,153,0.28), rgba(168,85,247,0.28))' }}
             >
               Close & Keep in Heart 🌸
             </button>

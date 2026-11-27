@@ -4,7 +4,7 @@ import './index.css'
 import App from './App.tsx'
 import { forceAppSync } from './utils/appSync'
 
-const APP_VERSION = '5.31.0';
+const APP_VERSION = '5.32.0';
 
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
   // Automatically purge stale service worker caches when a newer version is live on the server
@@ -20,10 +20,11 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator && window.loca
     })
     .catch(() => {});
 
-  // Whenever an updated service worker takes over, reload so the running app gets fresh code immediately
+  // Only reload on controllerchange when upgrading an existing controller (never interrupt first install)
+  const hadController = Boolean(navigator.serviceWorker.controller);
   let refreshing = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!refreshing) {
+    if (hadController && !refreshing) {
       refreshing = true;
       console.log('[SW] New controller active — reloading for fresh build...');
       window.location.reload();

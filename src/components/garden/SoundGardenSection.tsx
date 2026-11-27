@@ -620,7 +620,8 @@ export const SoundGardenSection: React.FC = () => {
           }}
           role="button"
           tabIndex={0}
-          className="fixed top-18 left-1/2 -translate-x-1/2 z-50 bg-gradient-to-r from-pink-600/90 to-purple-600/90 backdrop-blur-md text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg border border-pink-400/40 animate-fade-in flex items-center gap-2 cursor-pointer hover:scale-105 active:scale-95 transition-all"
+          className="fixed left-1/2 -translate-x-1/2 z-50 backdrop-blur-md text-white text-xs font-medium px-4 py-2 rounded-full shadow-lg border border-pink-400/40 animate-fade-in flex items-center gap-2 cursor-pointer hover:scale-105 active:scale-95 transition-all"
+          style={{ top: '4.5rem', background: 'linear-gradient(90deg, rgba(219,39,119,0.92), rgba(147,51,234,0.92))' }}
         >
           <span>{likeNotificationToast}</span>
           <span className="text-[10px] opacity-80 underline ml-1">Open ↗</span>

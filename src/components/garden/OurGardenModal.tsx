@@ -279,7 +279,8 @@ export const OurGardenModal: React.FC<OurGardenModalProps> = ({ isOpen, onClose,
             {activeTab === 'garden' && (
               <button
                 onClick={() => handleOpenQuickAdd('photo')}
-                className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-pink-500 via-rose-500 to-purple-600 hover:from-pink-400 hover:to-purple-500 text-white font-semibold text-xs shadow-md shadow-pink-500/30 hover:scale-105 active:scale-95 transition-all border border-white/20 shrink-0"
+                className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-white font-semibold text-xs shadow-md hover:scale-105 active:scale-95 transition-all border border-white/20 shrink-0"
+                style={{ background: 'linear-gradient(90deg, #ec4899, #9333ea)' }}
                 aria-label="Add to Our Garden"
                 title="Add photos, suggest a date, upload audio/book, write letter"
               >
@@ -341,10 +342,14 @@ export const OurGardenModal: React.FC<OurGardenModalProps> = ({ isOpen, onClose,
             <div className="flex items-center justify-between pb-2.5 border-b border-purple-400/15 gap-2">
               <button
                 onClick={handleGoBackToSanctuary}
-                className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-pink-400/30 hover:border-pink-300/50 text-pink-200 text-xs font-medium backdrop-blur-md transition-all hover:scale-105 active:scale-95 shadow-sm shrink-0"
+                className="inline-flex items-center gap-2 rounded-full border border-pink-400/35 text-pink-200 text-xs font-medium backdrop-blur-md transition-all hover:scale-105 active:scale-95 shadow-sm shrink-0"
+                style={{
+                  padding: '7px 14px',
+                  backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                }}
               >
                 <ArrowLeft className="w-3.5 h-3.5 text-pink-300" />
-                <span>← Back to Sanctuary</span>
+                <span>Back to Sanctuary</span>
               </button>
             </div>
           )}
@@ -397,7 +402,8 @@ export const OurGardenModal: React.FC<OurGardenModalProps> = ({ isOpen, onClose,
                   <button
                     onClick={handleRunSecurityAudit}
                     disabled={testingAudit}
-                    className="inline-flex items-center gap-2 px-7 py-3 rounded-full bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 text-white text-xs font-semibold uppercase tracking-wider shadow-lg shadow-emerald-500/25 hover:shadow-emerald-500/40 hover:scale-105 active:scale-95 transition-all disabled:opacity-50 border border-white/20"
+                    className="inline-flex items-center gap-2 px-7 py-3 rounded-full text-white text-xs font-semibold uppercase tracking-wider shadow-lg hover:scale-105 active:scale-95 transition-all disabled:opacity-50 border border-white/20"
+                    style={{ background: 'linear-gradient(90deg, #10b981, #0d9488)' }}
                   >
                     <ShieldCheck className="w-4 h-4" />
                     <span>{testingAudit ? 'Executing Verification...' : 'Run Automated Security Test'}</span>

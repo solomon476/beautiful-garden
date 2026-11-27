@@ -298,8 +298,10 @@
 
 .letterCard {
   position: relative;
+  min-width: 0;
+  max-width: 100%;
   border-radius: var(--let-radius);
-  padding: 22px 24px;
+  padding: 20px 18px;
   background: linear-gradient(135deg, rgba(36, 14, 44, 0.74) 0%, rgba(18, 7, 24, 0.9) 100%);
   border: 1px solid var(--let-border);
   box-shadow: 0 12px 36px -8px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.1);
@@ -321,7 +323,8 @@
 .letterCardUpper {
   display: flex;
   align-items: flex-start;
-  gap: 18px;
+  gap: 14px;
+  min-width: 0;
 }
 
 .letterCardCover {
@@ -392,6 +395,7 @@
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
+  min-width: 0;
 }
 
 .letterCardTitle {
@@ -403,7 +407,7 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 260px;
+  max-width: 100%;
   cursor: pointer;
   transition: color 180ms ease;
 }
@@ -505,7 +509,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-shrink: 0;
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 
 .reactionPill {
@@ -1189,7 +1194,7 @@
 
 @media (max-width: 680px) {
   .lettersGrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .heroArtwork {

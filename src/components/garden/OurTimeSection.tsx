@@ -276,13 +276,13 @@ export const OurTimeSection: React.FC = () => {
       )}
 
       {/* Special Celebrations & Birthdays Radar */}
-      <div className="relative overflow-hidden rounded-3xl border border-pink-400/30 bg-gradient-to-r from-purple-950/60 via-pink-950/40 to-slate-950/80 p-4 shadow-xl backdrop-blur-xl space-y-3">
-        <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2.5">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-xl bg-pink-500/20 border border-pink-400/40 flex items-center justify-center text-pink-300">
+      <div className={styles.celebrationsPanel}>
+        <div className={styles.celebrationsHeader}>
+          <div className="flex items-center gap-2 min-w-0">
+            <div className={styles.celebrationsIconBox}>
               <Gift className="w-3.5 h-3.5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h3 className="font-serif text-sm font-bold text-white flex items-center gap-1.5">
                 <span>Upcoming Birthdays & Special Days</span>
                 <span className="text-pink-300">🎂 ✨</span>
@@ -292,16 +292,16 @@ export const OurTimeSection: React.FC = () => {
               </p>
             </div>
           </div>
-          <span className="text-[10px] font-mono text-purple-200 px-2 py-0.5 rounded-full bg-white/5 border border-white/10">
+          <span className="text-[10px] font-mono text-purple-200 px-2 py-0.5 rounded-full bg-white/5 border border-white/10 shrink-0">
             {celebrations.length} Occasions
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+        <div className={styles.celebrationsGrid}>
           {celebrations.map((c) => (
             <div
               key={c.id}
-              className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-pink-400/30 transition-all duration-200"
+              className={styles.celebrationRow}
             >
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
@@ -320,7 +320,7 @@ export const OurTimeSection: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handlePlanCelebration(c)}
-                className="px-2.5 py-1 rounded-full text-[10px] font-bold text-white bg-gradient-to-r from-pink-500/80 to-purple-600/80 hover:from-pink-500 hover:to-purple-600 border border-white/20 transition-all shadow-sm active:scale-95 shrink-0"
+                className={styles.planDateBtn}
                 title={`Plan a date for ${c.title}`}
               >
                 + Plan Date

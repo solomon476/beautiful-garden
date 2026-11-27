@@ -718,7 +718,8 @@ export const LittleArchiveSection: React.FC = () => {
               }
             }
           }}
-          className="fixed top-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-pink-600/95 hover:bg-pink-500 text-white text-xs font-semibold backdrop-blur-md shadow-2xl border border-white/30 z-[10001] animate-bounce-subtle cursor-pointer active:scale-95 transition-all flex items-center gap-1.5"
+          className="fixed top-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full text-white text-xs font-semibold backdrop-blur-md shadow-2xl border border-white/30 animate-bounce-subtle cursor-pointer active:scale-95 transition-all flex items-center gap-1.5"
+          style={{ zIndex: 10001, backgroundColor: 'rgba(219, 39, 119, 0.95)' }}
           role="button"
           title="Tap to view liked memory"
         >

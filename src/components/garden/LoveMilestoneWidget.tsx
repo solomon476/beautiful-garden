@@ -283,7 +283,10 @@ export const LoveMilestoneWidget: React.FC<LoveMilestoneWidgetProps> = ({ onSele
 
         {/* 2. Proactive Notification Reminder Banner (if an event is within 14 days) */}
         {reminderCelebration && (
-          <div className="mb-3 px-3 py-1.5 rounded-xl bg-gradient-to-r from-pink-500/20 via-purple-500/20 to-pink-500/20 border border-pink-400/30 flex items-center justify-between gap-2 shadow-inner">
+          <div
+            className="mb-3 px-3 py-1.5 rounded-2xl border border-pink-400/30 flex items-center justify-between gap-2 shadow-inner"
+            style={{ background: 'linear-gradient(90deg, rgba(236,72,153,0.2), rgba(168,85,247,0.2), rgba(236,72,153,0.2))' }}
+          >
             <div className="flex items-center gap-1.5 text-xs text-pink-200 min-w-0">
               <Bell className="w-3.5 h-3.5 text-amber-300 animate-bounce shrink-0" />
               <span className="truncate">

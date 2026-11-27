@@ -56,7 +56,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       isActive:
         isGardenOpen &&
         (currentView === 'more' ||
-          ['letters', 'petals', 'shelf', 'capsule', 'world'].includes(currentView)),
+          ['letters', 'petals', 'shelf', 'capsule', 'world', 'time', 'questions', 'moods', 'security'].includes(currentView)),
     },
   ];
 

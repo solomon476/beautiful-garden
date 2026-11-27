@@ -1,0 +1,152 @@
+/* Scoped LiveNotificationToast styles — positioned cleanly below header with opaque dark glass */
+
+.toastContainer {
+  position: fixed;
+  top: 4.35rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92vw, 440px);
+  z-index: 10000;
+  pointer-events: auto;
+}
+
+@media (min-width: 640px) {
+  .toastContainer {
+    top: 4.85rem;
+  }
+}
+
+.toastCard {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 12px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(22, 9, 44, 0.97), rgba(13, 6, 28, 0.98));
+  border: 1px solid rgba(244, 114, 182, 0.45);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  box-shadow:
+    0 18px 42px rgba(0, 0, 0, 0.72),
+    0 0 24px rgba(236, 72, 153, 0.2);
+  color: #ffffff;
+}
+
+.avatarWrap {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  flex-shrink: 0;
+}
+
+.avatarImg {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1.5px solid rgba(244, 114, 182, 0.65);
+  display: block;
+}
+
+.typeBadge {
+  position: absolute;
+  bottom: -3px;
+  right: -3px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: #db2777;
+  border: 1.5px solid rgba(255, 255, 255, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bodyCol {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.senderRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.senderName {
+  font-size: 12px;
+  font-weight: 700;
+  color: #fbcfe8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.timeTag {
+  font-family: var(--font-mono, monospace);
+  font-size: 10px;
+  color: rgba(249, 168, 212, 0.72);
+  flex-shrink: 0;
+}
+
+.toastTitle {
+  margin: 2px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.toastMsg {
+  margin: 1px 0 0;
+  font-size: 11px;
+  font-style: italic;
+  color: rgba(226, 232, 240, 0.84);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.viewBtn {
+  padding: 7px 11px;
+  border-radius: 11px;
+  background: linear-gradient(90deg, #ec4899, #9333ea);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(236, 72, 153, 0.28);
+}
+
+.dismissBtn {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(226, 232, 240, 0.78);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+

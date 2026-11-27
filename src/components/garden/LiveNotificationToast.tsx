@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Sparkles, X, ExternalLink, Camera, PenLine, Headphones, Heart, Calendar } from 'lucide-react';
 import { notificationService } from '../../services/notificationService';
@@ -6,6 +6,7 @@ import { authService, DEFAULT_PROFILES } from '../../services/gardenService';
 import type { GardenNotification } from '../../types/garden';
 import { soundEngine } from '../../utils/audio';
 import { extractMemoryIdFromNotification, extractSongIdFromNotification } from '../../utils/notificationHelpers';
+import styles from './LiveNotificationToast.module.css';
 
 interface LiveNotificationToastProps {
   onOpenTab: (tab: string) => void;
@@ -14,6 +15,7 @@ interface LiveNotificationToastProps {
 export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({ onOpenTab }) => {
   const [activeToast, setActiveToast] = useState<GardenNotification | null>(null);
   const [isVisible, setIsVisible] = useState<boolean>(false);
+  const dismissTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     // 1. Listen for instant live toast events from realtime broadcast
@@ -73,11 +75,12 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({ on
     }
 
     // Auto-dismiss after 8 seconds
-    const dismissTimer = setTimeout(() => {
+    if (dismissTimerRef.current) {
+      window.clearTimeout(dismissTimerRef.current);
+    }
+    dismissTimerRef.current = window.setTimeout(() => {
       setIsVisible(false);
     }, 8000);
-
-    return () => clearTimeout(dismissTimer);
   };
 
   const handleDismiss = () => {
@@ -134,49 +137,46 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({ on
   const toastContent = (
     <aside
       aria-label="Partner notification"
-      className="fixed top-3 sm:top-5 left-1/2 -translate-x-1/2 w-[92%] max-w-md z-[10000] animate-bounce-subtle pointer-events-auto"
-      style={{
-        zIndex: 10000,
-      }}
+      className={styles.toastContainer}
     >
-      <div className="flex items-center gap-3 p-3 sm:p-3.5 rounded-2xl bg-[#120824]/95 border border-pink-400/40 backdrop-blur-2xl shadow-2xl shadow-pink-500/25 text-white transition-all">
+      <div className={styles.toastCard}>
         {/* Left Avatar / Icon with Glowing Ring */}
-        <div className="relative shrink-0">
+        <div className={styles.avatarWrap}>
           <img
             src={partner.avatarUrl}
             alt={partner.displayName}
-            className="w-10 h-10 rounded-full object-cover border border-pink-300/50 shadow-md"
+            className={styles.avatarImg}
             onError={(e) => {
               (e.target as HTMLImageElement).src = '/assets/memories/photo-sun-portrait.jpg';
             }}
           />
-          <span className="absolute -bottom-1 -right-1 p-1 rounded-full bg-pink-600 border border-white/60 shadow">
+          <span className={styles.typeBadge}>
             {getIcon()}
           </span>
         </div>
 
         {/* Middle Notification Text */}
-        <div className="flex-1 min-w-0 cursor-pointer" onClick={handleOpen}>
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs font-bold text-pink-200 truncate">
+        <div className={styles.bodyCol} onClick={handleOpen}>
+          <div className={styles.senderRow}>
+            <span className={styles.senderName}>
               {partner.displayName}
             </span>
-            <span className="text-[10px] text-pink-300/70 font-mono">• Just now</span>
+            <span className={styles.timeTag}>• Just now</span>
           </div>
-          <p className="text-xs text-white/90 truncate font-medium mt-0.5">
+          <p className={styles.toastTitle}>
             {activeToast.title}
           </p>
-          <p className="text-[11px] text-slate-300/80 truncate italic">
+          <p className={styles.toastMsg}>
             {activeToast.message}
           </p>
         </div>
 
         {/* Right Actions */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className={styles.actions}>
           <button
             type="button"
             onClick={handleOpen}
-            className="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white text-[11px] font-semibold flex items-center gap-1 active:scale-95 transition-all shadow-md shadow-pink-500/20"
+            className={styles.viewBtn}
           >
             <span>View</span>
             <ExternalLink className="w-3 h-3" />
@@ -184,10 +184,10 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({ on
           <button
             type="button"
             onClick={handleDismiss}
-            className="p-1 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
+            className={styles.dismissBtn}
             aria-label="Dismiss toast"
           >
-            <X className="w-4 h-4" />
+            <X className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
