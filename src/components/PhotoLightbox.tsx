@@ -5,7 +5,7 @@ import type { MemoryItem } from '../data/giftContent';
 import { soundEngine } from '../utils/audio';
 import { authService } from '../services/gardenService';
 import { likesService } from '../services/likesService';
-import { formatMemoryDisplayTitle, formatMemoryDisplayCaption, isVideoMoment } from './garden/LittleArchiveSection';
+import { formatMemoryDisplayTitle, formatMemoryDisplayCaption, isVideoMoment } from '../utils/memoryFormat';
 import { mediaStorage } from '../utils/mediaStorage';
 
 interface PhotoLightboxProps {

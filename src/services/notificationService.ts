@@ -207,6 +207,9 @@ function triggerSystemNotification(
   }
 }
 
+const inFlightCloudSyncs = new Map<string, Promise<void>>();
+const lastCloudSyncByUser = new Map<string, number>();
+
 export const notificationService = {
   subscribe(callback: () => void): () => void {
     listeners.add(callback);
@@ -395,61 +398,73 @@ export const notificationService = {
   async syncCloudNotifications(userId: string, triggerAlertsForFresh = false): Promise<void> {
     if (typeof window === 'undefined' || !isLiveSupabaseConfigured || !supabase) return;
 
-    try {
-      const partner = userId === DEFAULT_PROFILES.noella.id ? DEFAULT_PROFILES.solomon : DEFAULT_PROFILES.noella;
-      const partnerName = partner.displayName;
+    const existingPromise = inFlightCloudSyncs.get(userId);
+    if (existingPromise) {
+      return existingPromise;
+    }
 
-      // Query recent partner activities across all tables
-      const [hangouts, notes, petals, songs, memories, moods, shelf] = await Promise.all([
-        supabase
-          .from('hangout_suggestions')
-          .select('*')
-          .neq('suggested_by', userId)
-          .order('created_at', { ascending: false })
-          .limit(15),
-        supabase
-          .from('notes')
-          .select('*')
-          .neq('author_id', userId)
-          .eq('is_shared', true)
-          .order('created_at', { ascending: false })
-          .limit(15),
-        supabase
-          .from('petal_notes')
-          .select('*')
-          .neq('author_id', userId)
-          .eq('is_shared', true)
-          .order('created_at', { ascending: false })
-          .limit(15),
-        supabase
-          .from('songs')
-          .select('*')
-          .neq('added_by', userId)
-          .eq('is_shared', true)
-          .order('created_at', { ascending: false })
-          .limit(15),
-        supabase
-          .from('garden_memories')
-          .select('*')
-          .neq('contributor_id', userId)
-          .eq('is_shared', true)
-          .order('created_at', { ascending: false })
-          .limit(15),
-        supabase
-          .from('mood_entries')
-          .select('*')
-          .neq('user_id', userId)
-          .eq('is_shared', true)
-          .order('created_at', { ascending: false })
-          .limit(15),
-        supabase
-          .from('recommendations')
-          .select('*')
-          .neq('contributor_id', userId)
-          .eq('is_shared', true)
-          .order('created_at', { ascending: false })
-          .limit(15),
-      ]);
+    const lastSyncedAt = lastCloudSyncByUser.get(userId) || 0;
+    if (!triggerAlertsForFresh && Date.now() - lastSyncedAt < 3000) {
+      return;
+    }
+
+    const client = supabase;
+    const task = (async () => {
+      try {
+        const partner = userId === DEFAULT_PROFILES.noella.id ? DEFAULT_PROFILES.solomon : DEFAULT_PROFILES.noella;
+        const partnerName = partner.displayName;
+
+        // Query lightweight partner activity metadata across tables (never pull image/audio/file blobs here)
+        const [hangouts, notes, petals, songs, memories, moods, shelf] = await Promise.all([
+          client
+            .from('hangout_suggestions')
+            .select('id, created_at, title, date, suggested_by')
+            .neq('suggested_by', userId)
+            .order('created_at', { ascending: false })
+            .limit(15),
+          client
+            .from('notes')
+            .select('id, created_at, title, body, author_id')
+            .neq('author_id', userId)
+            .eq('is_shared', true)
+            .order('created_at', { ascending: false })
+            .limit(15),
+          client
+            .from('petal_notes')
+            .select('id, created_at, body, author_id')
+            .neq('author_id', userId)
+            .eq('is_shared', true)
+            .order('created_at', { ascending: false })
+            .limit(15),
+          client
+            .from('songs')
+            .select('id, created_at, title, artist, added_by')
+            .neq('added_by', userId)
+            .eq('is_shared', true)
+            .order('created_at', { ascending: false })
+            .limit(15),
+          client
+            .from('garden_memories')
+            .select('id, created_at, title, contributor_id')
+            .neq('contributor_id', userId)
+            .eq('is_shared', true)
+            .order('created_at', { ascending: false })
+            .limit(15),
+          client
+            .from('mood_entries')
+            .select('id, created_at, mood_label, note, user_id')
+            .neq('user_id', userId)
+            .eq('is_shared', true)
+            .order('created_at', { ascending: false })
+            .limit(15),
+          client
+            .from('recommendations')
+            .select('id, created_at, title, contributor_id')
+            .neq('contributor_id', userId)
+            .eq('is_shared', true)
+            .order('created_at', { ascending: false })
+            .limit(15),
+        ]);
 
       const cloudNotifs: GardenNotification[] = [];
       const readIds = getReadNotificationIds(userId);
@@ -675,9 +690,16 @@ export const notificationService = {
           }
         }
       }
+      lastCloudSyncByUser.set(userId, Date.now());
     } catch (err) {
       console.warn('Syncing cloud notifications error:', err);
+    } finally {
+      inFlightCloudSyncs.delete(userId);
     }
+    })();
+
+    inFlightCloudSyncs.set(userId, task);
+    return task;
   },
 
   sendNotification(params: {

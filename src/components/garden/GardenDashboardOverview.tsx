@@ -346,6 +346,8 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
                 src="/assets/garden/card_time.jpg"
                 alt="Our Time"
                 className="w-full h-full object-cover"
+                loading="lazy"
+                decoding="async"
               />
             </div>
             <div className="min-w-0">
@@ -565,6 +567,7 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
               alt="The World Around Us"
               className={styles.worldArtworkImg}
               loading="lazy"
+              decoding="async"
             />
           </div>
 

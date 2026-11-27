@@ -7,76 +7,28 @@ import {
   Gift,
   PartyPopper,
   Bell,
+  CheckCircle2,
+  Sparkles,
 } from 'lucide-react';
-import { hangoutService } from '../../services/gardenService';
+import { hangoutService, authService } from '../../services/gardenService';
 import {
   getUpcomingCelebrations,
   type UpcomingCelebration,
 } from '../../services/celebrationService';
 import type { HangoutEntry } from '../../types/garden';
 import { soundEngine } from '../../utils/audio';
+import {
+  parseHangoutDate,
+  getHangoutTimingState,
+  type HangoutArrivalPhase,
+} from '../../utils/dateParser';
 import confetti from 'canvas-confetti';
 import styles from './LoveMilestoneWidget.module.css';
 
+export { parseHangoutDate };
+
 interface LoveMilestoneWidgetProps {
   onSelectTab: (tab: any) => void;
-}
-
-export function parseHangoutDate(dateStr?: string): Date | null {
-  if (!dateStr || typeof dateStr !== 'string') return null;
-  const trimmed = dateStr.trim();
-  if (!trimmed) return null;
-
-  // 1. Try standard ISO or parseable date
-  const direct = new Date(trimmed);
-  if (!isNaN(direct.getTime()) && direct.getFullYear() > 2000) {
-    return direct;
-  }
-
-  // 2. Relative or natural language like 'This Saturday @ 5:30 PM' or 'Friday 7:00 PM'
-  const days = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-  const lower = trimmed.toLowerCase();
-  for (let i = 0; i < days.length; i++) {
-    if (lower.includes(days[i])) {
-      const now = new Date();
-      const currentDay = now.getDay();
-      let diff = i - currentDay;
-      if (diff <= 0) diff += 7;
-      const target = new Date(now.getTime() + diff * 24 * 60 * 60 * 1000);
-
-      const timeMatch = lower.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/);
-      if (timeMatch) {
-        let hours = parseInt(timeMatch[1], 10);
-        const mins = timeMatch[2] ? parseInt(timeMatch[2], 10) : 0;
-        const ampm = timeMatch[3];
-        if (ampm === 'pm' && hours < 12) hours += 12;
-        if (ampm === 'am' && hours === 12) hours = 0;
-        target.setHours(hours, mins, 0, 0);
-      } else {
-        target.setHours(18, 0, 0, 0); // default 6 PM
-      }
-      return target;
-    }
-  }
-
-  // 3. Match 'Tomorrow'
-  if (lower.includes('tomorrow')) {
-    const target = new Date(Date.now() + 24 * 60 * 60 * 1000);
-    const timeMatch = lower.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/);
-    if (timeMatch) {
-      let hours = parseInt(timeMatch[1], 10);
-      const mins = timeMatch[2] ? parseInt(timeMatch[2], 10) : 0;
-      const ampm = timeMatch[3];
-      if (ampm === 'pm' && hours < 12) hours += 12;
-      if (ampm === 'am' && hours === 12) hours = 0;
-      target.setHours(hours, mins, 0, 0);
-    } else {
-      target.setHours(18, 0, 0, 0);
-    }
-    return target;
-  }
-
-  return null;
 }
 
 export const LoveMilestoneWidget: React.FC<LoveMilestoneWidgetProps> = ({ onSelectTab }) => {
@@ -150,36 +102,84 @@ export const LoveMilestoneWidget: React.FC<LoveMilestoneWidgetProps> = ({ onSele
     };
   }, [activeCelebration, now]);
 
-  // Find next upcoming hangout
+  // Find next hangout prioritizing: arrived today -> earliest upcoming -> unscheduled -> past
   const nextHangoutData = useMemo(() => {
     const valid = hangouts.filter(
       (h) => h.status !== 'declined' && h.status !== 'completed'
     );
+    if (valid.length === 0) return null;
 
-    const withResolvedDates = valid
-      .map((h) => {
-        const parsed = parseHangoutDate(h.proposedDate);
-        return { hangout: h, parsedDate: parsed };
-      })
-      .filter((x): x is { hangout: HangoutEntry; parsedDate: Date } => {
-        return x.parsedDate !== null && x.parsedDate.getTime() > now.getTime();
-      });
+    const evaluated = valid.map((hangout) => ({
+      hangout,
+      ...getHangoutTimingState(hangout.proposedDate, now),
+    }));
 
-    withResolvedDates.sort((a, b) => a.parsedDate.getTime() - b.parsedDate.getTime());
-
-    if (withResolvedDates.length === 0) {
-      const fallback = valid[0];
-      return fallback ? { hangout: fallback, parsedDate: null, diffMs: null } : null;
+    const arrived = evaluated
+      .filter((item) => item.phase === 'happening_now')
+      .sort((a, b) => (a.targetDate?.getTime() || 0) - (b.targetDate?.getTime() || 0));
+    if (arrived.length > 0) {
+      const first = arrived[0];
+      return {
+        hangout: first.hangout,
+        phase: 'happening_now' as HangoutArrivalPhase,
+        parsedDate: first.targetDate,
+        diffMs: 0,
+      };
     }
 
-    const first = withResolvedDates[0];
-    const diffMs = first.parsedDate.getTime() - now.getTime();
+    const upcoming = evaluated
+      .filter((item) => item.phase === 'upcoming' && item.targetDate !== null)
+      .sort((a, b) => a.targetDate!.getTime() - b.targetDate!.getTime());
+    if (upcoming.length > 0) {
+      const first = upcoming[0];
+      return {
+        hangout: first.hangout,
+        phase: 'upcoming' as HangoutArrivalPhase,
+        parsedDate: first.targetDate,
+        diffMs: first.diffMs,
+      };
+    }
+
+    const unscheduled = evaluated.find((item) => item.phase === 'unscheduled');
+    if (unscheduled) {
+      return {
+        hangout: unscheduled.hangout,
+        phase: 'unscheduled' as HangoutArrivalPhase,
+        parsedDate: null,
+        diffMs: null,
+      };
+    }
+
+    const past = evaluated
+      .filter((item) => item.phase === 'past' && item.targetDate !== null)
+      .sort((a, b) => b.targetDate!.getTime() - a.targetDate!.getTime());
+    const latestPast = past[0] || evaluated[0];
     return {
-      hangout: first.hangout,
-      parsedDate: first.parsedDate,
-      diffMs,
+      hangout: latestPast.hangout,
+      phase: 'past' as HangoutArrivalPhase,
+      parsedDate: latestPast.targetDate,
+      diffMs: latestPast.diffMs,
     };
   }, [hangouts, now]);
+
+  const handleMarkHangoutCompleted = async (hangoutId: string) => {
+    try {
+      soundEngine.playHarpStrum();
+      confetti({
+        particleCount: 55,
+        spread: 70,
+        origin: { y: 0.65 },
+        colors: ['#34d399', '#f472b6', '#fcd34d', '#ffffff'],
+      });
+    } catch {}
+    setHangouts((prev) =>
+      prev.map((h) => (h.id === hangoutId ? { ...h, status: 'completed' } : h))
+    );
+    await hangoutService.updateHangoutStatus(hangoutId, 'completed');
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('garden-hangouts-updated'));
+    }
+  };
 
   // Format hangout countdown digits
   const hangoutCountdownParts = useMemo(() => {
@@ -219,6 +219,9 @@ export const LoveMilestoneWidget: React.FC<LoveMilestoneWidgetProps> = ({ onSele
   };
 
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const todayKey = now.toISOString().slice(0, 10);
+
     if (activeCelebration && activeCelebration.isToday) {
       try {
         confetti({
@@ -228,8 +231,69 @@ export const LoveMilestoneWidget: React.FC<LoveMilestoneWidgetProps> = ({ onSele
           colors: ['#f472b6', '#fb7185', '#34d399', '#fcd34d', '#ffffff'],
         });
       } catch {}
+
+      const celKey = `pt_cel_arrived_${activeCelebration.id}_${todayKey}`;
+      if (!sessionStorage.getItem(celKey)) {
+        sessionStorage.setItem(celKey, 'true');
+        const currentUser = authService.getCurrentUser();
+        window.dispatchEvent(
+          new CustomEvent('garden-toast-notification', {
+            detail: {
+              id: `arrival-cel-${activeCelebration.id}-${todayKey}`,
+              type: 'date',
+              title: `${activeCelebration.emoji} Today is ${activeCelebration.title}!`,
+              message: activeCelebration.subtitle,
+              targetTab: 'time',
+              senderId: 'garden',
+              senderName: 'Garden Sanctuary',
+              recipientId: currentUser.id,
+              isRead: false,
+              createdAt: new Date().toISOString(),
+            },
+          })
+        );
+      }
     }
   }, [activeCelebration?.id, activeCelebration?.isToday]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !nextHangoutData || nextHangoutData.phase !== 'happening_now') {
+      return;
+    }
+    const arrivedHangout = nextHangoutData.hangout;
+    const todayKey = now.toISOString().slice(0, 10);
+    const guardKey = `pt_date_arrived_${arrivedHangout.id}_${todayKey}`;
+    if (sessionStorage.getItem(guardKey)) return;
+
+    sessionStorage.setItem(guardKey, 'true');
+    try {
+      soundEngine.playChime(659.25, 1.0, 0.08);
+      confetti({
+        particleCount: 45,
+        spread: 65,
+        origin: { y: 0.6 },
+        colors: ['#f472b6', '#34d399', '#fcd34d', '#ffffff'],
+      });
+    } catch {}
+
+    const currentUser = authService.getCurrentUser();
+    window.dispatchEvent(
+      new CustomEvent('garden-toast-notification', {
+        detail: {
+          id: `arrival-date-${arrivedHangout.id}-${todayKey}`,
+          type: 'date',
+          title: '🌹 It’s Date Time!',
+          message: `"${arrivedHangout.title}"${arrivedHangout.proposedDate ? ` (${arrivedHangout.proposedDate})` : ''} has arrived ✨`,
+          targetTab: 'time',
+          senderId: 'garden',
+          senderName: 'Our Time',
+          recipientId: currentUser.id,
+          isRead: false,
+          createdAt: new Date().toISOString(),
+        },
+      })
+    );
+  }, [nextHangoutData?.hangout.id, nextHangoutData?.phase]);
 
   return (
     <div className={styles.widgetContainer}>
@@ -273,9 +337,23 @@ export const LoveMilestoneWidget: React.FC<LoveMilestoneWidgetProps> = ({ onSele
               </span>
             )}
 
-            {countdownMode === 'date' && nextHangoutData?.hangout.status && (
-              <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                {nextHangoutData.hangout.status === 'confirmed' ? '✨ Confirmed' : '💡 Proposed'}
+            {countdownMode === 'date' && nextHangoutData?.hangout && (
+              <span
+                className={`text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full border ${
+                  nextHangoutData.phase === 'happening_now'
+                    ? 'bg-pink-500/25 text-amber-200 border-amber-300/45 animate-pulse'
+                    : nextHangoutData.phase === 'past'
+                    ? 'bg-amber-500/20 text-amber-200 border-amber-400/35'
+                    : 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30'
+                }`}
+              >
+                {nextHangoutData.phase === 'happening_now'
+                  ? '🎉 Date Time!'
+                  : nextHangoutData.phase === 'past'
+                  ? '⌛ Passed'
+                  : nextHangoutData.hangout.status === 'confirmed'
+                  ? '✨ Confirmed'
+                  : '💡 Proposed'}
               </span>
             )}
           </div>
@@ -382,8 +460,67 @@ export const LoveMilestoneWidget: React.FC<LoveMilestoneWidgetProps> = ({ onSele
           </div>
         )}
 
-        {/* MODE B: NEXT HANGOUT COUNTDOWN */}
-        {countdownMode === 'date' && nextHangoutData && hangoutCountdownParts && (
+        {/* MODE B: NEXT HANGOUT COUNTDOWN & ARRIVAL STATE */}
+        {countdownMode === 'date' && nextHangoutData && nextHangoutData.phase === 'happening_now' && (
+          <div className="space-y-3">
+            <div className={styles.todayCelebrationBanner}>
+              <Sparkles className="w-6 h-6 text-amber-300 animate-bounce shrink-0" />
+              <div className="text-center min-w-0 max-w-full">
+                <p className="text-[11px] uppercase tracking-widest text-amber-200 font-bold">
+                  It’s Date Time! 🌹
+                </p>
+                <p className="text-sm font-serif font-bold text-white truncate">
+                  {nextHangoutData.hangout.title}
+                </p>
+              </div>
+            </div>
+
+            <div className={styles.dateInfoBox}>
+              <div className="min-w-0 flex-1 pr-2">
+                <div className={styles.dateMeta}>
+                  {nextHangoutData.hangout.proposedDate && (
+                    <span className="flex items-center gap-1 text-pink-200">
+                      <Clock className="w-3 h-3 text-amber-300" />
+                      <span>{nextHangoutData.hangout.proposedDate}</span>
+                    </span>
+                  )}
+                  {nextHangoutData.hangout.location && (
+                    <span className="flex items-center gap-1 truncate max-w-[150px]">
+                      <MapPin className="w-3 h-3 text-purple-300" />
+                      <span className="truncate">{nextHangoutData.hangout.location}</span>
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleMarkHangoutCompleted(nextHangoutData.hangout.id)}
+                  className={styles.viewButton}
+                  title="Mark this date completed"
+                >
+                  <CheckCircle2 className="w-3 h-3 text-emerald-300" />
+                  <span>Done 💖</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playSparkle();
+                    onSelectTab('time');
+                  }}
+                  className={styles.viewButton}
+                  title="Open in Our Time"
+                >
+                  <span>Open</span>
+                  <ArrowRight className="w-3 h-3" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {countdownMode === 'date' && nextHangoutData && nextHangoutData.phase === 'upcoming' && hangoutCountdownParts && (
           <div>
             {/* Live Ticking Digits Grid */}
             <div className={styles.countdownDigitsGrid}>
@@ -444,7 +581,43 @@ export const LoveMilestoneWidget: React.FC<LoveMilestoneWidgetProps> = ({ onSele
           </div>
         )}
 
-        {countdownMode === 'date' && nextHangoutData && !hangoutCountdownParts && (
+        {countdownMode === 'date' && nextHangoutData && nextHangoutData.phase === 'past' && (
+          <div className="space-y-3">
+            <div className="p-3 rounded-2xl bg-amber-950/35 border border-amber-400/25 text-center">
+              <h4 className="text-sm font-bold text-white flex items-center justify-center gap-1.5">
+                <span>🕰️</span>
+                <span>{nextHangoutData.hangout.title}</span>
+              </h4>
+              <p className="text-xs text-amber-200/90 mt-1">
+                Scheduled date passed ({nextHangoutData.hangout.proposedDate}) — mark completed or plan the next one ♡
+              </p>
+            </div>
+
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => handleMarkHangoutCompleted(nextHangoutData.hangout.id)}
+                className={styles.viewButton}
+              >
+                <CheckCircle2 className="w-3 h-3 text-emerald-300" />
+                <span>Mark Completed 💖</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playSparkle();
+                  onSelectTab('time');
+                }}
+                className={styles.viewButton}
+              >
+                <span>Plan Next Date</span>
+                <ArrowRight className="w-3 h-3" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {countdownMode === 'date' && nextHangoutData && nextHangoutData.phase === 'unscheduled' && (
           <div className="space-y-3">
             <div className="p-3 rounded-2xl bg-purple-950/40 border border-purple-400/20 text-center">
               <h4 className="text-sm font-bold text-white flex items-center justify-center gap-1.5">

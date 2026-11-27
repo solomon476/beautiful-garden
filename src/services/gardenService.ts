@@ -3,6 +3,7 @@ import { notificationService } from './notificationService';
 import { authService, AUTHORIZED_PROFILES } from './authService';
 import { mediaStorage } from '../utils/mediaStorage';
 import { isSpotifyUrl, getCleanSpotifyUrl, fetchSpotifyOEmbed } from '../utils/spotify';
+import { parseCapsuleReleaseDate } from '../utils/dateParser';
 export { authService };
 export const DEFAULT_PROFILES = AUTHORIZED_PROFILES;
 export type { UserProfile } from '../types/garden';
@@ -368,134 +369,175 @@ function saveLocal<T>(key: string, data: T): void {
 // Ensures any posts, letters, moods or photos saved while offline/in-localStorage
 // are seamlessly uploaded to Supabase as soon as cloud credentials are active.
 // ==============================================================================
+const DRAFT_SYNC_SESSION_KEY = 'pt_drafts_synced_session_v1';
+const CLOUD_KNOWN_IDS_KEY = 'pt_cloud_known_ids_v1';
+
+function getKnownCloudIds(): Set<string> {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return new Set();
+    const raw = localStorage.getItem(CLOUD_KNOWN_IDS_KEY);
+    return raw ? new Set(JSON.parse(raw)) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function addKnownCloudIds(ids: string[]): void {
+  if (!ids.length) return;
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    const merged = getKnownCloudIds();
+    for (const id of ids) {
+      if (id && !id.startsWith('seed-')) merged.add(id);
+    }
+    const trimmed = Array.from(merged).slice(-600);
+    localStorage.setItem(CLOUD_KNOWN_IDS_KEY, JSON.stringify(trimmed));
+  } catch {
+    // Ignore storage quota issues for optional cache index
+  }
+}
+
 let hasSyncedDrafts = false;
 
 export async function syncLocalDraftsToCloud(): Promise<void> {
-  if (hasSyncedDrafts || !isLiveSupabaseConfigured || !supabase) return;
+  if (hasSyncedDrafts || !isLiveSupabaseConfigured || !supabase || !authService.isAuthenticated()) return;
   const user = authService.getCurrentUser();
   if (!user || !user.id) return;
 
+  if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(DRAFT_SYNC_SESSION_KEY) === user.id) {
+    hasSyncedDrafts = true;
+    return;
+  }
+
   try {
     hasSyncedDrafts = true;
+    const knownIds = getKnownCloudIds();
+    const isUnsyncedOwned = (id: string, ownerId: string) =>
+      ownerId === user.id && !id.startsWith('seed-') && !knownIds.has(id);
 
-    // 1. Sync any local notes (Letters)
-    const localNotes = loadLocal<NoteEntry[]>(STORAGE_KEYS.NOTES, []);
-    for (const note of localNotes) {
-      if (note.authorId === user.id && !note.id.startsWith('seed-')) {
-        await supabase.from('notes').upsert({
-          id: note.id,
-          author_id: note.authorId,
-          recipient_id: note.recipientId,
-          title: note.title,
-          body: note.body,
-          is_shared: note.isShared,
-          created_at: note.createdAt,
-          updated_at: note.updatedAt,
-        });
-      }
+    const syncedIds: string[] = [];
+    const syncTasks: Array<Promise<void>> = [];
+
+    const queueBatchUpsert = (table: string, rows: Array<Record<string, unknown>>) => {
+      if (!rows.length || !supabase) return;
+      syncTasks.push(
+        (async () => {
+          const { error } = await supabase.from(table).upsert(rows);
+          if (!error) {
+            rows.forEach((r) => {
+              if (typeof r.id === 'string') syncedIds.push(r.id);
+            });
+          }
+        })()
+      );
+    };
+
+    const noteRows = loadLocal<NoteEntry[]>(STORAGE_KEYS.NOTES, [])
+      .filter((note) => isUnsyncedOwned(note.id, note.authorId))
+      .map((note) => ({
+        id: note.id,
+        author_id: note.authorId,
+        recipient_id: note.recipientId,
+        title: note.title,
+        body: note.body,
+        is_shared: note.isShared,
+        created_at: note.createdAt,
+        updated_at: note.updatedAt,
+      }));
+    queueBatchUpsert('notes', noteRows);
+
+    const petalRows = loadLocal<PetalNoteEntry[]>(STORAGE_KEYS.PETALS, [])
+      .filter((petal) => isUnsyncedOwned(petal.id, petal.authorId))
+      .map((petal) => ({
+        id: petal.id,
+        author_id: petal.authorId,
+        recipient_id: petal.recipientId,
+        body: petal.body,
+        color: petal.color,
+        emoji: petal.emoji,
+        is_shared: petal.isShared,
+        created_at: petal.createdAt,
+      }));
+    queueBatchUpsert('petal_notes', petalRows);
+
+    const moodRows = loadLocal<MoodEntry[]>(STORAGE_KEYS.MOODS, [])
+      .filter((m) => isUnsyncedOwned(m.id, m.userId))
+      .map((m) => ({
+        id: m.id,
+        user_id: m.userId,
+        mood_key: m.moodKey,
+        mood_label: m.moodLabel,
+        note: m.note,
+        is_shared: m.isShared,
+        created_at: m.createdAt,
+      }));
+    queueBatchUpsert('mood_entries', moodRows);
+
+    const memoryRows = loadLocal<MemoryEntry[]>(STORAGE_KEYS.MEMORIES, [])
+      .filter((mem) => isUnsyncedOwned(mem.id, mem.contributorId))
+      .map((mem) => ({
+        id: mem.id,
+        contributor_id: mem.contributorId,
+        title: mem.title,
+        caption: mem.caption,
+        description: mem.description,
+        photo_url: mem.photoUrl,
+        date_taken: mem.dateTaken,
+        is_shared: mem.isShared,
+        created_at: mem.createdAt,
+      }));
+    queueBatchUpsert('garden_memories', memoryRows);
+
+    const shelfRows = loadLocal<ShelfEntry[]>(STORAGE_KEYS.SHELF, [])
+      .filter((item) => isUnsyncedOwned(item.id, item.contributorId))
+      .map((item) => ({
+        id: item.id,
+        contributor_id: item.contributorId,
+        title: item.title,
+        category: item.category,
+        description: item.description,
+        link: item.link,
+        status: item.status,
+        is_shared: true,
+        created_at: item.createdAt,
+      }));
+    queueBatchUpsert('recommendations', shelfRows);
+
+    const songRows = loadLocal<SongEntry[]>(STORAGE_KEYS.SONGS, [])
+      .filter((song) => isUnsyncedOwned(song.id, song.addedBy))
+      .map((song) => ({
+        id: song.id,
+        added_by: song.addedBy,
+        title: song.title,
+        artist: song.artist,
+        music_url: song.musicUrl,
+        message: song.message,
+        status: song.status,
+        created_at: song.createdAt,
+      }));
+    queueBatchUpsert('songs', songRows);
+
+    const hangoutRows = loadLocal<HangoutEntry[]>(STORAGE_KEYS.HANGOUTS, [])
+      .filter((h) => isUnsyncedOwned(h.id, h.suggestedBy))
+      .map((h) => ({
+        id: h.id,
+        suggested_by: h.suggestedBy,
+        title: h.title,
+        idea: h.description || h.title || 'Hangout plan',
+        location: h.location || null,
+        date: h.proposedDate || null,
+        status: h.status,
+        is_shared: true,
+      }));
+    queueBatchUpsert('hangout_suggestions', hangoutRows);
+
+    if (syncTasks.length > 0) {
+      await Promise.all(syncTasks);
+      addKnownCloudIds(syncedIds);
     }
 
-    // 2. Sync any local petal notes
-    const localPetals = loadLocal<PetalNoteEntry[]>(STORAGE_KEYS.PETALS, []);
-    for (const petal of localPetals) {
-      if (petal.authorId === user.id && !petal.id.startsWith('seed-')) {
-        await supabase.from('petal_notes').upsert({
-          id: petal.id,
-          author_id: petal.authorId,
-          recipient_id: petal.recipientId,
-          body: petal.body,
-          color: petal.color,
-          emoji: petal.emoji,
-          is_shared: petal.isShared,
-          created_at: petal.createdAt,
-        });
-      }
-    }
-
-    // 3. Sync any local mood check-ins
-    const localMoods = loadLocal<MoodEntry[]>(STORAGE_KEYS.MOODS, []);
-    for (const m of localMoods) {
-      if (m.userId === user.id && !m.id.startsWith('seed-')) {
-        await supabase.from('mood_entries').upsert({
-          id: m.id,
-          user_id: m.userId,
-          mood_key: m.moodKey,
-          mood_label: m.moodLabel,
-          note: m.note,
-          is_shared: m.isShared,
-          created_at: m.createdAt,
-        });
-      }
-    }
-
-    // 4. Sync any local archive memories (Photos)
-    const localMemories = loadLocal<MemoryEntry[]>(STORAGE_KEYS.MEMORIES, []);
-    for (const mem of localMemories) {
-      if (mem.contributorId === user.id && !mem.id.startsWith('seed-')) {
-        await supabase.from('garden_memories').upsert({
-          id: mem.id,
-          contributor_id: mem.contributorId,
-          title: mem.title,
-          caption: mem.caption,
-          description: mem.description,
-          photo_url: mem.photoUrl,
-          date_taken: mem.dateTaken,
-          is_shared: mem.isShared,
-          created_at: mem.createdAt,
-        });
-      }
-    }
-
-    // 5. Sync any local recommendations (Books, Films, etc.)
-    const localShelf = loadLocal<ShelfEntry[]>(STORAGE_KEYS.SHELF, []);
-    for (const item of localShelf) {
-      if (item.contributorId === user.id && !item.id.startsWith('seed-')) {
-        await supabase.from('recommendations').upsert({
-          id: item.id,
-          contributor_id: item.contributorId,
-          title: item.title,
-          category: item.category,
-          description: item.description,
-          link: item.link,
-          status: item.status,
-          is_shared: true,
-          created_at: item.createdAt,
-        });
-      }
-    }
-
-    // 6. Sync any local songs
-    const localSongs = loadLocal<SongEntry[]>(STORAGE_KEYS.SONGS, []);
-    for (const song of localSongs) {
-      if (song.addedBy === user.id && !song.id.startsWith('seed-')) {
-        await supabase.from('songs').upsert({
-          id: song.id,
-          added_by: song.addedBy,
-          title: song.title,
-          artist: song.artist,
-          music_url: song.musicUrl,
-          message: song.message,
-          status: song.status,
-          created_at: song.createdAt,
-        });
-      }
-    }
-
-    // 7. Sync any local hangouts (Dates)
-    const localHangouts = loadLocal<HangoutEntry[]>(STORAGE_KEYS.HANGOUTS, []);
-    for (const h of localHangouts) {
-      if (h.suggestedBy === user.id && !h.id.startsWith('seed-')) {
-        await supabase.from('hangout_suggestions').upsert({
-          id: h.id,
-          suggested_by: h.suggestedBy,
-          title: h.title,
-          idea: h.description || h.title || 'Hangout plan',
-          location: h.location || null,
-          date: h.proposedDate || null,
-          status: h.status,
-          is_shared: true,
-        });
-      }
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.setItem(DRAFT_SYNC_SESSION_KEY, user.id);
     }
   } catch (err) {
     console.warn('Syncing local drafts to cloud error:', err);
@@ -1225,6 +1267,7 @@ export const memoryArchiveService = {
         );
 
         const fullEntries = purgeStaleBrokenMemories([...resolvedLocalEntries, ...mergedCloudEntries]);
+        addKnownCloudIds(mergedCloudEntries.map((e) => e.id));
         // Cache to local storage so subsequent opens are instant with ZERO delay or placeholder flicker!
         saveLocal(STORAGE_KEYS.MEMORIES, fullEntries);
         return fullEntries;
@@ -2048,7 +2091,7 @@ export const timeCapsuleService = {
       const { data, error } = await supabase
         .from('time_capsules')
         .select('*')
-        .order('release_at', { ascending: true });
+        .order('unlock_date', { ascending: true });
 
       if (!error && data) {
         if (!isAuthed) return [];
@@ -2070,7 +2113,7 @@ export const timeCapsuleService = {
             return false;
           })
           .map((c: TimeCapsuleEntry) => {
-            const isLocked = new Date(c.releaseAt) > now;
+            const isLocked = parseCapsuleReleaseDate(c.releaseAt) > now;
             if (c.authorId !== user.id && isLocked) {
               return {
                 ...c,
@@ -2095,7 +2138,7 @@ export const timeCapsuleService = {
         return false;
       })
       .map((c) => {
-        const isLocked = new Date(c.releaseAt) > now;
+        const isLocked = parseCapsuleReleaseDate(c.releaseAt) > now;
         if (c.authorId !== user.id && isLocked) {
           // STRICT SECURITY ENFORCEMENT: Redact body completely!
           return {

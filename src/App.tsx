@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, useState, useEffect } from 'react';
 import { ParticleBackdrop } from './components/ParticleBackdrop';
 import { GardenHeader } from './components/GardenHeader';
 import { WelcomeScreen } from './components/WelcomeScreen';
@@ -7,10 +7,15 @@ import { ScrapbookSection } from './components/ScrapbookSection';
 import { FlowerNotesSection } from './components/FlowerNotesSection';
 import { HiddenSurpriseSection } from './components/HiddenSurpriseSection';
 import { FinalLetterSection } from './components/FinalLetterSection';
-import { OurGardenModal } from './components/garden/OurGardenModal';
 import { MobileBottomNav } from './components/garden/MobileBottomNav';
 import { LiveNotificationToast } from './components/garden/LiveNotificationToast';
-import { AuthModal } from './components/garden/AuthModal';
+
+const OurGardenModal = React.lazy(() =>
+  import('./components/garden/OurGardenModal').then((m) => ({ default: m.OurGardenModal }))
+);
+const AuthModal = React.lazy(() =>
+  import('./components/garden/AuthModal').then((m) => ({ default: m.AuthModal }))
+);
 import { authService } from './services/authService';
 import { notificationService } from './services/notificationService';
 import {
@@ -124,23 +129,36 @@ export const App: React.FC = () => {
         }}
       />
 
-      {/* Our Garden Collaborative Suite Modal */}
-      <OurGardenModal
-        isOpen={isOurGardenOpen}
-        onClose={() => {
-          setIsOurGardenOpen(false);
-          if (typeof window !== 'undefined') {
-            try {
-              window.history.replaceState(null, '', window.location.pathname);
-            } catch {
-              // ignore
-            }
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+      {/* Our Garden Collaborative Suite Modal (Lazy loaded for fast initial load) */}
+      {isOurGardenOpen && (
+        <Suspense
+          fallback={
+            <div
+              className="fixed inset-0 z-[1000] flex items-center justify-center text-pink-200/80 text-xs font-mono"
+              style={{ backgroundColor: '#070311' }}
+            >
+              Opening Our Garden... ✨
+            </div>
           }
-          setActiveSection('welcome');
-        }}
-        initialTab={gardenInitialTab}
-      />
+        >
+          <OurGardenModal
+            isOpen={isOurGardenOpen}
+            onClose={() => {
+              setIsOurGardenOpen(false);
+              if (typeof window !== 'undefined') {
+                try {
+                  window.history.replaceState(null, '', window.location.pathname);
+                } catch {
+                  // ignore
+                }
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }
+              setActiveSection('welcome');
+            }}
+            initialTab={gardenInitialTab}
+          />
+        </Suspense>
+      )}
 
       {/* Main Experience Stream */}
       <main className="relative z-10 flex-grow pb-24 sm:pb-16">
@@ -232,15 +250,19 @@ export const App: React.FC = () => {
       )}
 
       {/* Auth Modal for Invited Partner Onboarding */}
-      <AuthModal
-        isOpen={isInviteAuthOpen}
-        initialUser={inviteAuthTarget || invitedUser || 'noella'}
-        onClose={() => setIsInviteAuthOpen(false)}
-        onSuccess={() => {
-          setIsInviteAuthOpen(false);
-          setInvitedUser(null);
-        }}
-      />
+      {isInviteAuthOpen && (
+        <Suspense fallback={null}>
+          <AuthModal
+            isOpen={isInviteAuthOpen}
+            initialUser={inviteAuthTarget || invitedUser || 'noella'}
+            onClose={() => setIsInviteAuthOpen(false)}
+            onSuccess={() => {
+              setIsInviteAuthOpen(false);
+              setInvitedUser(null);
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

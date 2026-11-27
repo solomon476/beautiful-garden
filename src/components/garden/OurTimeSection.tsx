@@ -10,6 +10,7 @@ import {
   Bell,
   CalendarPlus,
   Gift,
+  CheckCircle2,
 } from 'lucide-react';
 import { hangoutService, authService } from '../../services/gardenService';
 import {
@@ -18,6 +19,11 @@ import {
 } from '../../services/celebrationService';
 import type { HangoutEntry, HangoutStatus, UserProfile } from '../../types/garden';
 import { soundEngine } from '../../utils/audio';
+import {
+  parseHangoutDate,
+  getHangoutTimingState,
+  formatGoogleCalendarDateRange,
+} from '../../utils/dateParser';
 import { GardenHeartButton } from './GardenHeartButton';
 import styles from './OurTimeSection.module.css';
 
@@ -68,8 +74,14 @@ export const OurTimeSection: React.FC = () => {
   const [location, setLocation] = useState<string>('');
   const [reminderEnabled, setReminderEnabled] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [now, setNow] = useState<Date>(() => new Date());
 
   const partner = authService.getPartner();
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 30000);
+    return () => clearInterval(timer);
+  }, []);
 
   const loadPlans = async () => {
     try {
@@ -103,13 +115,13 @@ export const OurTimeSection: React.FC = () => {
     setIsAdding(true);
   };
 
-  const celebrations = useMemo(() => getUpcomingCelebrations(), []);
+  const celebrations = useMemo(() => getUpcomingCelebrations(now), [now]);
 
   const handlePlanCelebration = (c: UpcomingCelebration) => {
     soundEngine.playSparkle();
     setTitle(`${c.title} Date 🌹`);
     setDescription(`Special celebration for ${c.title}! ${c.subtitle}`);
-    setProposedDate(c.formattedDate);
+    setProposedDate(`${c.formattedDate}, ${c.targetDate.getFullYear()} 6:00 PM`);
     setLocation('');
     setReminderEnabled(true);
     setErrorMsg(null);
@@ -135,6 +147,7 @@ export const OurTimeSection: React.FC = () => {
       soundEngine.playChime(587.33, 1.2, 0.08);
       setIsAdding(false);
       await loadPlans();
+      window.dispatchEvent(new Event('garden-hangouts-updated'));
     } catch (err: any) {
       setErrorMsg(err?.message || 'Could not save suggestion.');
     }
@@ -147,6 +160,7 @@ export const OurTimeSection: React.FC = () => {
     if (selectedPlan && selectedPlan.id === id) {
       setSelectedPlan({ ...selectedPlan, status: newStatus });
     }
+    window.dispatchEvent(new Event('garden-hangouts-updated'));
   };
 
   const handleDelete = async (plan: HangoutEntry) => {
@@ -155,21 +169,62 @@ export const OurTimeSection: React.FC = () => {
       await hangoutService.deleteHangout(plan.id);
       setSelectedPlan(null);
       await loadPlans();
+      window.dispatchEvent(new Event('garden-hangouts-updated'));
     }
   };
 
-  // Google Calendar Link generator
+  // Google Calendar Link generator (includes exact &dates= window when parseable)
   const getGoogleCalendarUrl = (plan: HangoutEntry) => {
     const text = encodeURIComponent(`Date with ${partner.displayName}: ${plan.title}`);
     const details = encodeURIComponent(
       `${plan.description || ''}\n\nPlanned in Our Garden Sanctuary ♡`
     );
     const loc = encodeURIComponent(plan.location || '');
-    return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${text}&details=${details}&location=${loc}`;
+    const parsedStart = parseHangoutDate(plan.proposedDate, now);
+    const datesParam = parsedStart ? `&dates=${formatGoogleCalendarDateRange(parsedStart)}` : '';
+    return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${text}${datesParam}&details=${details}&location=${loc}`;
   };
 
-  // Next Upcoming Date for Spotlight
-  const upcomingDate = plans.find((p) => p.status === 'confirmed' || p.status === 'proposed');
+  const formatTimingLabel = (proposedDateStr?: string): { text: string; phase: string } | null => {
+    const state = getHangoutTimingState(proposedDateStr, now);
+    if (state.phase === 'happening_now') {
+      return { text: '🎉 Date Time Today!', phase: state.phase };
+    }
+    if (state.phase === 'upcoming' && state.diffMs > 0) {
+      const totalHours = Math.floor(state.diffMs / (1000 * 60 * 60));
+      const days = Math.floor(totalHours / 24);
+      const hours = totalHours % 24;
+      const label = days > 0 ? `in ${days}d ${hours}h` : hours > 0 ? `in ${hours}h` : 'in < 1h';
+      return { text: `⏳ ${label}`, phase: state.phase };
+    }
+    if (state.phase === 'past') {
+      return { text: '⌛ Date passed', phase: state.phase };
+    }
+    return null;
+  };
+
+  // Spotlight prioritizes active arrived dates -> upcoming dates -> unscheduled ideas
+  const spotlightEntry = useMemo(() => {
+    const active = plans.filter((p) => p.status === 'confirmed' || p.status === 'proposed');
+    const evaluated = active.map((plan) => ({
+      plan,
+      timing: getHangoutTimingState(plan.proposedDate, now),
+    }));
+    const arrived = evaluated
+      .filter((e) => e.timing.phase === 'happening_now')
+      .sort((a, b) => (a.timing.targetDate?.getTime() || 0) - (b.timing.targetDate?.getTime() || 0));
+    if (arrived.length > 0) return arrived[0];
+
+    const upcoming = evaluated
+      .filter((e) => e.timing.phase === 'upcoming' && e.timing.targetDate !== null)
+      .sort((a, b) => a.timing.targetDate!.getTime() - b.timing.targetDate!.getTime());
+    if (upcoming.length > 0) return upcoming[0];
+
+    return evaluated.find((e) => e.timing.phase === 'unscheduled') || null;
+  }, [plans, now]);
+
+  const upcomingDate = spotlightEntry?.plan || null;
+  const upcomingPhase = spotlightEntry?.timing.phase || null;
 
   const filteredPlans = plans.filter((p) => {
     if (activeFilter === 'all') return true;
@@ -231,7 +286,7 @@ export const OurTimeSection: React.FC = () => {
         </div>
       </section>
 
-      {/* Spotlight: Next Upcoming Date Alert */}
+      {/* Spotlight: Next Upcoming Date or Arrived Alert */}
       {upcomingDate && (
         <div className={styles.spotlightCard}>
           <div className={styles.spotlightLeft}>
@@ -239,16 +294,18 @@ export const OurTimeSection: React.FC = () => {
               <Sparkles className="w-5 h-5 animate-spin" />
             </div>
             <div className={styles.spotlightMeta}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 <span style={{
                   fontSize: '10px',
                   fontFamily: 'ui-monospace, monospace',
                   textTransform: 'uppercase',
                   letterSpacing: '0.08em',
-                  color: 'var(--tim-teal-light)',
+                  color: upcomingPhase === 'happening_now' ? '#fde68a' : 'var(--tim-teal-light)',
                   fontWeight: 'bold',
                 }}>
-                  Next Garden Adventure ✨
+                  {upcomingPhase === 'happening_now'
+                    ? 'Happening Today • It’s Date Time! 🎉'
+                    : 'Next Garden Adventure ✨'}
                 </span>
                 <span style={{ fontSize: '12px' }}>{STATUS_MAP[upcomingDate.status]?.icon}</span>
               </div>
@@ -262,7 +319,18 @@ export const OurTimeSection: React.FC = () => {
             </div>
           </div>
 
-          <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            {upcomingPhase === 'happening_now' && (
+              <button
+                type="button"
+                onClick={() => handleStatusChange(upcomingDate.id, 'completed')}
+                className={styles.calendarLinkBtn}
+                style={{ cursor: 'pointer' }}
+              >
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300" />
+                <span>Mark Completed 💖</span>
+              </button>
+            )}
             <a
               href={getGoogleCalendarUrl(upcomingDate)}
               target="_blank"
@@ -406,6 +474,10 @@ export const OurTimeSection: React.FC = () => {
           {filteredPlans.map((plan) => {
             const isSuggestedByMe = plan.suggestedBy === currentUser.id;
             const statusInfo = STATUS_MAP[plan.status] || STATUS_MAP.proposed;
+            const timingTag =
+              plan.status !== 'completed' && plan.status !== 'declined'
+                ? formatTimingLabel(plan.proposedDate)
+                : null;
 
             return (
               <div key={plan.id} className={styles.planCard}>
@@ -431,6 +503,20 @@ export const OurTimeSection: React.FC = () => {
                       <span className={styles.metaItem}>
                         <Clock className="w-3.5 h-3.5 text-teal-400" />
                         <span>{plan.proposedDate}</span>
+                      </span>
+                    )}
+                    {timingTag && (
+                      <span
+                        className={styles.reminderTag}
+                        style={
+                          timingTag.phase === 'happening_now'
+                            ? { borderColor: 'rgba(251, 191, 36, 0.5)', color: '#fde68a', background: 'rgba(245, 158, 11, 0.16)' }
+                            : timingTag.phase === 'past'
+                            ? { borderColor: 'rgba(245, 158, 11, 0.3)', color: '#fcd34d', background: 'rgba(120, 53, 15, 0.25)' }
+                            : undefined
+                        }
+                      >
+                        <span>{timingTag.text}</span>
                       </span>
                     )}
                     {plan.location && (
@@ -713,9 +799,38 @@ export const OurTimeSection: React.FC = () => {
                     type="text"
                     value={proposedDate}
                     onChange={(e) => setProposedDate(e.target.value)}
-                    placeholder="e.g. This Saturday 6:00 PM"
+                    placeholder="e.g. Tomorrow 6:00 PM or 2026-12-05 19:00"
                     className={styles.formInput}
                   />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginTop: '6px' }}>
+                    <input
+                      type="datetime-local"
+                      aria-label="Pick exact date and time"
+                      onChange={(e) => {
+                        if (e.target.value) {
+                          setProposedDate(e.target.value.replace('T', ' '));
+                        }
+                      }}
+                      className={styles.formInput}
+                      style={{ flex: '1 1 160px', padding: '6px 10px', fontSize: '12px' }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setProposedDate('Tonight 7:00 PM')}
+                      className={styles.filterPill}
+                      style={{ padding: '5px 10px', fontSize: '11px' }}
+                    >
+                      Tonight 7pm
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setProposedDate('Tomorrow 6:00 PM')}
+                      className={styles.filterPill}
+                      style={{ padding: '5px 10px', fontSize: '11px' }}
+                    >
+                      Tomorrow 6pm
+                    </button>
+                  </div>
                 </div>
 
                 <div className={styles.formGroup}>

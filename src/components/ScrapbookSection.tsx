@@ -17,16 +17,46 @@ import { giftContent, type MemoryItem } from '../data/giftContent';
 import { PhotoLightbox } from './PhotoLightbox';
 import { soundEngine } from '../utils/audio';
 import { memoryArchiveService, authService } from '../services/gardenService';
+import type { MemoryEntry } from '../types/garden';
 import { likesService } from '../services/likesService';
-import { formatMemoryDisplayTitle } from './garden/LittleArchiveSection';
+import { formatMemoryDisplayTitle } from '../utils/memoryFormat';
 
 interface ScrapbookSectionProps {
   onOpenArchive?: () => void;
 }
 
+function mapArchiveMemoryToItem(m: MemoryEntry): MemoryItem {
+  const displayTitle = formatMemoryDisplayTitle(m.title, m.caption, m.dateTaken);
+  return {
+    id: m.id,
+    title: displayTitle,
+    date: m.dateTaken || 'Keepsake Date',
+    caption: m.caption || m.description || 'Pinned in our garden album.',
+    tag: m.contributorName ? `Pinned by ${m.contributorName}` : 'Pinned',
+    accentColor: 'from-pink-500/20 to-purple-500/20',
+    photoUrl: m.photoUrl,
+    videoUrl: m.videoUrl,
+    videoMediaId: m.videoMediaId,
+    mediaType: m.mediaType,
+    altText: displayTitle,
+  };
+}
+
+function getVisibleCachedMemoryItems(): MemoryItem[] {
+  const user = authService.getCurrentUser();
+  const isAuthed = authService.isAuthenticated();
+  return memoryArchiveService
+    .getCachedMemories()
+    .filter((m) => !m.id.startsWith('seed-'))
+    .filter((m) => (isAuthed ? m.contributorId === user.id || m.isShared !== false : m.isShared !== false))
+    .map(mapArchiveMemoryToItem);
+}
+
 export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({ onOpenArchive }) => {
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
-  const [archiveMemories, setArchiveMemories] = useState<MemoryItem[]>([]);
+  const [archiveMemories, setArchiveMemories] = useState<MemoryItem[]>(() =>
+    getVisibleCachedMemoryItems()
+  );
   const [viewMode, setViewMode] = useState<'cards' | 'grid'>('grid');
   const [likedCards, setLikedCards] = useState<Record<string, boolean>>(() =>
     likesService.getLikedMemoryMap()
@@ -47,22 +77,7 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({ onOpenArchiv
       const mapped: MemoryItem[] = items
         .filter((m) => !m.id.startsWith('seed-'))
         .filter((m) => (isAuthed ? m.contributorId === user.id || m.isShared !== false : m.isShared !== false))
-        .map((m) => {
-          const displayTitle = formatMemoryDisplayTitle(m.title, m.caption, m.dateTaken);
-          return {
-            id: m.id,
-            title: displayTitle,
-            date: m.dateTaken || 'Keepsake Date',
-            caption: m.caption || m.description || 'Pinned in our garden album.',
-            tag: m.contributorName ? `Pinned by ${m.contributorName}` : 'Pinned',
-            accentColor: 'from-pink-500/20 to-purple-500/20',
-            photoUrl: m.photoUrl,
-            videoUrl: m.videoUrl,
-            videoMediaId: m.videoMediaId,
-            mediaType: m.mediaType,
-            altText: displayTitle,
-          };
-        });
+        .map(mapArchiveMemoryToItem);
       setArchiveMemories(mapped);
     } catch (e) {
       console.warn('Could not load user archive memories in scrapbook', e);

@@ -19,7 +19,7 @@ class AmbientSoundEngine {
       try {
         this.customAudio = new Audio(this.tracks[this.currentTrack]);
         this.customAudio.loop = true;
-        this.customAudio.preload = 'auto';
+        this.customAudio.preload = 'none';
         this.customAudio.volume = 0.75;
       } catch {
         this.customAudio = null;

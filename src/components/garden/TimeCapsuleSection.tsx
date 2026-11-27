@@ -11,6 +11,7 @@ import {
 import { timeCapsuleService, authService } from '../../services/gardenService';
 import type { TimeCapsuleEntry, UserProfile } from '../../types/garden';
 import { soundEngine } from '../../utils/audio';
+import { parseCapsuleReleaseDate } from '../../utils/dateParser';
 import { GardenHeartButton } from './GardenHeartButton';
 import styles from './TimeCapsuleSection.module.css';
 
@@ -29,8 +30,14 @@ export const TimeCapsuleSection: React.FC = () => {
 
   // Read Modal
   const [selectedCapsule, setSelectedCapsule] = useState<TimeCapsuleEntry | null>(null);
+  const [now, setNow] = useState<Date>(() => new Date());
 
   const partner = authService.getPartner();
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 30000);
+    return () => clearInterval(timer);
+  }, []);
 
   const loadCapsules = async () => {
     try {
@@ -71,7 +78,7 @@ export const TimeCapsuleSection: React.FC = () => {
       return;
     }
 
-    const releaseTime = new Date(releaseDate).toISOString();
+    const releaseTime = parseCapsuleReleaseDate(releaseDate).toISOString();
 
     try {
       await timeCapsuleService.createCapsule({
@@ -97,8 +104,6 @@ export const TimeCapsuleSection: React.FC = () => {
       await loadCapsules();
     }
   };
-
-  const now = new Date();
 
   return (
     <div className={styles.capsuleSection}>
@@ -166,9 +171,9 @@ export const TimeCapsuleSection: React.FC = () => {
           <div className={styles.capsulesGrid}>
             {capsules.map((cap) => {
               const isAuthor = cap.authorId === currentUser.id;
-              const release = new Date(cap.releaseAt);
+              const release = parseCapsuleReleaseDate(cap.releaseAt);
               const isUnlocked = release <= now;
-              const diffDays = Math.ceil((release.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+              const diffDays = Math.max(1, Math.ceil((release.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
 
               return (
                 <div
