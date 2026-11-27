@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
 import {
   Music,
   ExternalLink,
@@ -26,7 +25,6 @@ import {
   MessageSquare,
   Maximize2,
   ChevronDown,
-  Bell,
 } from 'lucide-react';
 import { soundGardenService, authService } from '../../services/gardenService';
 import { notificationService } from '../../services/notificationService';
@@ -41,11 +39,6 @@ import {
   getCleanSpotifyUrl,
   fetchSpotifyOEmbed,
 } from '../../utils/spotify';
-import {
-  getNotificationPermissionState,
-  requestPhoneAlertPermission,
-  subscribePwaState,
-} from '../../utils/pwaSetup';
 import { VoiceNoteRecorder } from './VoiceNoteRecorder';
 import { GardenAudioPlayer } from './GardenAudioPlayer';
 import styles from './SoundGardenSection.module.css';
@@ -78,13 +71,6 @@ export const SoundGardenSection: React.FC = () => {
   const initialAddParam = searchParams?.get('add');
   const [isAdding, setIsAdding] = useState<boolean>(Boolean(initialAddParam));
   const [selectedSong, setSelectedSong] = useState<SongEntry | null>(null);
-  const [likeNotificationToast, setLikeNotificationToast] = useState<string | null>(null);
-  const [lastLikedSongId, setLastLikedSongId] = useState<string | null>(null);
-  const [notifPermission, setNotifPermission] = useState<NotificationPermission | 'unsupported'>(() =>
-    getNotificationPermissionState()
-  );
-  const [alertsStatusHint, setAlertsStatusHint] = useState<string | null>(null);
-  const toastTimerRef = useRef<number | null>(null);
   const [likedSongIds, setLikedSongIds] = useState<Record<string, boolean>>(() => {
     try {
       const saved = localStorage.getItem('perfect_time_liked_songs');
@@ -117,15 +103,15 @@ export const SoundGardenSection: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const partner = authService.getPartner();
 
-  const loadSongs = async () => {
+  const loadSongs = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const list = await soundGardenService.getSongs();
       setSongs(list);
     } catch (err) {
       console.error(err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -133,49 +119,10 @@ export const SoundGardenSection: React.FC = () => {
     loadSongs();
     const unsubscribe = authService.subscribeUser((u) => {
       setCurrentUser(u);
-      loadSongs();
+      loadSongs(true);
     });
-    const unsubPwa = subscribePwaState((snap) => {
-      setNotifPermission(snap.notificationPermission);
-    });
-    return () => {
-      unsubscribe();
-      unsubPwa();
-      if (toastTimerRef.current) {
-        window.clearTimeout(toastTimerRef.current);
-      }
-    };
+    return unsubscribe;
   }, []);
-
-  const triggerConfirmationToast = (text: string, songId?: string, durationMs = 5000) => {
-    setLastLikedSongId(songId || null);
-    setLikeNotificationToast(text);
-    if (toastTimerRef.current) {
-      window.clearTimeout(toastTimerRef.current);
-    }
-    toastTimerRef.current = window.setTimeout(() => {
-      setLikeNotificationToast(null);
-    }, durationMs);
-  };
-
-  const handleEnablePhoneAlerts = async () => {
-    const perm = await requestPhoneAlertPermission();
-    setNotifPermission(perm);
-    if (perm === 'granted') {
-      setAlertsStatusHint(null);
-      triggerConfirmationToast('🔔 Phone pop-up alerts are now ON!', undefined, 4000);
-    } else if (perm === 'denied') {
-      setAlertsStatusHint(
-        'Notifications are blocked in your browser. Open browser Site Settings / lock icon → Notifications → Allow.'
-      );
-    } else if (perm === 'unsupported') {
-      setAlertsStatusHint(
-        'This browser view does not support system notifications. Open in Chrome or add to Home Screen.'
-      );
-    } else {
-      setAlertsStatusHint('Prompt closed before allowing. Tap Enable Alerts again when ready.');
-    }
-  };
 
   const handleOpenAdd = () => {
     soundEngine.playSparkle();
@@ -349,7 +296,7 @@ export const SoundGardenSection: React.FC = () => {
       (addMode === 'spotify' ? 'Spotify Track' : currentUser.displayName);
 
     try {
-      const savedEntry = await soundGardenService.addSong({
+      await soundGardenService.addSong({
         title: resolvedTitle,
         artist: resolvedArtist,
         musicUrl: cleanedUrl || undefined,
@@ -364,16 +311,7 @@ export const SoundGardenSection: React.FC = () => {
       soundEngine.playChime(523.25, 1.2, 0.08);
       setIsAdding(false);
       setNowPlayingIndex(0);
-      await loadSongs();
-
-      const hasOsAlerts = getNotificationPermissionState() === 'granted';
-      triggerConfirmationToast(
-        hasOsAlerts
-          ? `🎵 Shared "${savedEntry.title}" with ${partner.displayName} ♡`
-          : `🎵 Shared "${savedEntry.title}" — Turn on Alerts above for phone pop-ups`,
-        savedEntry.id,
-        5500
-      );
+      await loadSongs(true);
     } catch (err: any) {
       setErrorMsg(err?.message || 'Could not save song recommendation.');
     }
@@ -382,7 +320,7 @@ export const SoundGardenSection: React.FC = () => {
   const handleStatusChange = async (id: string, newStatus: SongStatus) => {
     soundEngine.playSparkle();
     await soundGardenService.updateSongStatus(id, newStatus);
-    await loadSongs();
+    await loadSongs(true);
     if (selectedSong && selectedSong.id === id) {
       setSelectedSong({ ...selectedSong, status: newStatus });
     }
@@ -445,9 +383,6 @@ export const SoundGardenSection: React.FC = () => {
         recipientId: partnerUser.id,
         entityId: song.id,
       });
-
-      // Immediate confirmation toast to self (matches Archive)
-      triggerConfirmationToast(`❤️ You loved "${song.title}"! Tap to view 🎶`, song.id, 4000);
     }
   };
 
@@ -658,7 +593,7 @@ export const SoundGardenSection: React.FC = () => {
         : currentNowPlaying?.artist || 'Spotify Track');
 
     try {
-      const savedEntry = await soundGardenService.addSong({
+      await soundGardenService.addSong({
         title: resolvedTitle,
         artist: resolvedArtist,
         musicUrl: cleanedStudioUrl || (isChangingSong ? undefined : currentNowPlaying?.musicUrl) || undefined,
@@ -681,16 +616,7 @@ export const SoundGardenSection: React.FC = () => {
       setIsChangingSong(false);
       setIsAdding(false);
       setNowPlayingIndex(0);
-      await loadSongs();
-
-      const hasOsAlerts = getNotificationPermissionState() === 'granted';
-      triggerConfirmationToast(
-        hasOsAlerts
-          ? `🎵 Shared "${savedEntry.title}" with ${partner.displayName} ♡`
-          : `🎵 Shared "${savedEntry.title}" — Turn on Alerts above for phone pop-ups`,
-        savedEntry.id,
-        5500
-      );
+      await loadSongs(true);
     } catch (err: any) {
       setErrorMsg(err?.message || 'Could not send song.');
     }
@@ -736,26 +662,6 @@ export const SoundGardenSection: React.FC = () => {
 
   return (
     <div className={styles.soundGarden}>
-      {/* Realtime Confirmation Toast rendered via portal above all studio cards */}
-      {likeNotificationToast &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div
-            onClick={() => {
-              if (lastLikedSongId) {
-                handleOpenLikedSongDirectly(lastLikedSongId);
-              }
-            }}
-            role="button"
-            tabIndex={0}
-            className={styles.sgToastPill}
-          >
-            <span className={styles.sgToastText}>{likeNotificationToast}</span>
-            {lastLikedSongId && <span className={styles.sgToastAction}>Open ↗</span>}
-          </div>,
-          document.body
-        )}
-
       {/* 1. Panoramic Themed Hero Banner matching target visual */}
       <section className={styles.sgHero}>
         <div className={styles.heroLeftArtwork}>
@@ -774,6 +680,16 @@ export const SoundGardenSection: React.FC = () => {
             <span>〰️</span>
             <span>♡</span>
             <span>〰️</span>
+          </div>
+          <div className={styles.heroActionRow}>
+            <button
+              type="button"
+              onClick={handleOpenAddSpotify}
+              className={styles.heroSendSongBtn}
+            >
+              <Send className="w-4 h-4" />
+              <span>Send a Song 🎵</span>
+            </button>
           </div>
         </div>
 
@@ -832,28 +748,6 @@ export const SoundGardenSection: React.FC = () => {
           <span>Shared Vibes</span>
         </button>
       </nav>
-
-      {/* 2.1 Phone Notification Status Notice (when off or reset after app reinstall) */}
-      {notifPermission !== 'granted' && notifPermission !== 'unsupported' && (
-        <div className={styles.alertsStatusBar}>
-          <span>
-            {notifPermission === 'denied'
-              ? '🔕 Phone notification pop-ups are blocked in your browser for this site.'
-              : '🔔 Phone notification pop-ups are turned off on this device.'}
-          </span>
-          <button
-            type="button"
-            onClick={handleEnablePhoneAlerts}
-            className={styles.alertsEnablePill}
-          >
-            <Bell className="w-3.5 h-3.5" />
-            <span>{notifPermission === 'denied' ? 'Check Alerts' : 'Turn On Phone Alerts'}</span>
-          </button>
-          {alertsStatusHint && (
-            <p className="w-full text-[11px] text-pink-200/85 m-0">{alertsStatusHint}</p>
-          )}
-        </div>
-      )}
 
       {/* 3. Main Studio Workspace Layout */}
       {loading ? (
@@ -1285,7 +1179,26 @@ export const SoundGardenSection: React.FC = () => {
         </div>
       ) : (
         /* Grid View for other sub-tabs */
-        <div className={styles.cardsGrid}>
+        <>
+          <div className={styles.subTabTopActionBar}>
+            <button
+              type="button"
+              onClick={handleOpenAddSpotify}
+              className={styles.heroSendSongBtn}
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>Send a Song 🎵</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleOpenAddVoiceNote}
+              className={styles.subTabVoiceBtn}
+            >
+              <Mic className="w-3.5 h-3.5" />
+              <span>Voice Note</span>
+            </button>
+          </div>
+          <div className={styles.cardsGrid}>
           {displayedSongs.map((song, idx) => {
             const isAddedByMe = song.addedBy === currentUser.id;
             const badge = getStatusBadge(song.status);
@@ -1409,7 +1322,8 @@ export const SoundGardenSection: React.FC = () => {
               </div>
             );
           })}
-        </div>
+          </div>
+        </>
       )}
 
       {/* 4. Balanced Floating Player Bar (only visible when modals are closed) */}

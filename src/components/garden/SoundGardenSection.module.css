@@ -2258,38 +2258,60 @@
   letter-spacing: 0.05em;
 }
 
-.alertsStatusBar {
+.heroActionRow {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 10px;
-  padding: 10px 14px;
-  border-radius: 16px;
-  background: linear-gradient(135deg, rgba(168, 85, 247, 0.16), rgba(236, 72, 153, 0.14));
-  border: 1px solid rgba(244, 114, 182, 0.35);
-  font-size: 12px;
-  color: #fce7f3;
+  margin-top: 8px;
 }
 
-.alertsEnablePill {
+.heroSendSongBtn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 20px;
   border-radius: 999px;
-  background: linear-gradient(135deg, #ec4899, #9333ea);
-  color: #ffffff;
-  font-weight: 700;
-  font-size: 11.5px;
+  background: linear-gradient(135deg, #ec4899 0%, #a855f7 100%);
   border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 700;
   cursor: pointer;
-  flex-shrink: 0;
-  box-shadow: 0 4px 12px rgba(236, 72, 153, 0.28);
+  white-space: nowrap;
+  box-shadow: 0 8px 22px rgba(236, 72, 153, 0.35);
+  transition: transform 180ms ease, filter 180ms ease;
 }
 
-.alertsEnablePill:hover {
+.heroSendSongBtn:hover {
+  transform: translateY(-1px);
   filter: brightness(1.08);
+}
+
+.subTabTopActionBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.subTabVoiceBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgba(168, 85, 247, 0.2);
+  border: 1px solid rgba(192, 132, 252, 0.38);
+  color: #f3e8ff;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
 }
 
 .studioErrorBanner {
@@ -2319,43 +2341,6 @@
   color: #ffffff;
   font-size: 12px;
   outline: none;
-}
-
-.sgToastPill {
-  position: fixed;
-  top: 4.75rem;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 9998;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: max-content;
-  max-width: calc(100vw - 24px);
-  padding: 10px 16px;
-  border-radius: 16px;
-  background: linear-gradient(135deg, rgba(46, 16, 68, 0.97), rgba(88, 28, 135, 0.95));
-  border: 1px solid rgba(244, 114, 182, 0.5);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(12px);
-  color: #ffffff;
-  font-size: 12.5px;
-  font-weight: 500;
-  line-height: 1.35;
-  cursor: pointer;
-}
-
-.sgToastText {
-  flex: 1;
-  min-width: 0;
-}
-
-.sgToastAction {
-  font-size: 11px;
-  font-weight: 700;
-  color: #f9a8d4;
-  text-decoration: underline;
-  flex-shrink: 0;
 }
 
 .studioUrlInput:focus {

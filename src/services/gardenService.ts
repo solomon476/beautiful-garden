@@ -86,32 +86,7 @@ export const DEFAULT_INITIAL_SHELF: ShelfEntry[] = [
   },
 ];
 
-export const DEFAULT_INITIAL_MEMORIES: MemoryEntry[] = [
-  {
-    id: 'mem-large-tree-sunset',
-    contributorId: DEFAULT_PROFILES.solomon.id,
-    contributorName: DEFAULT_PROFILES.solomon.displayName,
-    title: 'Sunset Serenade',
-    caption: 'A quiet golden evening under the shelter of the trees.',
-    description: 'A quiet golden evening under the shelter of the trees.',
-    photoUrl: '/assets/garden/tree_sunset.jpg',
-    dateTaken: 'Special Day',
-    isShared: true,
-    createdAt: '2026-11-01T15:00:00.000Z',
-  },
-  {
-    id: 'mem-first-walk-garden',
-    contributorId: DEFAULT_PROFILES.solomon.id,
-    contributorName: DEFAULT_PROFILES.solomon.displayName,
-    title: 'First Walk in the Garden',
-    caption: 'The moment everything clicked and time stood still.',
-    description: 'The moment everything clicked and time stood still.',
-    photoUrl: '/assets/dreamy_night_garden.jpg',
-    dateTaken: 'Special Day',
-    isShared: true,
-    createdAt: '2026-11-01T16:00:00.000Z',
-  },
-];
+export const DEFAULT_INITIAL_MEMORIES: MemoryEntry[] = [];
 
 export const DEFAULT_INITIAL_PETALS: PetalNoteEntry[] = [
   {
@@ -961,37 +936,70 @@ export const shelfService = {
 // ==============================================================================
 // Feature D: Our Little Archive (Memories)
 // ==============================================================================
-const CLEANUP_KEY_V525 = 'pt_cleanup_memories_v525';
+const CLEANUP_KEY_V525 = 'pt_cleanup_memories_v534';
+
+const GENERATED_OR_DUPLICATE_PHOTO_PATTERNS = [
+  '/assets/dreamy_night_garden.jpg',
+  '/assets/garden/tree_sunset.jpg',
+  '/assets/garden/card_archive.jpg',
+  'images.unsplash.com/photo-1518495973542',
+];
+
+function isGeneratedOrDuplicateArchiveMemory(m: MemoryEntry): boolean {
+  if (
+    m.id.startsWith('mem-solomon') ||
+    m.id.startsWith('mem-seed-') ||
+    m.id.startsWith('mem-179441238') ||
+    m.id === 'mem-first-walk-garden' ||
+    m.id === 'mem-large-tree-sunset' ||
+    m.id === 'mem-3' ||
+    m.id === 'mem-fresh-private-now' ||
+    m.id === 'mem-private-solomon-1' ||
+    m.id === 'mem-65392' ||
+    (m.caption && m.caption.includes('"mediaType"'))
+  ) {
+    return true;
+  }
+
+  const photo = (m.photoUrl || '').trim();
+  return GENERATED_OR_DUPLICATE_PHOTO_PATTERNS.some((pat) => photo.includes(pat));
+}
 
 function purgeStaleBrokenMemories(entries: MemoryEntry[]): MemoryEntry[] {
+  const seenIds = new Set<string>();
+  const seenPhotos = new Set<string>();
+
   return entries
-    .filter(
-      (m) =>
-        !m.id.startsWith('mem-solomon') &&
-        !m.id.startsWith('mem-seed-') &&
-        !m.id.startsWith('mem-179441238') &&
-        m.id !== 'mem-fresh-private-now' &&
-        m.id !== 'mem-private-solomon-1' &&
-        m.id !== 'mem-1794420983599-qc3y' &&
-        m.id !== 'mem-65392' &&
-        !['mem-2', 'mem-3', 'mem-4', 'mem-5'].includes(m.id) &&
-        !(m.caption && m.caption.includes('"mediaType"'))
-    )
+    .filter((m) => !isGeneratedOrDuplicateArchiveMemory(m))
     .map((m) => {
+      let next = m;
+      if (next.photoUrl === '/assets/memories/photo-balcony.jpg') {
+        next = { ...next, photoUrl: '/assets/memories/photo-balcony-peace.jpg' };
+      }
       // Strictly enforce private status for user's indicated private photos
-      if ((m.id === 'mem-1793965972650-47nv' || m.id === 'mem-1793791450397-gsvu') && m.isShared) {
-        return { ...m, isShared: false };
+      if ((next.id === 'mem-1793965972650-47nv' || next.id === 'mem-1793791450397-gsvu') && next.isShared) {
+        next = { ...next, isShared: false };
       }
       // Ensure Moon photo has its requested Come 'n Go soundtrack linked
-      if (m.id === 'mem-1794588860087-yzxv' && !m.musicUrl) {
-        return {
-          ...m,
+      if (next.id === 'mem-1794588860087-yzxv' && !next.musicUrl) {
+        next = {
+          ...next,
           musicUrl: 'https://open.spotify.com/track/2mNGL7mZILSqZHxGboJaO9',
           musicTitle: 'COMË N GO',
           musicArtist: 'Solomon 🌿',
         };
       }
-      return m;
+      return next;
+    })
+    .filter((m) => {
+      if (seenIds.has(m.id)) return false;
+      seenIds.add(m.id);
+      const photoKey = (m.photoUrl || '').trim();
+      if (photoKey) {
+        if (seenPhotos.has(photoKey)) return false;
+        seenPhotos.add(photoKey);
+      }
+      return true;
     });
 }
 
@@ -1132,8 +1140,10 @@ export const memoryArchiveService = {
           })
           .filter((d) => !deletedIds.has(d.id));
 
+        const cleanCloudEntries = purgeStaleBrokenMemories(cloudEntries);
+
         // Filter cloud entries by privacy (private memories only visible to contributor)
-        const visibleCloudEntries = cloudEntries.filter((d) =>
+        const visibleCloudEntries = cleanCloudEntries.filter((d) =>
           isAuthed ? d.contributorId === user.id || d.isShared : d.isShared
         );
 
@@ -1214,7 +1224,7 @@ export const memoryArchiveService = {
           })
         );
 
-        const fullEntries = [...resolvedLocalEntries, ...mergedCloudEntries];
+        const fullEntries = purgeStaleBrokenMemories([...resolvedLocalEntries, ...mergedCloudEntries]);
         // Cache to local storage so subsequent opens are instant with ZERO delay or placeholder flicker!
         saveLocal(STORAGE_KEYS.MEMORIES, fullEntries);
         return fullEntries;

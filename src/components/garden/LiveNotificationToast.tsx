@@ -18,12 +18,12 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({ on
   const dismissTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    // 1. Listen for instant live toast events from realtime broadcast
+    // 1. Listen for instant live toast events (incoming from partner OR sender feedback)
     const handleToastEvent = (e: CustomEvent<GardenNotification>) => {
       const notif = e.detail;
-      if (!notif) return;
+      if (!notif || notif.isPrivate) return;
       const currentUser = authService.getCurrentUser();
-      if (notif.recipientId === currentUser.id) {
+      if (notif.recipientId === currentUser.id || notif.senderId === currentUser.id) {
         showToast(notif);
       }
     };
@@ -64,7 +64,8 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({ on
 
   const showToast = (notif: GardenNotification) => {
     const currentUser = authService.getCurrentUser();
-    if (!notif || notif.senderId === currentUser.id || notif.recipientId !== currentUser.id) return;
+    if (!notif || notif.isPrivate) return;
+    if (notif.recipientId !== currentUser.id && notif.senderId !== currentUser.id) return;
 
     setActiveToast(notif);
     setIsVisible(true);
@@ -91,7 +92,9 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({ on
     if (!activeToast) return;
     setIsVisible(false);
     const currentUser = authService.getCurrentUser();
-    notificationService.markAsRead(activeToast.id, currentUser.id);
+    if (activeToast.recipientId === currentUser.id) {
+      notificationService.markAsRead(activeToast.id, currentUser.id);
+    }
 
     // If it's a memory / photo like notification, take them directly to the liked moment!
     const memoryId = extractMemoryIdFromNotification(activeToast);
@@ -112,10 +115,17 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({ on
 
   if (!activeToast || !isVisible) return null;
 
-  const partner =
+  const activeUser = authService.getCurrentUser();
+  const isSentByMe = activeToast.senderId === activeUser.id;
+  const senderProfile =
     activeToast.senderId === DEFAULT_PROFILES.noella.id
       ? DEFAULT_PROFILES.noella
       : DEFAULT_PROFILES.solomon;
+  const recipientProfile =
+    activeToast.recipientId === DEFAULT_PROFILES.noella.id
+      ? DEFAULT_PROFILES.noella
+      : DEFAULT_PROFILES.solomon;
+  const displayProfile = isSentByMe ? recipientProfile : senderProfile;
 
   const getIcon = () => {
     switch (activeToast.type) {
@@ -143,8 +153,8 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({ on
         {/* Left Avatar / Icon with Glowing Ring */}
         <div className={styles.avatarWrap}>
           <img
-            src={partner.avatarUrl}
-            alt={partner.displayName}
+            src={displayProfile.avatarUrl}
+            alt={displayProfile.displayName}
             className={styles.avatarImg}
             onError={(e) => {
               (e.target as HTMLImageElement).src = '/assets/memories/photo-sun-portrait.jpg';
@@ -159,9 +169,11 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({ on
         <div className={styles.bodyCol} onClick={handleOpen}>
           <div className={styles.senderRow}>
             <span className={styles.senderName}>
-              {partner.displayName}
+              {isSentByMe ? `Sent to ${recipientProfile.displayName}` : displayProfile.displayName}
             </span>
-            <span className={styles.timeTag}>• Just now</span>
+            <span className={styles.timeTag}>
+              {isSentByMe ? '• Sent just now' : '• Just now'}
+            </span>
           </div>
           <p className={styles.toastTitle}>
             {activeToast.title}

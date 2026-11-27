@@ -30,7 +30,6 @@ export const GardenNotificationBell: React.FC<GardenNotificationBellProps> = ({
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<GardenNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [hasPermission, setHasPermission] = useState(notificationService.hasBrowserPermission());
   const [filterMode, setFilterMode] = useState<'all' | 'unread'>('all');
   const dropdownRef = useRef<HTMLDivElement | null>(null);
 
@@ -107,23 +106,6 @@ export const GardenNotificationBell: React.FC<GardenNotificationBellProps> = ({
   const handleClearAll = () => {
     soundEngine.playSparkle();
     notificationService.clearAll(currentUser.id);
-  };
-
-  const handleEnablePush = async () => {
-    const granted = await notificationService.requestPermission();
-    setHasPermission(granted);
-    if (granted) {
-      soundEngine.playChime(659.25, 1.0, 0.08);
-      notificationService.sendNotification({
-        type: 'letter',
-        title: '🔔 Notifications Enabled!',
-        message: 'You will receive gentle reminders and notes right to your device.',
-        targetTab: 'garden',
-        senderId: 'system',
-        senderName: 'Garden Spirit 🌸',
-        recipientId: currentUser.id,
-      });
-    }
   };
 
   const getBadgeMeta = (type: string) => {
@@ -304,21 +286,6 @@ export const GardenNotificationBell: React.FC<GardenNotificationBellProps> = ({
               Tap to open
             </span>
           </div>
-
-          {/* Browser Permission Prompt if not active */}
-          {!hasPermission && (
-            <div className="p-3 bg-pink-500/15 border-b border-pink-400/20 flex items-center justify-between gap-2">
-              <div className="text-[11px] text-pink-200 leading-tight">
-                Get notified when your partner writes or plans a date!
-              </div>
-              <button
-                onClick={handleEnablePush}
-                className="px-2.5 py-1 rounded-full bg-pink-500 hover:bg-pink-400 text-white text-[10px] font-semibold tracking-wide whitespace-nowrap shadow-sm active:scale-95 transition-all"
-              >
-                Allow
-              </button>
-            </div>
-          )}
 
           {/* Notification Items List */}
           <div className="max-h-[60vh] sm:max-h-80 overflow-y-auto divide-y divide-white/5 scrollbar-thin">

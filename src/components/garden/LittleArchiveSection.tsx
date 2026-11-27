@@ -118,8 +118,6 @@ export const LittleArchiveSection: React.FC = () => {
   const [activeFilter, setActiveFilter] = useState<'all' | 'shared' | 'private'>('all');
   const [viewMode, setViewMode] = useState<'cards' | 'grid'>('grid');
   const [isGeneratingAi, setIsGeneratingAi] = useState<boolean>(false);
-  const [likeNotificationToast, setLikeNotificationToast] = useState<string | null>(null);
-  const [lastLikedMemoryId, setLastLikedMemoryId] = useState<string | null>(null);
   const [likedCards, setLikedCards] = useState<Record<string, boolean>>({});
   const [likeCounts, setLikeCounts] = useState<Record<string, number>>({});
 
@@ -165,11 +163,6 @@ export const LittleArchiveSection: React.FC = () => {
         recipientId: partner.id,
         entityId: id,
       });
-
-      // Immediate confirmation to self
-      setLastLikedMemoryId(id);
-      setLikeNotificationToast(`❤️ You liked "${displayTitle}"! Tap to view ✨`);
-      setTimeout(() => setLikeNotificationToast(null), 4000);
     }
   };
 
@@ -707,27 +700,6 @@ export const LittleArchiveSection: React.FC = () => {
 
   return (
     <div className={styles.archiveSection}>
-      {likeNotificationToast && (
-        <div
-          onClick={() => {
-            if (lastLikedMemoryId) {
-              const found = memories.find((m) => m.id === lastLikedMemoryId);
-              if (found) {
-                soundEngine.playSparkle();
-                setLightboxMemory(found);
-              }
-            }
-          }}
-          className="fixed top-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full text-white text-xs font-semibold backdrop-blur-md shadow-2xl border border-white/30 animate-bounce-subtle cursor-pointer active:scale-95 transition-all flex items-center gap-1.5"
-          style={{ zIndex: 10001, backgroundColor: 'rgba(219, 39, 119, 0.95)' }}
-          role="button"
-          title="Tap to view liked memory"
-        >
-          <span>{likeNotificationToast}</span>
-          <span className="text-[10px] opacity-80 underline ml-1">Open ↗</span>
-        </div>
-      )}
-
       {/* 1. Top Banner Button — Matching Mockup Reference */}
       <div
         onClick={handleOpenAdd}

@@ -1,13 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Download, X, Bell, Share, Smartphone, Lock, Check } from 'lucide-react';
+import { Download, X, Share, Smartphone, Lock } from 'lucide-react';
 import {
   subscribePwaState,
   promptNativeInstall,
-  requestPhoneAlertPermission,
   isInstallBannerDismissed,
   dismissInstallBanner,
-  isNotifBannerDismissed,
-  dismissNotifBanner,
   clearRememberedInviteUser,
   type InviteUserKey,
   type PwaStateSnapshot,
@@ -33,10 +30,8 @@ export const PwaInstallPrompt: React.FC<PwaInstallPromptProps> = ({
 }) => {
   const [pwaState, setPwaState] = useState<PwaStateSnapshot>(() => getPwaStateSnapshot());
   const [installDismissed, setInstallDismissed] = useState<boolean>(() => isInstallBannerDismissed());
-  const [notifDismissed, setNotifDismissed] = useState<boolean>(() => isNotifBannerDismissed());
   const [inviteDismissed, setInviteDismissed] = useState<boolean>(false);
   const [showManualSteps, setShowManualSteps] = useState<boolean>(false);
-  const [alertStatusNote, setAlertStatusNote] = useState<string | null>(null);
 
   useEffect(() => {
     return subscribePwaState(setPwaState);
@@ -48,8 +43,7 @@ export const PwaInstallPrompt: React.FC<PwaInstallPromptProps> = ({
     !isAuthenticated;
 
   const showInstallBtn = !pwaState.isStandalone && !installDismissed;
-  const showAlertsBtn = pwaState.notificationPermission === 'default' && !notifDismissed;
-  const showUnifiedCard = pwaState.env.isMobile && (showInstallBtn || showAlertsBtn || Boolean(alertStatusNote));
+  const showUnifiedCard = pwaState.env.isMobile && showInstallBtn;
 
   if (!showInviteCard && !showUnifiedCard) return null;
 
@@ -67,34 +61,10 @@ export const PwaInstallPrompt: React.FC<PwaInstallPromptProps> = ({
     }
   };
 
-  const handleEnableAlerts = async () => {
-    const perm = await requestPhoneAlertPermission();
-    if (perm === 'granted') {
-      dismissNotifBanner();
-      setNotifDismissed(true);
-      setAlertStatusNote('Phone alerts are active 🔔');
-      setTimeout(() => {
-        setAlertStatusNote(null);
-      }, 1800);
-    } else if (perm === 'denied') {
-      setAlertStatusNote('Notifications are blocked in your browser. Tap the lock/tune icon in the address bar → Permissions → Allow.');
-    } else if (perm === 'unsupported') {
-      setAlertStatusNote(
-        pwaState.env.isIos
-          ? 'On iPhone, add the app to your Home Screen first so lock screen alerts can turn on.'
-          : 'Your current browser tab does not support alerts. Open in Chrome or Safari.'
-      );
-    } else {
-      setAlertStatusNote('Permission prompt dismissed by browser — tap the lock/tune icon near the URL bar to enable notifications.');
-    }
-  };
-
   const handleDismissCard = () => {
     dismissInstallBanner();
-    dismissNotifBanner();
     setInstallDismissed(true);
-    setNotifDismissed(true);
-    setAlertStatusNote(null);
+    setShowManualSteps(false);
   };
 
   const handleDismissInvite = () => {
@@ -164,15 +134,11 @@ export const PwaInstallPrompt: React.FC<PwaInstallPromptProps> = ({
               />
               <div className={styles.textBlock}>
                 <div className={styles.titleRow}>
-                  <h4 className={styles.title}>Phone App & Alerts</h4>
-                  <span className={styles.pillTag}>App Mode</span>
+                  <h4 className={styles.title}>Phone App Mode</h4>
+                  <span className={styles.pillTag}>Home Screen</span>
                 </div>
                 <p className={styles.subtitle}>
-                  {showInstallBtn && showAlertsBtn
-                    ? 'Install full-screen to your phone & turn on alerts.'
-                    : showInstallBtn
-                      ? 'Add to Home Screen for full-screen app mode.'
-                      : 'Get notified when notes or memories arrive.'}
+                  Add to Home Screen for full-screen app mode.
                 </p>
               </div>
             </div>
@@ -217,17 +183,6 @@ export const PwaInstallPrompt: React.FC<PwaInstallPromptProps> = ({
                 </button>
               )
             )}
-
-            {showAlertsBtn && (
-              <button
-                type="button"
-                onClick={handleEnableAlerts}
-                className={`${styles.actionBtn} ${styles.alertBtn}`}
-              >
-                <Bell className="w-3.5 h-3.5" />
-                <span>Turn On Alerts 🔔</span>
-              </button>
-            )}
           </div>
 
           {showManualSteps && showInstallBtn && (
@@ -262,17 +217,6 @@ export const PwaInstallPrompt: React.FC<PwaInstallPromptProps> = ({
                   </span>
                 </>
               )}
-            </div>
-          )}
-
-          {alertStatusNote && (
-            <div className={styles.stepsBox}>
-              <span className="inline-flex items-center gap-1.5">
-                {pwaState.notificationPermission === 'granted' && (
-                  <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                )}
-                <span>{alertStatusNote}</span>
-              </span>
             </div>
           )}
         </div>

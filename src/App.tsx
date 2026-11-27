@@ -12,6 +12,7 @@ import { MobileBottomNav } from './components/garden/MobileBottomNav';
 import { LiveNotificationToast } from './components/garden/LiveNotificationToast';
 import { AuthModal } from './components/garden/AuthModal';
 import { authService } from './services/authService';
+import { notificationService } from './services/notificationService';
 import {
   syncInviteParamFromUrl,
   clearRememberedInviteUser,
@@ -31,6 +32,7 @@ export const App: React.FC = () => {
   const [isInviteAuthOpen, setIsInviteAuthOpen] = useState(false);
 
   useEffect(() => {
+    const cleanupAutoAlerts = notificationService.enableAutoNotifications();
     const unsub = authService.subscribeUser((user) => {
       setCurrentUser(user);
       const authed = authService.isAuthenticated();
@@ -40,7 +42,10 @@ export const App: React.FC = () => {
         setInvitedUser(null);
       }
     });
-    return unsub;
+    return () => {
+      unsub();
+      cleanupAutoAlerts();
+    };
   }, []);
 
   useEffect(() => {

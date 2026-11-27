@@ -758,8 +758,51 @@ export const notificationService = {
       }
     }
 
+    // Play chime + show immediate in-app toast for sender too, across the entire app
+    if (typeof window !== 'undefined') {
+      try {
+        soundEngine.playChime(659.25, 0.9, 0.05);
+      } catch {
+        // Audio autoplay policy fallback
+      }
+      window.dispatchEvent(new CustomEvent('garden-toast-notification', { detail: notif }));
+    }
+
     // Trigger system notification if supported and granted
     triggerSystemNotification(params.title, params.message, params.targetTab, notif.id);
+  },
+
+  enableAutoNotifications(): () => void {
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      return () => {};
+    }
+
+    const tryRequest = () => {
+      if (Notification.permission !== 'default') return;
+      try {
+        Notification.requestPermission().catch(() => {});
+      } catch {
+        // ignore older signature failures
+      }
+    };
+
+    tryRequest();
+
+    const onFirstGesture = () => {
+      tryRequest();
+      window.removeEventListener('pointerdown', onFirstGesture, true);
+      window.removeEventListener('keydown', onFirstGesture, true);
+    };
+
+    if (Notification.permission === 'default') {
+      window.addEventListener('pointerdown', onFirstGesture, { capture: true, passive: true });
+      window.addEventListener('keydown', onFirstGesture, { capture: true, passive: true });
+    }
+
+    return () => {
+      window.removeEventListener('pointerdown', onFirstGesture, true);
+      window.removeEventListener('keydown', onFirstGesture, true);
+    };
   },
 
   markAsRead(id: string, userId?: string): void {
