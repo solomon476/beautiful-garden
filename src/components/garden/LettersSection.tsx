@@ -204,8 +204,8 @@ export const LettersSection: React.FC = () => {
 
       {/* 2. Letters Grid — 2 Column Responsive Glass Cards */}
       {loading ? (
-        <div className="py-16 text-center text-pink-300/60 text-xs font-mono animate-pulse">
-          Opening parchment seals...
+        <div className="py-16 text-center text-pink-200/70 text-sm font-serif italic animate-pulse">
+          Opening your letters...
         </div>
       ) : filteredNotes.length === 0 ? (
         <div className={styles.emptyStateCard}>

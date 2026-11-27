@@ -47,6 +47,16 @@ test('dateParser parses flexible hangout date strings and arrival phases', () =>
   assert.equal(getHangoutTimingState('2026-11-08 17:30', ref).phase, 'past');
   assert.equal(getHangoutTimingState('Someday soon', ref).phase, 'unscheduled');
 
+  // Standalone time like "2pm" should inherit its title date ("6th nov") or createdAt instead of repeating daily
+  assert.equal(
+    getHangoutTimingState('2pm', ref, { title: '6th nov', createdAt: '2026-11-06T09:00:00Z' }).phase,
+    'past'
+  );
+  assert.equal(
+    getHangoutTimingState('2pm', ref, { title: 'Coffee meetup', createdAt: '2026-11-12T09:00:00Z' }).phase,
+    'past'
+  );
+
   const gcal = formatGoogleCalendarDateRange(new Date('2026-11-28T15:00:00.000Z'));
   assert.equal(gcal, '20261128T150000Z/20261128T160000Z');
 

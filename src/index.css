@@ -1520,15 +1520,15 @@ button:hover { opacity: 0.95; }
    ========================================================================== */
 
 .mobile-garden-card {
-  background: linear-gradient(135deg, #ffffff 0%, #fcf7fd 50%, #f5e9f9 100%) !important;
-  border: 1px solid rgba(220, 195, 240, 0.9) !important;
-  box-shadow: 0 4px 14px rgba(35, 10, 55, 0.16), 0 1px 3px rgba(0, 0, 0, 0.05) !important;
-  border-radius: 1.15rem;
-  padding: 0.85rem 0.9rem;
+  background: linear-gradient(145deg, rgba(255, 253, 255, 0.96) 0%, rgba(246, 236, 254, 0.94) 100%) !important;
+  border: 1px solid rgba(232, 204, 248, 0.85) !important;
+  box-shadow: 0 8px 20px rgba(20, 6, 38, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+  border-radius: 1.25rem;
+  padding: 1rem 0.95rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0.6rem;
   text-align: left;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
   cursor: pointer;
@@ -1536,27 +1536,26 @@ button:hover { opacity: 0.95; }
 }
 
 .mobile-garden-card:active {
-  transform: scale(0.96) !important;
+  transform: scale(0.97) !important;
 }
 
 .mobile-garden-card-title {
   font-family: var(--font-serif);
   font-weight: 700;
-  font-size: 0.82rem;
-  line-height: 1.18;
+  font-size: 0.88rem;
+  line-height: 1.2;
   color: #290a44;
 }
 
 .mobile-garden-card-desc {
-  font-family: var(--font-sans);
-  font-size: 0.625rem;
-  line-height: 1.2;
-  color: #6d4b88;
-  margin-top: 2px;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  font-family: var(--font-body);
+  font-size: 0.68rem;
+  line-height: 1.3;
+  color: #714f8c;
+  margin-top: 3px;
+  white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .mobile-hero-rose {
@@ -2426,15 +2425,17 @@ input[type="checkbox"].decorated-checkbox:hover {
 .notification-dropdown {
   position: absolute;
   top: 100%;
-  margin-top: 0.5rem;
+  margin-top: 0.65rem;
   right: 0;
-  width: 380px;
-  max-width: calc(100vw - 32px);
+  width: 376px;
+  max-width: calc(100vw - 28px);
   z-index: 3000;
-  background-color: #0c071a;
-  border-radius: 1rem;
-  border: 2px solid rgba(244, 114, 182, 0.45);
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.95), 0 0 20px rgba(244, 114, 182, 0.15);
+  background: linear-gradient(160deg, rgba(20, 11, 38, 0.97) 0%, rgba(12, 7, 26, 0.98) 100%);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border-radius: 1.35rem;
+  border: 1px solid rgba(244, 114, 182, 0.32);
+  box-shadow: 0 24px 55px -12px rgba(0, 0, 0, 0.88), 0 0 28px rgba(236, 72, 153, 0.14);
   overflow: hidden;
   color: #ffffff;
 }
@@ -2443,7 +2444,7 @@ input[type="checkbox"].decorated-checkbox:hover {
   .notification-dropdown {
     right: -42px;
     width: calc(100vw - 28px);
-    max-width: 380px;
+    max-width: 376px;
   }
 }
 

@@ -65,13 +65,13 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
         </button>
 
         {/* Sound prompt reassurance */}
-        <p className="text-xs text-slate-400 mt-4 flex items-center gap-1.5 opacity-80">
-          <span>🎧 Best experienced with sound on • Featuring Tom Odell — Flying</span>
+        <p className="text-xs text-slate-300/80 mt-4 flex items-center gap-1.5">
+          <span>🎧 Music optional • Tom Odell — Flying</span>
         </p>
 
         {/* Down indicator */}
-        <div className="mt-8 sm:mt-14 flex flex-col items-center gap-1 text-slate-400/70 animate-bounce">
-          <span className="text-[11px] uppercase tracking-widest font-mono">Explore Path</span>
+        <div className="mt-8 sm:mt-14 flex flex-col items-center gap-1 text-pink-200/75 animate-bounce">
+          <span className="text-xs font-serif italic tracking-wide">Scroll gently</span>
           <ChevronDown className="w-4 h-4 text-pink-300" />
         </div>
 

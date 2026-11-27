@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { hangoutService, authService } from '../../services/gardenService';
+import { notificationService } from '../../services/notificationService';
 import {
   getUpcomingCelebrations,
   type UpcomingCelebration,
@@ -111,7 +112,10 @@ export const LoveMilestoneWidget: React.FC<LoveMilestoneWidgetProps> = ({ onSele
 
     const evaluated = valid.map((hangout) => ({
       hangout,
-      ...getHangoutTimingState(hangout.proposedDate, now),
+      ...getHangoutTimingState(hangout.proposedDate, now, {
+        title: hangout.title,
+        createdAt: hangout.createdAt,
+      }),
     }));
 
     const arrived = evaluated
@@ -218,10 +222,14 @@ export const LoveMilestoneWidget: React.FC<LoveMilestoneWidgetProps> = ({ onSele
     }
   };
 
+  // Sync warm special-day & upcoming date alerts directly into Notification Bell + Toast cleanly
+  useEffect(() => {
+    const uid = authService.getCurrentUser().id;
+    notificationService.syncSpecialDateReminders(uid, hangouts, now);
+  }, [hangouts, activeCelebration?.id, activeCelebration?.isToday]);
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const todayKey = now.toISOString().slice(0, 10);
-
     if (activeCelebration && activeCelebration.isToday) {
       try {
         confetti({
@@ -231,28 +239,6 @@ export const LoveMilestoneWidget: React.FC<LoveMilestoneWidgetProps> = ({ onSele
           colors: ['#f472b6', '#fb7185', '#34d399', '#fcd34d', '#ffffff'],
         });
       } catch {}
-
-      const celKey = `pt_cel_arrived_${activeCelebration.id}_${todayKey}`;
-      if (!sessionStorage.getItem(celKey)) {
-        sessionStorage.setItem(celKey, 'true');
-        const currentUser = authService.getCurrentUser();
-        window.dispatchEvent(
-          new CustomEvent('garden-toast-notification', {
-            detail: {
-              id: `arrival-cel-${activeCelebration.id}-${todayKey}`,
-              type: 'date',
-              title: `${activeCelebration.emoji} Today is ${activeCelebration.title}!`,
-              message: activeCelebration.subtitle,
-              targetTab: 'time',
-              senderId: 'garden',
-              senderName: 'Garden Sanctuary',
-              recipientId: currentUser.id,
-              isRead: false,
-              createdAt: new Date().toISOString(),
-            },
-          })
-        );
-      }
     }
   }, [activeCelebration?.id, activeCelebration?.isToday]);
 
@@ -260,11 +246,8 @@ export const LoveMilestoneWidget: React.FC<LoveMilestoneWidgetProps> = ({ onSele
     if (typeof window === 'undefined' || !nextHangoutData || nextHangoutData.phase !== 'happening_now') {
       return;
     }
-    const arrivedHangout = nextHangoutData.hangout;
-    const todayKey = now.toISOString().slice(0, 10);
-    const guardKey = `pt_date_arrived_${arrivedHangout.id}_${todayKey}`;
+    const guardKey = `pt_date_confetti_${nextHangoutData.hangout.id}_${now.toISOString().slice(0, 10)}`;
     if (sessionStorage.getItem(guardKey)) return;
-
     sessionStorage.setItem(guardKey, 'true');
     try {
       soundEngine.playChime(659.25, 1.0, 0.08);
@@ -275,24 +258,6 @@ export const LoveMilestoneWidget: React.FC<LoveMilestoneWidgetProps> = ({ onSele
         colors: ['#f472b6', '#34d399', '#fcd34d', '#ffffff'],
       });
     } catch {}
-
-    const currentUser = authService.getCurrentUser();
-    window.dispatchEvent(
-      new CustomEvent('garden-toast-notification', {
-        detail: {
-          id: `arrival-date-${arrivedHangout.id}-${todayKey}`,
-          type: 'date',
-          title: '🌹 It’s Date Time!',
-          message: `"${arrivedHangout.title}"${arrivedHangout.proposedDate ? ` (${arrivedHangout.proposedDate})` : ''} has arrived ✨`,
-          targetTab: 'time',
-          senderId: 'garden',
-          senderName: 'Our Time',
-          recipientId: currentUser.id,
-          isRead: false,
-          createdAt: new Date().toISOString(),
-        },
-      })
-    );
   }, [nextHangoutData?.hangout.id, nextHangoutData?.phase]);
 
   return (
@@ -314,7 +279,7 @@ export const LoveMilestoneWidget: React.FC<LoveMilestoneWidgetProps> = ({ onSele
                 className={`${styles.modeBtn} ${countdownMode === 'celebrations' ? styles.modeBtnActive : ''}`}
               >
                 <Gift className="w-3.5 h-3.5 text-pink-300" />
-                <span>Birthdays & Holidays</span>
+                <span>Special Days</span>
               </button>
               <button
                 type="button"
@@ -325,14 +290,14 @@ export const LoveMilestoneWidget: React.FC<LoveMilestoneWidgetProps> = ({ onSele
                 className={`${styles.modeBtn} ${countdownMode === 'date' ? styles.modeBtnActive : ''}`}
               >
                 <Compass className="w-3.5 h-3.5 text-purple-300" />
-                <span>Next Hangout</span>
+                <span>Next Date</span>
               </button>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
             {countdownMode === 'celebrations' && (
-              <span className="text-[11px] font-mono font-bold tracking-wide px-2.5 py-0.5 rounded-full bg-pink-500/20 text-pink-200 border border-pink-400/35 shadow-sm">
+              <span className="text-[11px] font-semibold tracking-wide px-3 py-0.5 rounded-full bg-pink-500/20 text-pink-200 border border-pink-400/30 shadow-sm">
                 {activeCelebration.formattedDate}
               </span>
             )}
@@ -437,7 +402,7 @@ export const LoveMilestoneWidget: React.FC<LoveMilestoneWidgetProps> = ({ onSele
               <div className="min-w-0 flex-1 pr-2">
                 <h4 className={styles.dateTitle}>
                   <span className="text-base">{activeCelebration.emoji}</span>
-                  <span className="truncate">{activeCelebration.title}</span>
+                  <span className="truncate">{activeCelebration.title.replace(/ 🎂| 🎄| 🥂| 🌹/g, '')}</span>
                 </h4>
                 <div className={styles.dateMeta}>
                   <span>{activeCelebration.subtitle}</span>
@@ -451,9 +416,9 @@ export const LoveMilestoneWidget: React.FC<LoveMilestoneWidgetProps> = ({ onSele
                   onSelectTab('time');
                 }}
                 className={styles.viewButton}
-                title="Plan something sweet in Our Time"
+                title="Plan something sweet together"
               >
-                <span>Plan Date 🌹</span>
+                <span>Plan a Date</span>
                 <ArrowRight className="w-3 h-3" />
               </button>
             </div>
@@ -690,7 +655,7 @@ export const LoveMilestoneWidget: React.FC<LoveMilestoneWidgetProps> = ({ onSele
                     ? "Solomon's Birthday"
                     : c.title.replace(/ 🎂| 🎄| 🥂| 🌹/g, '')}
                 </span>
-                <span className="text-[10px] opacity-80 font-mono font-semibold">
+                <span className="text-[10px] opacity-80 font-semibold tabular-nums">
                   {c.isToday ? 'Today! 🎉' : `${c.daysUntil}d`}
                 </span>
               </button>

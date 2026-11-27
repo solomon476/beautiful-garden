@@ -131,26 +131,26 @@ export const MoreGardenSection: React.FC<MoreGardenSectionProps> = ({
   };
 
   const moreFeatures = [
-    { id: 'petals', label: 'Petal Notes', icon: Sparkles, desc: 'Whispers of love & thoughts' },
-    { id: 'letters', label: 'Letters in Garden', icon: PenLine, desc: 'Quiet shared letters' },
-    { id: 'shelf', label: 'Exchange Shelf', icon: Gift, desc: 'Gifts, books & ideas' },
-    { id: 'time', label: 'Our Time', icon: Clock, desc: 'Plans, dates & memories' },
-    { id: 'moods', label: 'Mood Garden', icon: Smile, desc: 'Check in with feelings' },
-    { id: 'questions', label: 'Little Questions', icon: HelpCircle, desc: 'Thoughtful conversation' },
-    { id: 'capsule', label: 'Time Capsule', icon: Hourglass, desc: 'Future locked messages' },
-    { id: 'world', label: 'The World Around Us', icon: Globe, desc: 'Causes and conversations' },
+    { id: 'petals', label: 'Petal Notes', icon: Sparkles, desc: 'Sweet little whispers' },
+    { id: 'letters', label: 'Letters', icon: PenLine, desc: 'From the heart' },
+    { id: 'shelf', label: 'Exchange Shelf', icon: Gift, desc: 'Books, films & favorite spots' },
+    { id: 'time', label: 'Our Time', icon: Clock, desc: 'Dates & special days' },
+    { id: 'moods', label: 'How We Feel', icon: Smile, desc: 'Share your mood' },
+    { id: 'questions', label: 'Questions', icon: HelpCircle, desc: 'Talks & dreams' },
+    { id: 'capsule', label: 'Time Capsule', icon: Hourglass, desc: 'Notes for our future' },
+    { id: 'world', label: 'Our World', icon: Globe, desc: 'Causes we care about' },
   ];
 
   return (
     <div className={styles.gardenPanel}>
-      {/* Panel Heading (In-tab heading matching Sanctuary style) */}
+      {/* Panel Heading */}
       <div className={styles.panelHeading}>
         <div className={styles.panelHeadingTitle}>
           <Heart className="w-5 h-5 text-pink-400 fill-pink-400/20" />
-          <span>More Garden Spaces</span>
+          <span>Your Corner</span>
         </div>
-        <p className="text-xs text-pink-200/70 hidden sm:block">
-          Profile settings, recycle bin & extra sanctuaries
+        <p className="text-xs text-pink-200/75 hidden sm:block">
+          Profile, phone alerts, and all our garden spaces
         </p>
       </div>
 
@@ -227,12 +227,12 @@ export const MoreGardenSection: React.FC<MoreGardenSectionProps> = ({
             <RotateCw className="w-5 h-5 text-pink-300" />
           </div>
           <div>
-            <h4 className="text-sm font-bold text-white flex items-center gap-1.5 flex-wrap">
-              <span>Sanctuary Sync & Updates</span>
-              <span className={styles.hubBadge}>v5.37.0</span>
+            <h4 className="text-sm font-bold text-white flex items-center gap-2 flex-wrap">
+              <span>App Updates</span>
+              <span className={styles.hubBadge}>v5.38.0</span>
             </h4>
-            <p className="text-xs text-pink-200/70">
-              Tap anytime to force-refresh & clear mobile cache immediately
+            <p className="text-xs text-pink-200/75 mt-0.5">
+              Tap refresh anytime if anything feels out of date
             </p>
           </div>
         </div>
@@ -244,11 +244,11 @@ export const MoreGardenSection: React.FC<MoreGardenSectionProps> = ({
           }}
           className={styles.syncBtn}
         >
-          Sync Now 🔄
+          Refresh ✨
         </button>
       </div>
 
-      {/* Phone App Install, Alerts & 2-User Partner Invite Hub */}
+      {/* Phone App Install, Alerts & Partner Invite Hub */}
       <div className={styles.shareHubCard}>
         <div className={styles.shareHubHeader}>
           <div className={styles.shareHubLead}>
@@ -259,11 +259,11 @@ export const MoreGardenSection: React.FC<MoreGardenSectionProps> = ({
             />
             <div>
               <h4 className={styles.hubTitle}>
-                <span>Phone App & 2-User Setup</span>
-                <span className={styles.hubBadge}>Solomon & Noella</span>
+                <span>On Our Phones</span>
+                <span className={styles.hubBadge}>Solomon &amp; Noella</span>
               </h4>
               <p className={styles.hubSubtitle}>
-                Install on this phone, verify lock screen alerts, or send the personal invite link to {partnerInvite.partnerShortName}.
+                Keep Perfect Time handy on your home screen, turn on alerts, or share it with {partnerInvite.partnerShortName}.
               </p>
             </div>
           </div>

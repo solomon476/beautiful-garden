@@ -49,7 +49,10 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({ on
       }
     };
 
+    const handleDismissEvent = () => setIsVisible(false);
+
     window.addEventListener('garden-toast-notification' as any, handleToastEvent);
+    window.addEventListener('garden-toast-dismiss', handleDismissEvent);
 
     // 2. On mount / sync, check if there is a recent unread notification from partner that hasn't been toasted this session
     const checkUnread = () => {
@@ -77,6 +80,7 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({ on
 
     return () => {
       window.removeEventListener('garden-toast-notification' as any, handleToastEvent);
+      window.removeEventListener('garden-toast-dismiss', handleDismissEvent);
       clearTimeout(timer);
       if (dismissTimerRef.current) {
         window.clearTimeout(dismissTimerRef.current);
@@ -118,7 +122,8 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({ on
   if (!activeToast || !isVisible) return null;
 
   const activeUser = authService.getCurrentUser();
-  const isSentByMe = activeToast.senderId === activeUser.id;
+  const isSystemReminder = activeToast.senderId === 'garden';
+  const isSentByMe = !isSystemReminder && activeToast.senderId === activeUser.id;
   const senderProfile =
     activeToast.senderId === DEFAULT_PROFILES.noella.id
       ? DEFAULT_PROFILES.noella
@@ -127,7 +132,14 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({ on
     activeToast.recipientId === DEFAULT_PROFILES.noella.id
       ? DEFAULT_PROFILES.noella
       : DEFAULT_PROFILES.solomon;
-  const displayProfile = isSentByMe ? recipientProfile : senderProfile;
+  const displayProfile = isSystemReminder
+    ? {
+        displayName: activeToast.senderName || 'Our Time',
+        avatarUrl: '/icon-192.png',
+      }
+    : isSentByMe
+    ? recipientProfile
+    : senderProfile;
 
   const getIcon = () => {
     switch (activeToast.type) {

@@ -65,7 +65,11 @@ export const GardenNotificationBell: React.FC<GardenNotificationBellProps> = ({
 
   const handleToggle = () => {
     soundEngine.playSparkle();
-    setIsOpen(!isOpen);
+    const nextOpen = !isOpen;
+    if (nextOpen && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('garden-toast-dismiss'));
+    }
+    setIsOpen(nextOpen);
   };
 
   const handleNotificationClick = (notif: GardenNotification) => {
@@ -212,17 +216,17 @@ export const GardenNotificationBell: React.FC<GardenNotificationBellProps> = ({
       {isOpen && (
         <div className="notification-dropdown animate-fade-in">
           {/* Header */}
-          <div className="p-3.5 px-4 border-b border-white/10 flex items-center justify-between bg-white/[0.03]">
-            <div className="flex items-center gap-2">
-              <span className="p-1 rounded-lg bg-pink-500/20 text-pink-300">
+          <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-white/[0.025]">
+            <div className="flex items-center gap-2.5">
+              <span className="p-1.5 rounded-xl bg-pink-500/18 text-pink-300 border border-pink-400/20">
                 <Bell className="w-3.5 h-3.5" />
               </span>
               <div>
-                <span className="font-serif text-sm font-bold text-white block leading-tight">
-                  Garden Reminders & Updates
+                <span className="font-serif text-base font-semibold text-white block leading-tight">
+                  Little Whispers ✨
                 </span>
-                <span className="text-[10px] text-pink-300/70 font-mono">
-                  {unreadCount === 0 ? 'All caught up ✨' : `${unreadCount} unread note${unreadCount > 1 ? 's' : ''}`}
+                <span className="text-[11px] text-pink-200/75 font-sans">
+                  {unreadCount === 0 ? 'All caught up' : `${unreadCount} unread moment${unreadCount > 1 ? 's' : ''}`}
                 </span>
               </div>
             </div>
@@ -231,7 +235,7 @@ export const GardenNotificationBell: React.FC<GardenNotificationBellProps> = ({
               {unreadCount > 0 && (
                 <button
                   onClick={handleMarkAllRead}
-                  className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/5 hover:bg-white/10 text-[10px] font-mono text-pink-200 hover:text-white transition-colors border border-white/10"
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/[0.07] hover:bg-white/15 text-[11px] font-medium text-pink-200 hover:text-white transition-colors border border-white/10 cursor-pointer"
                   title="Mark all as read"
                 >
                   <CheckCheck className="w-3 h-3 text-pink-300" />
@@ -241,7 +245,7 @@ export const GardenNotificationBell: React.FC<GardenNotificationBellProps> = ({
               {notifications.length > 0 && (
                 <button
                   onClick={handleClearAll}
-                  className="p-1 rounded-full hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 transition-colors"
+                  className="p-1.5 rounded-full hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 transition-colors cursor-pointer"
                   title="Clear all notifications"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -249,7 +253,7 @@ export const GardenNotificationBell: React.FC<GardenNotificationBellProps> = ({
               )}
               <button
                 onClick={() => setIsOpen(false)}
-                className="w-6 h-6 rounded-full hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center transition-colors"
+                className="w-7 h-7 rounded-full hover:bg-white/10 text-slate-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
                 title="Close"
               >
                 <X className="w-3.5 h-3.5" />
@@ -258,49 +262,49 @@ export const GardenNotificationBell: React.FC<GardenNotificationBellProps> = ({
           </div>
 
           {/* Filter Pills Bar */}
-          <div className="px-4 py-2 border-b border-white/5 bg-white/[0.015] flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
+          <div className="px-5 py-2.5 border-b border-white/[0.06] bg-white/[0.015] flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
               <button
                 onClick={() => setFilterMode('all')}
-                className={`px-2.5 py-0.5 rounded-full text-[10px] font-medium transition-all ${
+                className={`px-3 py-1 rounded-full text-[11px] font-medium transition-all cursor-pointer ${
                   filterMode === 'all'
                     ? 'bg-pink-500 text-white shadow-sm shadow-pink-500/40'
-                    : 'bg-white/5 text-slate-400 hover:text-slate-200'
+                    : 'bg-white/[0.06] text-slate-300 hover:text-white'
                 }`}
               >
                 All ({notifications.length})
               </button>
               <button
                 onClick={() => setFilterMode('unread')}
-                className={`px-2.5 py-0.5 rounded-full text-[10px] font-medium transition-all ${
+                className={`px-3 py-1 rounded-full text-[11px] font-medium transition-all cursor-pointer ${
                   filterMode === 'unread'
                     ? 'bg-pink-500 text-white shadow-sm shadow-pink-500/40'
-                    : 'bg-white/5 text-slate-400 hover:text-slate-200'
+                    : 'bg-white/[0.06] text-slate-300 hover:text-white'
                 }`}
               >
                 Unread ({unreadCount})
               </button>
             </div>
 
-            <span className="text-[10px] text-slate-400 font-mono">
+            <span className="text-[11px] text-pink-200/60">
               Tap to open
             </span>
           </div>
 
           {/* Notification Items List */}
-          <div className="max-h-[60vh] sm:max-h-80 overflow-y-auto divide-y divide-white/5 scrollbar-thin">
+          <div className="max-h-[60vh] sm:max-h-80 overflow-y-auto divide-y divide-white/[0.06] scrollbar-thin">
             {displayedNotifications.length === 0 ? (
-              <div className="py-8 px-4 text-center space-y-2">
-                <Heart className="w-7 h-7 mx-auto text-pink-400/40 animate-pulse" />
-                <p className="text-xs text-slate-300 font-serif italic">
+              <div className="py-10 px-6 text-center space-y-2.5">
+                <Heart className="w-7 h-7 mx-auto text-pink-400/50 animate-pulse" />
+                <p className="text-sm text-pink-100 font-serif italic">
                   {filterMode === 'unread'
-                    ? 'All caught up! No unread reminders 🌸'
-                    : 'All peaceful in our sanctuary...'}
+                    ? 'Nothing unread right now 🌸'
+                    : 'Everything is calm right now'}
                 </p>
-                <p className="text-[10px] text-slate-400 font-mono">
+                <p className="text-xs text-slate-300/75 leading-relaxed max-w-[240px] mx-auto">
                   {filterMode === 'unread'
-                    ? 'Switch to "All" to view previous notes and songs.'
-                    : 'When either of you shares a note, song, or date, it will bloom here.'}
+                    ? 'Switch to All to look back through recent notes and dates.'
+                    : 'New notes, songs, photos, and special date reminders will bloom here.'}
                 </p>
               </div>
             ) : (
@@ -312,7 +316,7 @@ export const GardenNotificationBell: React.FC<GardenNotificationBellProps> = ({
                   <div
                     key={notif.id}
                     onClick={() => handleNotificationClick(notif)}
-                    className={`group relative p-3.5 px-4 flex items-start gap-3 hover:bg-white/[0.07] cursor-pointer transition-all ${
+                    className={`group relative px-5 py-4 flex items-start gap-3.5 hover:bg-white/[0.06] cursor-pointer transition-all ${
                       isUnread
                         ? 'bg-pink-500/[0.08] border-l-2 border-pink-400'
                         : 'border-l-2 border-transparent'
@@ -324,42 +328,42 @@ export const GardenNotificationBell: React.FC<GardenNotificationBellProps> = ({
                     </div>
 
                     {/* Content */}
-                    <div className="flex-1 min-w-0 pr-4">
+                    <div className="flex-1 min-w-0">
                       <div className="flex items-start justify-between gap-2">
-                        <h4 className="text-xs font-semibold text-white leading-tight">
+                        <h4 className="text-xs font-semibold text-white leading-snug">
                           {notif.title}
                         </h4>
-                        <span className="text-[10px] font-mono text-pink-200/70 shrink-0 whitespace-nowrap">
-                          {formatTimeAgo(notif.createdAt)}
-                        </span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="text-[11px] text-pink-200/70 whitespace-nowrap">
+                            {formatTimeAgo(notif.createdAt)}
+                          </span>
+                          <button
+                            onClick={(e) => handleDeleteNotification(e, notif.id)}
+                            className="p-0.5 rounded-full text-slate-400 hover:text-rose-300 hover:bg-white/10 opacity-75 sm:opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                            title="Dismiss notification"
+                            aria-label="Dismiss notification"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
 
-                      <p className="text-xs text-slate-300/95 font-light mt-1 leading-snug line-clamp-2">
+                      <p className="text-xs text-slate-200/90 font-light mt-1 leading-relaxed line-clamp-2">
                         {notif.message}
                       </p>
 
-                      <div className="flex items-center gap-2 mt-1.5">
-                        <span className="text-[10px] font-mono text-pink-300/80 bg-white/5 px-1.5 py-0.5 rounded">
-                          From {notif.senderName}
+                      <div className="flex items-center gap-2 mt-2">
+                        <span className="text-[11px] text-pink-200/80 bg-white/[0.06] px-2 py-0.5 rounded-full">
+                          {notif.senderName}
                         </span>
                         {isUnread && (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-mono text-pink-300">
+                          <span className="inline-flex items-center gap-1 text-[11px] text-pink-300 font-medium">
                             <span className="w-1.5 h-1.5 rounded-full bg-pink-400 animate-pulse shadow-sm shadow-pink-400/80" />
                             New
                           </span>
                         )}
                       </div>
                     </div>
-
-                    {/* Individual Dismiss / Delete Action Button */}
-                    <button
-                      onClick={(e) => handleDeleteNotification(e, notif.id)}
-                      className="absolute right-2 top-2 p-1 rounded-full text-slate-500 hover:text-rose-300 hover:bg-white/10 opacity-70 sm:opacity-0 group-hover:opacity-100 transition-opacity"
-                      title="Dismiss notification"
-                      aria-label="Dismiss notification"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
                   </div>
                 );
               })

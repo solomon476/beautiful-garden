@@ -180,15 +180,21 @@ export const OurTimeSection: React.FC = () => {
       `${plan.description || ''}\n\nPlanned in Our Garden Sanctuary ♡`
     );
     const loc = encodeURIComponent(plan.location || '');
-    const parsedStart = parseHangoutDate(plan.proposedDate, now);
+    const parsedStart = parseHangoutDate(plan.proposedDate, now, {
+      title: plan.title,
+      createdAt: plan.createdAt,
+    });
     const datesParam = parsedStart ? `&dates=${formatGoogleCalendarDateRange(parsedStart)}` : '';
     return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${text}${datesParam}&details=${details}&location=${loc}`;
   };
 
-  const formatTimingLabel = (proposedDateStr?: string): { text: string; phase: string } | null => {
-    const state = getHangoutTimingState(proposedDateStr, now);
+  const formatTimingLabel = (plan: HangoutEntry): { text: string; phase: string } | null => {
+    const state = getHangoutTimingState(plan.proposedDate, now, {
+      title: plan.title,
+      createdAt: plan.createdAt,
+    });
     if (state.phase === 'happening_now') {
-      return { text: '🎉 Date Time Today!', phase: state.phase };
+      return { text: '🎉 Today!', phase: state.phase };
     }
     if (state.phase === 'upcoming' && state.diffMs > 0) {
       const totalHours = Math.floor(state.diffMs / (1000 * 60 * 60));
@@ -198,7 +204,7 @@ export const OurTimeSection: React.FC = () => {
       return { text: `⏳ ${label}`, phase: state.phase };
     }
     if (state.phase === 'past') {
-      return { text: '⌛ Date passed', phase: state.phase };
+      return { text: 'Passed', phase: state.phase };
     }
     return null;
   };
@@ -208,7 +214,10 @@ export const OurTimeSection: React.FC = () => {
     const active = plans.filter((p) => p.status === 'confirmed' || p.status === 'proposed');
     const evaluated = active.map((plan) => ({
       plan,
-      timing: getHangoutTimingState(plan.proposedDate, now),
+      timing: getHangoutTimingState(plan.proposedDate, now, {
+        title: plan.title,
+        createdAt: plan.createdAt,
+      }),
     }));
     const arrived = evaluated
       .filter((e) => e.timing.phase === 'happening_now')
@@ -476,7 +485,7 @@ export const OurTimeSection: React.FC = () => {
             const statusInfo = STATUS_MAP[plan.status] || STATUS_MAP.proposed;
             const timingTag =
               plan.status !== 'completed' && plan.status !== 'declined'
-                ? formatTimingLabel(plan.proposedDate)
+                ? formatTimingLabel(plan)
                 : null;
 
             return (

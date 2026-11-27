@@ -754,8 +754,8 @@ export const SoundGardenSection: React.FC = () => {
 
       {/* 3. Main Studio Workspace Layout */}
       {loading ? (
-        <div className="py-16 text-center text-purple-300/60 text-xs font-mono animate-pulse">
-          Tuning the Sound Garden frequencies...
+        <div className="py-16 text-center text-purple-200/70 text-sm font-serif italic animate-pulse">
+          Loading your playlist...
         </div>
       ) : subTab === 'discover' ? (
         <div className={styles.sgStudioLayout}>

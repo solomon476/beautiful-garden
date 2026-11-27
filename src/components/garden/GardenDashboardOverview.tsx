@@ -44,10 +44,10 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
   const featureCards = [
     {
       id: 'archive',
-      badge: '📷 Upload • Photos • Voice',
-      title: 'Our Little Archive',
-      description: 'Upload moments from your phone to keep forever in this sanctuary.',
-      buttonText: 'View Memories',
+      badge: '📷 Photos & Moments',
+      title: 'Our Photos',
+      description: 'Save favorite snapshots, videos, and little moments together.',
+      buttonText: 'Open Photos',
       addType: 'photo' as QuickAddType,
       addLabel: '+ Photo',
       icon: Camera,
@@ -57,10 +57,10 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
     },
     {
       id: 'time',
-      badge: '📅 Dates • Reminders • Trips',
+      badge: '📅 Dates & Special Days',
       title: 'Our Time',
-      description: 'Plan our next adventure together with reminders and countdowns.',
-      buttonText: 'View Hangouts',
+      description: 'Plan date nights, countdowns, and special days together.',
+      buttonText: 'See Plans',
       addType: 'date' as QuickAddType,
       addLabel: '+ Date',
       icon: CalendarDays,
@@ -70,12 +70,12 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
     },
     {
       id: 'sound',
-      badge: '🎙️ Listen • Upload • Voice',
-      title: 'Sound Garden',
-      description: 'Songs and personal voice notes for each other (links optional).',
-      buttonText: 'Explore Music',
+      badge: '🎵 Music & Voice',
+      title: 'Our Music',
+      description: 'Songs that remind us of each other and sweet voice notes.',
+      buttonText: 'Listen Together',
       addType: 'song' as QuickAddType,
-      addLabel: '+ Music',
+      addLabel: '+ Song',
       icon: Music2,
       image: '/assets/garden/card_sound.jpg',
       badgeColor: 'border-purple-400/40 text-purple-200 bg-purple-500/20',
@@ -83,12 +83,12 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
     },
     {
       id: 'shelf',
-      badge: '📚 Reads • PDF Books • Cafes',
-      title: 'The Exchange Shelf',
-      description: 'Upload book PDFs directly, films, and favorite places to discover.',
-      buttonText: 'Explore Shelf',
+      badge: '📚 Books, Films & Spots',
+      title: 'Exchange Shelf',
+      description: 'Books, movies, cafés, and places we want to enjoy together.',
+      buttonText: 'Open Shelf',
       addType: 'book' as QuickAddType,
-      addLabel: '+ Book / PDF',
+      addLabel: '+ Share',
       icon: Layers,
       image: '/assets/garden/card_shelf.jpg',
       badgeColor: 'border-amber-400/40 text-amber-200 bg-amber-500/20',
@@ -96,10 +96,10 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
     },
     {
       id: 'letters',
-      badge: '✉ Write • Share • Connect',
-      title: 'Letters in the Garden',
-      description: "Say what's in your heart, anytime, in quiet shared or private ink.",
-      buttonText: 'View Letters',
+      badge: '✉️ Love Notes',
+      title: 'Letters',
+      description: 'Write what is in your heart — private or shared between us.',
+      buttonText: 'Read Letters',
       addType: 'letter' as QuickAddType,
       addLabel: '+ Letter',
       icon: PenLine,
@@ -109,10 +109,10 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
     },
     {
       id: 'petals',
-      badge: '🌸 Share • Appreciate',
+      badge: '🌸 Quick Whispers',
       title: 'Petal Notes',
-      description: 'Small notes, big meanings. Quick whispers of appreciation.',
-      buttonText: 'View Notes',
+      description: 'Sweet thoughts and little appreciations to brighten the day.',
+      buttonText: 'Open Petals',
       icon: Sparkles,
       image: '/assets/garden/card_petals.jpg',
       badgeColor: 'border-pink-400/40 text-pink-200 bg-pink-500/20',
@@ -120,9 +120,9 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
     },
     {
       id: 'questions',
-      badge: '💡 Explore • Learn',
-      title: 'Little Questions',
-      description: 'Thoughtful prompts for deeper conversations and closeness.',
+      badge: '💫 Deep & Playful',
+      title: 'Questions',
+      description: 'Gentle questions to spark late-night talks and laughter.',
       buttonText: 'See Questions',
       icon: HelpCircle,
       image: '/assets/garden/card_questions.jpg',
@@ -131,10 +131,10 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
     },
     {
       id: 'capsule',
-      badge: '🔒 Save • Reveal',
+      badge: '⏳ Future Us',
       title: 'Time Capsule',
-      description: 'A message for our future selves, sealed until the time comes.',
-      buttonText: 'Create Capsule',
+      description: 'Messages tucked away to open on a future day together.',
+      buttonText: 'Open Capsules',
       icon: Hourglass,
       image: '/assets/garden/card_capsule.jpg',
       badgeColor: 'border-amber-400/40 text-amber-200 bg-amber-500/20',
@@ -162,28 +162,28 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
   return (
     <div className="space-y-5 sm:space-y-8 animate-fade-in pb-12 w-full max-w-7xl mx-auto">
       {/* ============================================================== */}
-      {/* MOBILE EXPERIENCE (Faithfully Designed from Reference Guide)   */}
+      {/* MOBILE EXPERIENCE (Spacious, Warm & Clean Navigation)          */}
       {/* ============================================================== */}
-      <div className="block sm:hidden space-y-4 font-sans select-none pb-6">
-        {/* 1. Mobile Hero Rose Card (Faithful to Smartphone Reference) */}
+      <div className="block sm:hidden space-y-5 font-sans select-none pb-8">
+        {/* 1. Mobile Hero Rose Card */}
         <div className="mobile-hero-rose" />
 
         {/* 2. Mobile Section Heading */}
-        <div className="space-y-0.5 pt-1 px-1">
+        <div className="space-y-1 pt-1 px-1">
           <h2 className="font-serif text-2xl font-bold text-white flex items-center gap-1.5 drop-shadow-sm">
             <span>🌸</span>
             <span>Our Garden</span>
           </h2>
-          <p className="font-serif italic text-xs text-purple-200/90 leading-snug">
-            Explore, share and cherish our special place together.
+          <p className="font-serif italic text-xs text-purple-200/90 leading-relaxed">
+            A calm corner for everything we love and share.
           </p>
         </div>
 
         {/* 2.5 Love Milestone & Next Date Countdown Widget */}
         <LoveMilestoneWidget onSelectTab={onSelectTab} />
 
-        {/* 3. Responsive Two-Column Feature Card Grid */}
-        <div className="grid grid-cols-2 gap-2.5">
+        {/* 3. Spacious Two-Column Feature Card Grid */}
+        <div className="grid grid-cols-2 gap-3">
           {/* Card 1: Petal Notes */}
           <button
             type="button"
@@ -193,21 +193,21 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
             }}
             className="mobile-garden-card group"
           >
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="text-2xl shrink-0">🌸</span>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="text-xl shrink-0">🌸</span>
               <div className="min-w-0">
                 <span className="mobile-garden-card-title block truncate">
                   Petal Notes
                 </span>
                 <span className="mobile-garden-card-desc block">
-                  Our thoughts & dreams
+                  Sweet whispers
                 </span>
               </div>
             </div>
             <ChevronRight className="w-3.5 h-3.5 text-purple-400 shrink-0 group-hover:translate-x-0.5 transition-transform" />
           </button>
 
-          {/* Card 2: Letters in the Garden */}
+          {/* Card 2: Letters */}
           <button
             type="button"
             onClick={() => {
@@ -216,23 +216,23 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
             }}
             className="mobile-garden-card group"
           >
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 rounded-lg bg-purple-100 flex items-center justify-center shrink-0 text-purple-700">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-xl bg-purple-100 flex items-center justify-center shrink-0 text-purple-700">
                 <PenLine className="w-4 h-4" />
               </div>
               <div className="min-w-0">
                 <span className="mobile-garden-card-title block truncate">
-                  Letters in Garden
+                  Letters
                 </span>
                 <span className="mobile-garden-card-desc block">
-                  Messages from the heart
+                  From the heart
                 </span>
               </div>
             </div>
             <ChevronRight className="w-3.5 h-3.5 text-purple-400 shrink-0 group-hover:translate-x-0.5 transition-transform" />
           </button>
 
-          {/* Card 3: Mood Garden */}
+          {/* Card 3: How We Feel (Moods) */}
           <button
             type="button"
             onClick={() => {
@@ -241,21 +241,21 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
             }}
             className="mobile-garden-card group"
           >
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="text-2xl shrink-0">😊</span>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="text-xl shrink-0">😊</span>
               <div className="min-w-0">
                 <span className="mobile-garden-card-title block truncate">
-                  Mood Garden
+                  How We Feel
                 </span>
                 <span className="mobile-garden-card-desc block">
-                  Our moods, our moments
+                  Mood check-ins
                 </span>
               </div>
             </div>
             <ChevronRight className="w-3.5 h-3.5 text-purple-400 shrink-0 group-hover:translate-x-0.5 transition-transform" />
           </button>
 
-          {/* Card 4: Our Little Archive */}
+          {/* Card 4: Our Photos */}
           <button
             type="button"
             onClick={() => {
@@ -264,23 +264,23 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
             }}
             className="mobile-garden-card group"
           >
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 rounded-lg bg-purple-100 flex items-center justify-center shrink-0 text-purple-700">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-xl bg-rose-100 flex items-center justify-center shrink-0 text-rose-700">
                 <Camera className="w-4 h-4" />
               </div>
               <div className="min-w-0">
                 <span className="mobile-garden-card-title block truncate">
-                  Our Archive
+                  Our Photos
                 </span>
                 <span className="mobile-garden-card-desc block">
-                  Our favourite photographs
+                  Our memories
                 </span>
               </div>
             </div>
             <ChevronRight className="w-3.5 h-3.5 text-purple-400 shrink-0 group-hover:translate-x-0.5 transition-transform" />
           </button>
 
-          {/* Card 5: Sound Garden */}
+          {/* Card 5: Our Music */}
           <button
             type="button"
             onClick={() => {
@@ -289,23 +289,23 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
             }}
             className="mobile-garden-card group"
           >
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 rounded-lg bg-indigo-100 flex items-center justify-center shrink-0 text-indigo-700">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-xl bg-indigo-100 flex items-center justify-center shrink-0 text-indigo-700">
                 <Music2 className="w-4 h-4" />
               </div>
               <div className="min-w-0">
                 <span className="mobile-garden-card-title block truncate">
-                  Sound Garden
+                  Our Music
                 </span>
                 <span className="mobile-garden-card-desc block">
-                  Our music together
+                  Songs for us
                 </span>
               </div>
             </div>
             <ChevronRight className="w-3.5 h-3.5 text-purple-400 shrink-0 group-hover:translate-x-0.5 transition-transform" />
           </button>
 
-          {/* Card 6: Little Questions */}
+          {/* Card 6: Questions */}
           <button
             type="button"
             onClick={() => {
@@ -314,16 +314,16 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
             }}
             className="mobile-garden-card group"
           >
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 rounded-lg bg-fuchsia-100 flex items-center justify-center shrink-0 text-fuchsia-700">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-xl bg-fuchsia-100 flex items-center justify-center shrink-0 text-fuchsia-700">
                 <HelpCircle className="w-4 h-4" />
               </div>
               <div className="min-w-0">
                 <span className="mobile-garden-card-title block truncate">
-                  Little Questions
+                  Questions
                 </span>
                 <span className="mobile-garden-card-desc block">
-                  Fun thoughts to share
+                  Talks &amp; dreams
                 </span>
               </div>
             </div>
@@ -351,14 +351,14 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
               />
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-1">
-                <span className="text-amber-400 text-xs">⭐</span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-amber-400 text-xs">✨</span>
                 <span className="mobile-garden-card-title text-sm block leading-tight truncate">
                   Our Time
                 </span>
               </div>
               <span className="mobile-garden-card-desc text-xs block leading-tight mt-0.5 truncate">
-                Special moments and memories
+                Date plans &amp; special days
               </span>
             </div>
           </div>
@@ -366,17 +366,17 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
         </button>
 
         {/* 5. Additional Keepsake Cards: Shelf, Capsule, World */}
-        <div className="grid grid-cols-3 gap-2 pt-1">
+        <div className="grid grid-cols-3 gap-2.5 pt-1">
           <button
             type="button"
             onClick={() => {
               soundEngine.playSparkle();
               onSelectTab('shelf');
             }}
-            className="p-3 rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-white text-center flex flex-col items-center justify-center gap-1 active:scale-95 transition-all cursor-pointer"
+            className="py-3.5 px-2 rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-white text-center flex flex-col items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
           >
             <span className="text-xl">📚</span>
-            <span className="font-serif font-bold text-[11px] leading-tight block">Shelf</span>
+            <span className="font-serif font-semibold text-xs leading-tight block">Our Shelf</span>
           </button>
           <button
             type="button"
@@ -384,10 +384,10 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
               soundEngine.playSparkle();
               onSelectTab('capsule');
             }}
-            className="p-3 rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-white text-center flex flex-col items-center justify-center gap-1 active:scale-95 transition-all cursor-pointer"
+            className="py-3.5 px-2 rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-white text-center flex flex-col items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
           >
-            <span className="text-xl">🔒</span>
-            <span className="font-serif font-bold text-[11px] leading-tight block">Capsule</span>
+            <span className="text-xl">⏳</span>
+            <span className="font-serif font-semibold text-xs leading-tight block">Time Capsule</span>
           </button>
           <button
             type="button"
@@ -395,10 +395,10 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
               soundEngine.playSparkle();
               onSelectTab('world');
             }}
-            className="p-3 rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-white text-center flex flex-col items-center justify-center gap-1 active:scale-95 transition-all cursor-pointer"
+            className="py-3.5 px-2 rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-white text-center flex flex-col items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
           >
             <span className="text-xl">🌍</span>
-            <span className="font-serif font-bold text-[11px] leading-tight block">World</span>
+            <span className="font-serif font-semibold text-xs leading-tight block">Our World</span>
           </button>
         </div>
       </div>

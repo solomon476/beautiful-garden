@@ -369,8 +369,8 @@ export const OurGardenModal: React.FC<OurGardenModalProps> = ({ isOpen, onClose,
           >
             <Suspense
               fallback={
-                <div className="py-20 text-center text-pink-200/70 text-xs font-mono animate-pulse">
-                  Opening sanctuary space... ✨
+                <div className="py-20 text-center text-pink-200/80 text-sm font-serif italic animate-pulse">
+                  Opening your space... ✨
                 </div>
               }
             >

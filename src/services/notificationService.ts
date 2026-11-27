@@ -2,6 +2,8 @@ import type { GardenNotification } from '../types/garden';
 import { AUTHORIZED_PROFILES as DEFAULT_PROFILES } from './authService';
 import { supabase, isLiveSupabaseConfigured } from './supabaseClient';
 import { soundEngine } from '../utils/audio';
+import { getUpcomingCelebrations } from './celebrationService';
+import { getHangoutTimingState } from '../utils/dateParser';
 
 const STORAGE_KEY = 'perfect_time_notifications_v2';
 const READ_IDS_KEY = 'perfect_time_read_notification_ids_v2';
@@ -656,6 +658,26 @@ export const notificationService = {
       saveNotifications(merged);
       this.notifyListeners();
 
+      // Also generate special-day (birthdays/holidays) and upcoming date reminders for the Bell
+      try {
+        const { data: activeDates } = await client
+          .from('hangout_suggestions')
+          .select('id, title, date, status, created_at')
+          .in('status', ['proposed', 'confirmed'])
+          .order('created_at', { ascending: false })
+          .limit(20);
+        const mappedHangouts = (activeDates || []).map((d: any) => ({
+          id: d.id,
+          title: d.title,
+          proposedDate: d.date,
+          status: d.status,
+          createdAt: d.created_at,
+        }));
+        this.syncSpecialDateReminders(userId, mappedHangouts);
+      } catch {
+        // Offline or network hiccup — local special-day reminders still work via widget
+      }
+
       // Surface toast + OS banner for genuine brand-new partner items (from postgres_changes or recent arrival)
       if (typeof window !== 'undefined' && cloudNotifs.length > 0) {
         const nowMs = Date.now();
@@ -901,5 +923,171 @@ export const notificationService = {
   hasBrowserPermission(): boolean {
     if (typeof window === 'undefined' || !('Notification' in window)) return false;
     return Notification.permission === 'granted';
+  },
+
+  /**
+   * Generates warm reminders in the Bell & Toast for approaching special days (birthdays/holidays)
+   * and confirmed/proposed dates within 36 hours or happening today (strictly skipping past rows like "6th nov").
+   */
+  syncSpecialDateReminders(
+    userId: string,
+    hangouts: Array<{
+      id: string;
+      title: string;
+      proposedDate?: string;
+      status?: string;
+      createdAt?: string;
+    }> = [],
+    refNow: Date = new Date()
+  ): void {
+    if (typeof window === 'undefined' || !userId) return;
+
+    const todayKey = `${refNow.getFullYear()}-${String(refNow.getMonth() + 1).padStart(2, '0')}-${String(
+      refNow.getDate()
+    ).padStart(2, '0')}`;
+    const readIds = getReadNotificationIds(userId);
+    const deletedIds = getDeletedNotificationIds(userId);
+    const existing = loadNotifications();
+    const existingIds = new Set(existing.map((n) => n.id));
+    const additions: GardenNotification[] = [];
+    const popupCandidates: GardenNotification[] = [];
+
+    const enqueueReminder = (notif: GardenNotification, showToastAlert: boolean) => {
+      if (deletedIds.has(notif.id) || existingIds.has(notif.id)) return;
+      existingIds.add(notif.id);
+      additions.push(notif);
+      if (showToastAlert) {
+        popupCandidates.push(notif);
+      }
+    };
+
+    // 1. Birthdays & Special Occasions
+    for (const c of getUpcomingCelebrations(refNow)) {
+      if (c.isToday) {
+        enqueueReminder(
+          {
+            id: `rem-cel-${c.id}-${todayKey}`,
+            type: 'date',
+            title: `${c.emoji} Happy ${c.title}`,
+            message: c.subtitle,
+            targetTab: 'time',
+            senderId: 'garden',
+            senderName: 'Special Day',
+            recipientId: userId,
+            isRead: readIds.has(`rem-cel-${c.id}-${todayKey}`),
+            createdAt: refNow.toISOString(),
+            isPrivate: false,
+            entityId: c.id,
+          },
+          true
+        );
+      } else if (c.daysUntil === 1) {
+        enqueueReminder(
+          {
+            id: `rem-cel-eve-${c.id}-${todayKey}`,
+            type: 'date',
+            title: `🌷 Tomorrow is ${c.title}`,
+            message: 'A lovely day to celebrate together is almost here ♡',
+            targetTab: 'time',
+            senderId: 'garden',
+            senderName: 'Our Calendar',
+            recipientId: userId,
+            isRead: readIds.has(`rem-cel-eve-${c.id}-${todayKey}`),
+            createdAt: refNow.toISOString(),
+            isPrivate: false,
+            entityId: c.id,
+          },
+          true
+        );
+      } else if (c.daysUntil <= 10) {
+        const ymd = `${c.targetDate.getFullYear()}-${c.targetDate.getMonth() + 1}-${c.targetDate.getDate()}`;
+        const id = `rem-cel-soon-${c.id}-${ymd}`;
+        enqueueReminder(
+          {
+            id,
+            type: 'date',
+            title: `✨ ${c.title} is in ${c.daysUntil} days`,
+            message: `${c.formattedDate} — ready to plan something special together?`,
+            targetTab: 'time',
+            senderId: 'garden',
+            senderName: 'Our Calendar',
+            recipientId: userId,
+            isRead: readIds.has(id),
+            createdAt: refNow.toISOString(),
+            isPrivate: false,
+            entityId: c.id,
+          },
+          false
+        );
+      }
+    }
+
+    // 2. Scheduled Dates (using title + createdAt context so old standalone times like "2pm" on "6th nov" stay past!)
+    for (const h of hangouts) {
+      if (h.status === 'declined' || h.status === 'completed') continue;
+      const timing = getHangoutTimingState(h.proposedDate, refNow, {
+        title: h.title,
+        createdAt: h.createdAt,
+      });
+
+      if (timing.phase === 'happening_now') {
+        const id = `rem-date-now-${h.id}-${todayKey}`;
+        enqueueReminder(
+          {
+            id,
+            type: 'date',
+            title: '🌹 Today is Your Date!',
+            message: `"${h.title}"${h.proposedDate ? ` (${h.proposedDate})` : ''} — enjoy every moment ♡`,
+            targetTab: 'time',
+            senderId: 'garden',
+            senderName: 'Our Time',
+            recipientId: userId,
+            isRead: readIds.has(id),
+            createdAt: refNow.toISOString(),
+            isPrivate: false,
+            entityId: h.id,
+          },
+          true
+        );
+      } else if (timing.phase === 'upcoming' && timing.diffMs > 0 && timing.diffMs <= 36 * 60 * 60 * 1000) {
+        const hoursLeft = Math.max(1, Math.round(timing.diffMs / (60 * 60 * 1000)));
+        const id = `rem-date-soon-${h.id}-${todayKey}`;
+        enqueueReminder(
+          {
+            id,
+            type: 'date',
+            title: hoursLeft <= 12 ? '✨ Date Almost Here!' : '📅 Date Plan Coming Up',
+            message: `"${h.title}"${h.proposedDate ? ` (${h.proposedDate})` : ''} — in about ${hoursLeft}h`,
+            targetTab: 'time',
+            senderId: 'garden',
+            senderName: 'Our Time',
+            recipientId: userId,
+            isRead: readIds.has(id),
+            createdAt: refNow.toISOString(),
+            isPrivate: false,
+            entityId: h.id,
+          },
+          hoursLeft <= 18
+        );
+      }
+    }
+
+    if (additions.length > 0) {
+      const merged = deduplicateNotifications([...additions, ...existing]);
+      merged.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      if (merged.length > 100) merged.length = 100;
+      saveNotifications(merged);
+      this.notifyListeners();
+    }
+
+    if (popupCandidates.length > 0) {
+      const first = popupCandidates[0];
+      const guardKey = `pt_date_toast_${first.id}`;
+      if (!sessionStorage.getItem(guardKey)) {
+        sessionStorage.setItem(guardKey, 'true');
+        window.dispatchEvent(new CustomEvent('garden-toast-notification', { detail: first }));
+        triggerSystemNotification(first.title, first.message, first.targetTab, first.id);
+      }
+    }
   },
 };

@@ -33,11 +33,20 @@ function applyTimeFromText(target: Date, lower: string, defaultHour = 18): void 
   target.setHours(defaultHour, 0, 0, 0);
 }
 
+export interface HangoutParseContext {
+  title?: string;
+  createdAt?: string;
+}
+
 /**
  * Resolves flexible user date/time text ("2026-11-28 18:30", "12 Nov", "This Saturday @ 5:30 PM", "Today 7pm", "2pm")
- * without silently shifting past dates into next year.
+ * without silently shifting past dates into next year or treating old standalone times as today.
  */
-export function parseHangoutDate(dateStr?: string, refNow: Date = new Date()): Date | null {
+export function parseHangoutDate(
+  dateStr?: string,
+  refNow: Date = new Date(),
+  context?: HangoutParseContext
+): Date | null {
   if (!dateStr || typeof dateStr !== 'string') return null;
   const trimmed = dateStr.trim();
   if (!trimmed) return null;
@@ -110,8 +119,23 @@ export function parseHangoutDate(dateStr?: string, refNow: Date = new Date()): D
     return direct;
   }
 
-  // Handle standalone time like "2pm" or "18:30" (resolve to today)
+  // Handle standalone time like "2pm" or "18:30": anchor to context.title date or context.createdAt before falling back to refNow
   if (/^\s*(\d{1,2}(:\d{2})?\s*(am|pm)|([01]?\d|2[0-3]):[0-5]\d)\s*$/i.test(trimmed)) {
+    if (context?.title) {
+      const titleAnchor = parseHangoutDate(context.title, refNow);
+      if (titleAnchor) {
+        applyTimeFromText(titleAnchor, lower, 18);
+        return titleAnchor;
+      }
+    }
+    if (context?.createdAt) {
+      const created = new Date(context.createdAt);
+      if (!isNaN(created.getTime())) {
+        const anchor = new Date(created.getFullYear(), created.getMonth(), created.getDate());
+        applyTimeFromText(anchor, lower, 18);
+        return anchor;
+      }
+    }
     const target = new Date(refNow.getFullYear(), refNow.getMonth(), refNow.getDate());
     applyTimeFromText(target, lower, 18);
     return target;
@@ -128,8 +152,12 @@ export interface HangoutTimingState {
   diffMs: number;
 }
 
-export function getHangoutTimingState(proposedDate?: string, refNow: Date = new Date()): HangoutTimingState {
-  const target = parseHangoutDate(proposedDate, refNow);
+export function getHangoutTimingState(
+  proposedDate?: string,
+  refNow: Date = new Date(),
+  context?: HangoutParseContext
+): HangoutTimingState {
+  const target = parseHangoutDate(proposedDate, refNow, context);
   if (!target) {
     return { phase: 'unscheduled', targetDate: null, diffMs: 0 };
   }
