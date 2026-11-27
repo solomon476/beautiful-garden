@@ -1,4 +1,4 @@
-const CACHE_NAME = 'perfect-time-v56';
+const CACHE_NAME = 'perfect-time-v57';
 
 // Core shell assets for instant load (DO NOT precache HTML so navigation is always fresh)
 const STATIC_ASSETS = [
@@ -44,13 +44,14 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
-  // Do not intercept non-GET, API, Supabase, version.json, or external streams
+  // Do not intercept non-GET, API, Supabase, version.json, service worker script, or external streams
   if (
     event.request.method !== 'GET' ||
     url.hostname.includes('supabase.co') ||
     url.hostname.includes('spotify.com') ||
     url.pathname.startsWith('/api') ||
-    url.pathname === '/version.json'
+    url.pathname === '/version.json' ||
+    url.pathname === '/sw.js'
   ) {
     return;
   }
@@ -62,22 +63,37 @@ self.addEventListener('fetch', (event) => {
         .then((response) => {
           if (response && response.status === 200) {
             const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(event.request, clone.clone());
+              if (url.pathname === '/') {
+                cache.put('/', clone);
+              }
+            });
           }
           return response;
         })
-        .catch(() => caches.match(event.request).then((res) => res || caches.match('/index.html') || caches.match('/')))
+        .catch(() =>
+          caches
+            .match(event.request)
+            .then((res) => res || caches.match('/', { ignoreSearch: true }) || caches.match('/index.html'))
+        )
     );
     return;
   }
 
-  // 2. For static assets (images, icons, css, js), use cache-first with network fallback
+  // 2. For static assets (images, icons, css, js), cache-first while blocking HTML fallback poisoning
   if (url.pathname.match(/\.(png|jpg|jpeg|svg|webp|gif|ico|css|js|woff2)$/i)) {
     event.respondWith(
       caches.match(event.request).then((cached) => {
         if (cached) return cached;
         return fetch(event.request).then((response) => {
-          if (response && response.status === 200 && response.type === 'basic') {
+          const contentType = (response.headers.get('content-type') || '').toLowerCase();
+          if (
+            response &&
+            response.status === 200 &&
+            response.type === 'basic' &&
+            !contentType.includes('text/html')
+          ) {
             const clone = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
           }

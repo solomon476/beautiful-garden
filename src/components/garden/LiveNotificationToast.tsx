@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { Sparkles, X, ExternalLink, Camera, PenLine, Headphones, Heart, Calendar } from 'lucide-react';
 import { notificationService } from '../../services/notificationService';
@@ -16,6 +16,27 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({ on
   const [activeToast, setActiveToast] = useState<GardenNotification | null>(null);
   const [isVisible, setIsVisible] = useState<boolean>(false);
   const dismissTimerRef = useRef<number | null>(null);
+
+  const showToast = useCallback((notif: GardenNotification) => {
+    const currentUser = authService.getCurrentUser();
+    if (!notif || notif.isPrivate) return;
+    if (notif.recipientId !== currentUser.id && notif.senderId !== currentUser.id) return;
+
+    setActiveToast(notif);
+    setIsVisible(true);
+    try {
+      soundEngine.playSparkle();
+    } catch {
+      // Audio autoplay policy fallback
+    }
+
+    if (dismissTimerRef.current) {
+      window.clearTimeout(dismissTimerRef.current);
+    }
+    dismissTimerRef.current = window.setTimeout(() => {
+      setIsVisible(false);
+    }, 8000);
+  }, []);
 
   useEffect(() => {
     // 1. Listen for instant live toast events (incoming from partner OR sender feedback)
@@ -57,32 +78,13 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({ on
     return () => {
       window.removeEventListener('garden-toast-notification' as any, handleToastEvent);
       clearTimeout(timer);
+      if (dismissTimerRef.current) {
+        window.clearTimeout(dismissTimerRef.current);
+      }
       unsub();
       unsubUser();
     };
-  }, []);
-
-  const showToast = (notif: GardenNotification) => {
-    const currentUser = authService.getCurrentUser();
-    if (!notif || notif.isPrivate) return;
-    if (notif.recipientId !== currentUser.id && notif.senderId !== currentUser.id) return;
-
-    setActiveToast(notif);
-    setIsVisible(true);
-    try {
-      soundEngine.playSparkle();
-    } catch {
-      // Audio autoplay policy fallback
-    }
-
-    // Auto-dismiss after 8 seconds
-    if (dismissTimerRef.current) {
-      window.clearTimeout(dismissTimerRef.current);
-    }
-    dismissTimerRef.current = window.setTimeout(() => {
-      setIsVisible(false);
-    }, 8000);
-  };
+  }, [showToast]);
 
   const handleDismiss = () => {
     setIsVisible(false);

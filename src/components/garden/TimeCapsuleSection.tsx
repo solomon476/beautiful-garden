@@ -311,7 +311,7 @@ export const TimeCapsuleSection: React.FC = () => {
                   type="date"
                   required
                   value={releaseDate}
-                  min={new Date().toISOString().slice(0, 10)}
+                  min={now.toISOString().slice(0, 10)}
                   onChange={(e) => setReleaseDate(e.target.value)}
                   className={styles.formInput}
                 />

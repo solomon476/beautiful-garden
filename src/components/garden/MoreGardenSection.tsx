@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, useState, useEffect } from 'react';
 import {
   Heart,
   Sparkles,
@@ -22,6 +22,7 @@ import {
   Smartphone,
 } from 'lucide-react';
 import { forceAppSync } from '../../utils/appSync';
+import { lazyNamedWithRetry } from '../../utils/lazyRecovery';
 import {
   subscribePwaState,
   getPwaStateSnapshot,
@@ -37,10 +38,17 @@ import {
 import { soundEngine } from '../../utils/audio';
 import { authService } from '../../services/authService';
 import type { UserProfile } from '../../types/garden';
-import { ChangeProfilePhotoModal } from './ChangeProfilePhotoModal';
-import { ChangePasscodeModal } from './ChangePasscodeModal';
-import { AuthModal } from './AuthModal';
 import styles from './MoreGardenPanel.module.css';
+
+const ChangeProfilePhotoModal = lazyNamedWithRetry<any>(
+  () => import('./ChangeProfilePhotoModal'),
+  'ChangeProfilePhotoModal'
+);
+const ChangePasscodeModal = lazyNamedWithRetry<any>(
+  () => import('./ChangePasscodeModal'),
+  'ChangePasscodeModal'
+);
+const AuthModal = lazyNamedWithRetry<any>(() => import('./AuthModal'), 'AuthModal');
 
 interface MoreGardenSectionProps {
   currentUser: UserProfile;
@@ -51,7 +59,9 @@ export const MoreGardenSection: React.FC<MoreGardenSectionProps> = ({
   currentUser: propUser,
   onSelectTab,
 }) => {
-  const [currentUser, setCurrentUser] = useState<UserProfile>(propUser);
+  const [currentUser, setCurrentUser] = useState<UserProfile>(() =>
+    authService.getCurrentUser() || propUser
+  );
   const [isChangePhotoOpen, setIsChangePhotoOpen] = useState(false);
   const [isChangePasscodeOpen, setIsChangePasscodeOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
@@ -61,7 +71,6 @@ export const MoreGardenSection: React.FC<MoreGardenSectionProps> = ({
   const [alertFeedback, setAlertFeedback] = useState<string | null>(null);
 
   useEffect(() => {
-    setCurrentUser(authService.getCurrentUser());
     const unsub = authService.subscribeUser((u) => {
       setCurrentUser(u);
     });
@@ -220,7 +229,7 @@ export const MoreGardenSection: React.FC<MoreGardenSectionProps> = ({
           <div>
             <h4 className="text-sm font-bold text-white flex items-center gap-1.5 flex-wrap">
               <span>Sanctuary Sync & Updates</span>
-              <span className={styles.hubBadge}>v5.36.0</span>
+              <span className={styles.hubBadge}>v5.37.0</span>
             </h4>
             <p className="text-xs text-pink-200/70">
               Tap anytime to force-refresh & clear mobile cache immediately
@@ -410,25 +419,35 @@ export const MoreGardenSection: React.FC<MoreGardenSectionProps> = ({
       </div>
 
       {/* Sub-modals for Profile & Account Management */}
-      <ChangeProfilePhotoModal
-        isOpen={isChangePhotoOpen}
-        onClose={() => setIsChangePhotoOpen(false)}
-        currentUser={currentUser}
-      />
-      <ChangePasscodeModal
-        isOpen={isChangePasscodeOpen}
-        onClose={() => setIsChangePasscodeOpen(false)}
-        currentUser={currentUser}
-      />
-      <AuthModal
-        isOpen={isAuthModalOpen}
-        onClose={() => setIsAuthModalOpen(false)}
-        initialUser={currentUser.username === 'solomon' ? 'noella' : 'solomon'}
-        onSuccess={(newUser) => {
-          setCurrentUser(newUser);
-          setIsAuthModalOpen(false);
-        }}
-      />
+      {(isChangePhotoOpen || isChangePasscodeOpen || isAuthModalOpen) && (
+        <Suspense fallback={null}>
+          {isChangePhotoOpen && (
+            <ChangeProfilePhotoModal
+              isOpen={isChangePhotoOpen}
+              onClose={() => setIsChangePhotoOpen(false)}
+              currentUser={currentUser}
+            />
+          )}
+          {isChangePasscodeOpen && (
+            <ChangePasscodeModal
+              isOpen={isChangePasscodeOpen}
+              onClose={() => setIsChangePasscodeOpen(false)}
+              currentUser={currentUser}
+            />
+          )}
+          {isAuthModalOpen && (
+            <AuthModal
+              isOpen={isAuthModalOpen}
+              onClose={() => setIsAuthModalOpen(false)}
+              initialUser={currentUser.username === 'solomon' ? 'noella' : 'solomon'}
+              onSuccess={(newUser: UserProfile) => {
+                setCurrentUser(newUser);
+                setIsAuthModalOpen(false);
+              }}
+            />
+          )}
+        </Suspense>
+      )}
     </div>
   );
 };

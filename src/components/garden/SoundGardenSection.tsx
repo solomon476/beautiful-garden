@@ -444,6 +444,8 @@ export const SoundGardenSection: React.FC = () => {
     return undefined;
   };
 
+  const handleNextTrackRef = useRef<() => void>(() => {});
+
   useEffect(() => {
     const audio = audioStickyRef.current;
     if (!audio) return;
@@ -452,7 +454,7 @@ export const SoundGardenSection: React.FC = () => {
     const onLoadedMetadata = () => setDuration(audio.duration || 0);
     const onPlay = () => setIsPlaying(true);
     const onPause = () => setIsPlaying(false);
-    const onEnded = () => handleNextTrack();
+    const onEnded = () => handleNextTrackRef.current();
 
     audio.addEventListener('timeupdate', onTimeUpdate);
     audio.addEventListener('loadedmetadata', onLoadedMetadata);
@@ -528,6 +530,7 @@ export const SoundGardenSection: React.FC = () => {
       : (nowPlayingIndex + 1) % songs.length;
     handlePlayTrack(nextIdx);
   };
+  handleNextTrackRef.current = handleNextTrack;
 
   const handlePrevTrack = () => {
     if (songs.length === 0) return;

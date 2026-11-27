@@ -24,31 +24,25 @@ import { UserSwitcher } from './UserSwitcher';
 import { GardenNotificationBell } from './GardenNotificationBell';
 import type { QuickAddType } from './QuickAddStudioModal';
 import { MobileBottomNav } from './MobileBottomNav';
+import { GardenErrorBoundary } from '../GardenErrorBoundary';
+import { lazyNamedWithRetry } from '../../utils/lazyRecovery';
 
-const lazyGardenPanel = <P extends object>(
-  loader: () => Promise<Record<string, any>>,
-  exportName: string
-) =>
-  React.lazy(() =>
-    loader().then((m) => ({ default: m[exportName] as React.ComponentType<P> }))
-  );
-
-const GardenDashboardOverview = lazyGardenPanel<any>(
+const GardenDashboardOverview = lazyNamedWithRetry<any>(
   () => import('./GardenDashboardOverview'),
   'GardenDashboardOverview'
 );
-const LettersSection = lazyGardenPanel(() => import('./LettersSection'), 'LettersSection');
-const SoundGardenSection = lazyGardenPanel(() => import('./SoundGardenSection'), 'SoundGardenSection');
-const ExchangeShelfSection = lazyGardenPanel(() => import('./ExchangeShelfSection'), 'ExchangeShelfSection');
-const LittleArchiveSection = lazyGardenPanel(() => import('./LittleArchiveSection'), 'LittleArchiveSection');
-const PetalNotesSpace = lazyGardenPanel(() => import('./PetalNotesSpace'), 'PetalNotesSpace');
-const OurTimeSection = lazyGardenPanel(() => import('./OurTimeSection'), 'OurTimeSection');
-const LittleQuestionsSection = lazyGardenPanel(() => import('./LittleQuestionsSection'), 'LittleQuestionsSection');
-const TimeCapsuleSection = lazyGardenPanel(() => import('./TimeCapsuleSection'), 'TimeCapsuleSection');
-const MoodGardenSection = lazyGardenPanel(() => import('./MoodGardenSection'), 'MoodGardenSection');
-const WorldAroundUsSection = lazyGardenPanel(() => import('./WorldAroundUsSection'), 'WorldAroundUsSection');
-const MoreGardenSection = lazyGardenPanel<any>(() => import('./MoreGardenSection'), 'MoreGardenSection');
-const QuickAddStudioModal = lazyGardenPanel<any>(() => import('./QuickAddStudioModal'), 'QuickAddStudioModal');
+const LettersSection = lazyNamedWithRetry(() => import('./LettersSection'), 'LettersSection');
+const SoundGardenSection = lazyNamedWithRetry(() => import('./SoundGardenSection'), 'SoundGardenSection');
+const ExchangeShelfSection = lazyNamedWithRetry(() => import('./ExchangeShelfSection'), 'ExchangeShelfSection');
+const LittleArchiveSection = lazyNamedWithRetry(() => import('./LittleArchiveSection'), 'LittleArchiveSection');
+const PetalNotesSpace = lazyNamedWithRetry(() => import('./PetalNotesSpace'), 'PetalNotesSpace');
+const OurTimeSection = lazyNamedWithRetry(() => import('./OurTimeSection'), 'OurTimeSection');
+const LittleQuestionsSection = lazyNamedWithRetry(() => import('./LittleQuestionsSection'), 'LittleQuestionsSection');
+const TimeCapsuleSection = lazyNamedWithRetry(() => import('./TimeCapsuleSection'), 'TimeCapsuleSection');
+const MoodGardenSection = lazyNamedWithRetry(() => import('./MoodGardenSection'), 'MoodGardenSection');
+const WorldAroundUsSection = lazyNamedWithRetry(() => import('./WorldAroundUsSection'), 'WorldAroundUsSection');
+const MoreGardenSection = lazyNamedWithRetry<any>(() => import('./MoreGardenSection'), 'MoreGardenSection');
+const QuickAddStudioModal = lazyNamedWithRetry<any>(() => import('./QuickAddStudioModal'), 'QuickAddStudioModal');
 
 interface OurGardenModalProps {
   isOpen: boolean;
@@ -368,38 +362,44 @@ export const OurGardenModal: React.FC<OurGardenModalProps> = ({ isOpen, onClose,
             </div>
           )}
 
-          <Suspense
-            fallback={
-              <div className="py-20 text-center text-pink-200/70 text-xs font-mono animate-pulse">
-                Opening sanctuary space... ✨
-              </div>
-            }
+          <GardenErrorBoundary
+            level="section"
+            resetKey={activeTab}
+            sectionLabel={TABS.find((t) => t.id === activeTab)?.label || 'Garden space'}
           >
-            {activeTab === 'garden' && (
-              <GardenDashboardOverview
-                onSelectTab={(tab: TabKey) => handleSelectTab(tab)}
-                currentUser={currentUser}
-                onOpenAddStudio={handleOpenQuickAdd}
-              />
-            )}
+            <Suspense
+              fallback={
+                <div className="py-20 text-center text-pink-200/70 text-xs font-mono animate-pulse">
+                  Opening sanctuary space... ✨
+                </div>
+              }
+            >
+              {activeTab === 'garden' && (
+                <GardenDashboardOverview
+                  onSelectTab={(tab: TabKey) => handleSelectTab(tab)}
+                  currentUser={currentUser}
+                  onOpenAddStudio={handleOpenQuickAdd}
+                />
+              )}
 
-            {activeTab === 'letters' && <LettersSection />}
-            {activeTab === 'sound' && <SoundGardenSection />}
-            {activeTab === 'shelf' && <ExchangeShelfSection />}
-            {activeTab === 'archive' && <LittleArchiveSection />}
-            {activeTab === 'petals' && <PetalNotesSpace />}
-            {activeTab === 'time' && <OurTimeSection />}
-            {activeTab === 'questions' && <LittleQuestionsSection />}
-            {activeTab === 'capsule' && <TimeCapsuleSection />}
-            {activeTab === 'moods' && <MoodGardenSection />}
-            {activeTab === 'world' && <WorldAroundUsSection />}
-            {activeTab === 'more' && (
-              <MoreGardenSection
-                currentUser={currentUser}
-                onSelectTab={(tab: TabKey) => handleSelectTab(tab)}
-              />
-            )}
-          </Suspense>
+              {activeTab === 'letters' && <LettersSection />}
+              {activeTab === 'sound' && <SoundGardenSection />}
+              {activeTab === 'shelf' && <ExchangeShelfSection />}
+              {activeTab === 'archive' && <LittleArchiveSection />}
+              {activeTab === 'petals' && <PetalNotesSpace />}
+              {activeTab === 'time' && <OurTimeSection />}
+              {activeTab === 'questions' && <LittleQuestionsSection />}
+              {activeTab === 'capsule' && <TimeCapsuleSection />}
+              {activeTab === 'moods' && <MoodGardenSection />}
+              {activeTab === 'world' && <WorldAroundUsSection />}
+              {activeTab === 'more' && (
+                <MoreGardenSection
+                  currentUser={currentUser}
+                  onSelectTab={(tab: TabKey) => handleSelectTab(tab)}
+                />
+              )}
+            </Suspense>
+          </GardenErrorBoundary>
 
           {/* Privacy & Security Audit Tab */}
           {activeTab === 'security' && (

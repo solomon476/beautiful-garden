@@ -21,14 +21,20 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({ onScrollTo, activeSe
       setUnreadCount(notificationService.getUnreadCount(u.id));
     };
     refreshCount();
-    const u = authService.getCurrentUser();
-    notificationService.syncCloudNotifications(u.id);
-    const cleanupRealtime = notificationService.initRealtime(u.id);
+    const initialUser = authService.getCurrentUser();
+    let activeId = initialUser.id;
+    notificationService.syncCloudNotifications(initialUser.id);
+    let cleanupRealtime = notificationService.initRealtime(initialUser.id);
+
     const unsubNotif = notificationService.subscribe(refreshCount);
     const unsubUser = authService.subscribeUser((newUser) => {
       refreshCount();
-      notificationService.initRealtime(newUser.id);
-      notificationService.syncCloudNotifications(newUser.id);
+      if (newUser.id !== activeId) {
+        activeId = newUser.id;
+        cleanupRealtime();
+        cleanupRealtime = notificationService.initRealtime(newUser.id);
+        notificationService.syncCloudNotifications(newUser.id);
+      }
     });
     return () => {
       unsubNotif();

@@ -2,19 +2,35 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
-import { forceAppSync } from './utils/appSync'
+import { GardenErrorBoundary } from './components/GardenErrorBoundary'
+import {
+  forceAppSync,
+  hasRecentAutoSync,
+  markAutoSyncedVersion,
+  stripSyncQueryParam,
+} from './utils/appSync'
+import { triggerSafeChunkRecovery } from './utils/lazyRecovery'
 
-const APP_VERSION = '5.36.0';
+const APP_VERSION = '5.37.0';
+
+if (typeof window !== 'undefined') {
+  stripSyncQueryParam();
+
+  // Recover seamlessly if Vite fails to preload an outdated hashed asset chunk after a fresh deploy
+  window.addEventListener('vite:preloadError', (event) => {
+    event.preventDefault();
+    triggerSafeChunkRecovery();
+  });
+}
 
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
-  // Automatically purge stale service worker caches when a newer version is live on the server
+  // Automatically purge stale service worker caches when a newer version is live on the server (with localStorage cooldown)
   fetch('/version.json?t=' + Date.now(), { cache: 'no-store' })
     .then((res) => (res.ok ? res.json() : null))
     .then((meta) => {
       const serverVersion = meta?.version;
-      const syncGuardKey = `pt_auto_synced_${serverVersion}`;
-      if (serverVersion && serverVersion !== APP_VERSION && !sessionStorage.getItem(syncGuardKey)) {
-        sessionStorage.setItem(syncGuardKey, 'true');
+      if (serverVersion && serverVersion !== APP_VERSION && !hasRecentAutoSync(serverVersion)) {
+        markAutoSyncedVersion(serverVersion);
         forceAppSync();
       }
     })
@@ -62,6 +78,8 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator && window.loca
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <GardenErrorBoundary level="app" sectionLabel="Perfect Time Sanctuary">
+      <App />
+    </GardenErrorBoundary>
   </StrictMode>,
 )

@@ -17,14 +17,24 @@ export const VoiceNoteRecorder: React.FC<VoiceNoteRecorderProps> = ({ onRecorded
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
-  const timerRef = useRef<any>(null);
+  const durationRef = useRef<number>(0);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
       if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
-        mediaRecorderRef.current.stop();
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {
+          // ignore
+        }
+      }
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
       }
     };
   }, []);
@@ -33,10 +43,21 @@ export const VoiceNoteRecorder: React.FC<VoiceNoteRecorderProps> = ({ onRecorded
     setErrorMsg(null);
     setAudioUrl(null);
     setDuration(0);
+    durationRef.current = 0;
     audioChunksRef.current = [];
+
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === 'undefined'
+    ) {
+      setErrorMsg('Voice recording is not supported on this browser.');
+      return;
+    }
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
       soundEngine.playSparkle();
 
       const mimeType = MediaRecorder.isTypeSupported('audio/webm')
@@ -56,19 +77,24 @@ export const VoiceNoteRecorder: React.FC<VoiceNoteRecorderProps> = ({ onRecorded
 
       recorder.onstop = async () => {
         stream.getTracks().forEach((track) => track.stop());
+        if (streamRef.current === stream) {
+          streamRef.current = null;
+        }
+        const finalDuration = Math.max(1, durationRef.current);
         const blobType = mimeType || 'audio/webm';
         const audioBlob = new Blob(audioChunksRef.current, { type: blobType });
         const stored = await mediaStorage.saveFile(audioBlob, `VoiceNote-${Date.now()}.${blobType.includes('mp4') ? 'm4a' : 'webm'}`);
         setAudioUrl(stored.dataUrl);
         soundEngine.playSparkle();
-        onRecorded(stored.dataUrl, duration, `Voice Note (${formatTime(duration)})`);
+        onRecorded(stored.dataUrl, finalDuration, `Voice Note (${formatTime(finalDuration)})`);
       };
 
       recorder.start(100);
       setIsRecording(true);
 
       timerRef.current = setInterval(() => {
-        setDuration((prev) => prev + 1);
+        durationRef.current += 1;
+        setDuration(durationRef.current);
       }, 1000);
     } catch (err: any) {
       console.error(err);

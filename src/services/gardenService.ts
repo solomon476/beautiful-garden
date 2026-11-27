@@ -352,14 +352,69 @@ function loadLocal<T>(key: string, fallback: T): T {
   }
 }
 
+function isQuotaExceededError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const e = err as { name?: string; code?: number };
+  return (
+    e.name === 'QuotaExceededError' ||
+    e.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+    e.code === 22 ||
+    e.code === 1014
+  );
+}
+
+function pruneHeavyCachesForQuota(excludeKey: string): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  const evictableKeys = [
+    STORAGE_KEYS.MEMORIES,
+    STORAGE_KEYS.DELETED_MEMORIES,
+    STORAGE_KEYS.NOTES,
+    STORAGE_KEYS.SONGS,
+    STORAGE_KEYS.WORLD_ARTICLES,
+  ];
+  for (const k of evictableKeys) {
+    if (k !== excludeKey) {
+      try {
+        localStorage.removeItem(k);
+      } catch {
+        // ignore
+      }
+    }
+  }
+}
+
 function saveLocal<T>(key: string, data: T): void {
+  let serialized = '';
   try {
-    const serialized = JSON.stringify(data);
+    serialized = JSON.stringify(data);
+    memoryFallbackStore.set(key, serialized);
     if (typeof window !== 'undefined' && window.localStorage) {
       localStorage.setItem(key, serialized);
     }
-    memoryFallbackStore.set(key, serialized);
   } catch (err) {
+    if (isQuotaExceededError(err) && typeof window !== 'undefined' && window.localStorage) {
+      try {
+        pruneHeavyCachesForQuota(key);
+        if (key === STORAGE_KEYS.MEMORIES && Array.isArray(data)) {
+          // Compact inline base64 blobs from cached photos if storage quota is saturated
+          const compacted = data.map((item: any) => {
+            if (typeof item?.photoUrl === 'string' && item.photoUrl.startsWith('data:') && item.photoUrl.length > 150000) {
+              return { ...item, photoUrl: '' };
+            }
+            return item;
+          });
+          localStorage.setItem(key, JSON.stringify(compacted));
+          return;
+        }
+        if (serialized) {
+          localStorage.setItem(key, serialized);
+        }
+        return;
+      } catch (retryErr) {
+        console.warn('Local storage quota reached; keeping state in memory fallback:', retryErr);
+        return;
+      }
+    }
     console.error('Failed to save to local storage', err);
   }
 }

@@ -42,13 +42,18 @@ export const GardenAudioPlayer: React.FC<GardenAudioPlayerProps> = ({
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [playbackRate, setPlaybackRate] = useState<number>(1);
-  const [waveSeed] = useState(() => src || 'voice-note');
+  const [hasError, setHasError] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const waveformContainerRef = useRef<HTMLDivElement | null>(null);
 
-  const waveformBars = useMemo(() => generateWaveformPattern(waveSeed, 30), [waveSeed]);
+  const waveformBars = useMemo(() => generateWaveformPattern(src || 'voice-note', 30), [src]);
 
   useEffect(() => {
+    setIsPlaying(false);
+    setCurrentTime(0);
+    setDuration(0);
+    setHasError(false);
+
     const audio = audioRef.current;
     if (!audio) return;
 
@@ -58,22 +63,28 @@ export const GardenAudioPlayer: React.FC<GardenAudioPlayerProps> = ({
       setIsPlaying(false);
       setCurrentTime(0);
     };
+    const onError = () => {
+      setIsPlaying(false);
+      setHasError(true);
+    };
 
     audio.addEventListener('timeupdate', onTimeUpdate);
     audio.addEventListener('loadedmetadata', onLoadedMetadata);
     audio.addEventListener('ended', onEnded);
+    audio.addEventListener('error', onError);
 
     return () => {
       audio.removeEventListener('timeupdate', onTimeUpdate);
       audio.removeEventListener('loadedmetadata', onLoadedMetadata);
       audio.removeEventListener('ended', onEnded);
+      audio.removeEventListener('error', onError);
       audio.pause();
     };
   }, [src]);
 
   const togglePlay = () => {
     const audio = audioRef.current;
-    if (!audio) return;
+    if (!audio || hasError) return;
 
     soundEngine.playSparkle();
 
@@ -81,8 +92,13 @@ export const GardenAudioPlayer: React.FC<GardenAudioPlayerProps> = ({
       audio.pause();
       setIsPlaying(false);
     } else {
-      audio.play().catch((err) => console.warn('Audio playback error', err));
-      setIsPlaying(true);
+      audio
+        .play()
+        .then(() => setIsPlaying(true))
+        .catch((err) => {
+          console.warn('Audio playback error', err);
+          setIsPlaying(false);
+        });
     }
   };
 
@@ -157,10 +173,16 @@ export const GardenAudioPlayer: React.FC<GardenAudioPlayerProps> = ({
                 </span>
               )}
             </div>
-            {subtitle && (
-              <span className="text-[10px] text-pink-200/70 block truncate font-mono">
-                {subtitle}
+            {hasError ? (
+              <span className="text-[10px] text-rose-300 block truncate font-mono">
+                Audio unavailable
               </span>
+            ) : (
+              subtitle && (
+                <span className="text-[10px] text-pink-200/70 block truncate font-mono">
+                  {subtitle}
+                </span>
+              )
             )}
           </div>
         </div>

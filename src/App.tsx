@@ -9,12 +9,15 @@ import { HiddenSurpriseSection } from './components/HiddenSurpriseSection';
 import { FinalLetterSection } from './components/FinalLetterSection';
 import { MobileBottomNav } from './components/garden/MobileBottomNav';
 import { LiveNotificationToast } from './components/garden/LiveNotificationToast';
+import { lazyNamedWithRetry } from './utils/lazyRecovery';
 
-const OurGardenModal = React.lazy(() =>
-  import('./components/garden/OurGardenModal').then((m) => ({ default: m.OurGardenModal }))
+const OurGardenModal = lazyNamedWithRetry<any>(
+  () => import('./components/garden/OurGardenModal'),
+  'OurGardenModal'
 );
-const AuthModal = React.lazy(() =>
-  import('./components/garden/AuthModal').then((m) => ({ default: m.AuthModal }))
+const AuthModal = lazyNamedWithRetry<any>(
+  () => import('./components/garden/AuthModal'),
+  'AuthModal'
 );
 import { authService } from './services/authService';
 import { notificationService } from './services/notificationService';
@@ -55,10 +58,6 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     try {
-      const detectedInvite = syncInviteParamFromUrl();
-      if (detectedInvite) {
-        setInvitedUser(detectedInvite);
-      }
       const params = new URLSearchParams(window.location.search);
       const tabParam = params.get('tab');
       if (tabParam) {

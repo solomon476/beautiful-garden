@@ -68,7 +68,13 @@ function setAuthItem(key: string, value: string): void {
     try {
       localStorage.setItem(key, value);
     } catch {
-      // ignore
+      // Evict volatile large photo cache if 5MB quota is tight so auth/passcode writes succeed
+      try {
+        localStorage.removeItem('perfect_time_archive_memories');
+        localStorage.setItem(key, value);
+      } catch {
+        // Fallback to in-memory store below
+      }
     }
   }
   authMemoryStore[key] = value;
@@ -125,6 +131,7 @@ class AuthService {
   public async init(): Promise<UserProfile | null> {
     if (this.initialized) return this.activeUser;
     this.initialized = true;
+    const prevAuthState = `${this.activeUser?.id || 'guest'}:${Boolean(this.activeUser)}`;
 
     // 1. If Supabase is connected, check remote session
     if (isLiveSupabaseConfigured && supabase) {
@@ -141,8 +148,9 @@ class AuthService {
           }
         }
 
-        // Listen for live Supabase Auth changes
+        // Listen for live Supabase Auth changes without triggering spurious no-op reloads
         supabase.auth.onAuthStateChange((event, session) => {
+          const beforeKey = `${this.activeUser?.id || 'guest'}:${Boolean(this.activeUser)}`;
           if (event === 'SIGNED_OUT') {
             this.activeUser = null;
           } else if (session?.user) {
@@ -154,7 +162,10 @@ class AuthService {
               this.activeUser = AUTHORIZED_PROFILES.noella;
             }
           }
-          this.notifyListeners();
+          const afterKey = `${this.activeUser?.id || 'guest'}:${Boolean(this.activeUser)}`;
+          if (beforeKey !== afterKey) {
+            this.notifyListeners();
+          }
         });
       } catch (err) {
         console.warn('Supabase auth session check failed:', err);
@@ -174,12 +185,15 @@ class AuthService {
             this.clearLocalSession();
           }
         }
-      } catch (e) {
+      } catch {
         this.clearLocalSession();
       }
     }
 
-    this.notifyListeners();
+    const nextAuthState = `${this.activeUser?.id || 'guest'}:${Boolean(this.activeUser)}`;
+    if (prevAuthState !== nextAuthState) {
+      this.notifyListeners();
+    }
     return this.activeUser;
   }
 
@@ -244,10 +258,14 @@ class AuthService {
     }
   }
 
-  public subscribeUser(listener: (user: UserProfile) => void): () => void {
+  public subscribeUser(
+    listener: (user: UserProfile) => void,
+    emitImmediately = false
+  ): () => void {
     this.userListeners.add(listener);
-    // Trigger immediately with current user profile
-    listener(this.getCurrentUser());
+    if (emitImmediately) {
+      listener(this.getCurrentUser());
+    }
     return () => this.userListeners.delete(listener);
   }
 

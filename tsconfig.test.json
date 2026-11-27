@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "es2023",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "rewriteRelativeImportExtensions": true,
+    "types": ["node"],
+    "outDir": ".tmp-tests",
+    "rootDir": ".",
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "jsx": "react-jsx"
+  },
+  "include": [
+    "tests/**/*.ts",
+    "src/utils/dateParser.ts",
+    "src/utils/memoryFormat.ts",
+    "src/utils/appSync.ts",
+    "src/utils/lazyRecovery.ts",
+    "src/services/celebrationService.ts"
+  ]
+}
