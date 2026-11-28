@@ -163,11 +163,11 @@ export const GardenNotificationBell: React.FC<GardenNotificationBellProps> = ({
                 <Bell className="w-4 h-4" />
               </span>
               <div>
-                <h3 className={styles.headerTitle}>Updates</h3>
+                <h3 className={styles.headerTitle}>Garden Updates</h3>
                 <p className={styles.headerSubtitle}>
                   {unreadCount === 0
                     ? 'You’re all caught up'
-                    : `${unreadCount} unread`}
+                    : `${unreadCount} unread update${unreadCount > 1 ? 's' : ''}`}
                 </p>
               </div>
             </div>

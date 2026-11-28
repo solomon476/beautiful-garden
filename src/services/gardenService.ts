@@ -528,8 +528,9 @@ export async function syncLocalDraftsToCloud(): Promise<void> {
       }));
     queueBatchUpsert('mood_entries', moodRows);
 
-    const memoryRows = loadLocal<MemoryEntry[]>(STORAGE_KEYS.MEMORIES, [])
-      .filter((mem) => isUnsyncedOwned(mem.id, mem.contributorId))
+    const cachedMems = (await mediaStorage.getCachedMemories<MemoryEntry>()) || loadLocal<MemoryEntry[]>(STORAGE_KEYS.MEMORIES, []);
+    const memoryRows = cachedMems
+      .filter((mem) => isUnsyncedOwned(mem.id, mem.contributorId) && Boolean(mem.photoUrl))
       .map((mem) => ({
         id: mem.id,
         contributor_id: mem.contributorId,
@@ -1100,254 +1101,334 @@ function purgeStaleBrokenMemories(entries: MemoryEntry[]): MemoryEntry[] {
     });
 }
 
+const ARCHIVE_META_COLUMNS = 'id, contributor_id, title, caption, description, date_taken, is_shared, created_at';
+let inMemoryMemoriesCache: MemoryEntry[] | null = null;
+let prefetchMemoriesPromise: Promise<MemoryEntry[]> | null = null;
+let inFlightMemoriesFetch: Promise<MemoryEntry[]> | null = null;
+const attemptedPhotoFetchIds = new Set<string>();
+
+function dedupeAndFilterVisibleMemories(list: MemoryEntry[]): MemoryEntry[] {
+  const user = authService.getCurrentUser();
+  const isAuthed = authService.isAuthenticated();
+  const deletedIds = new Set(loadLocal<string[]>(STORAGE_KEYS.DELETED_MEMORY_IDS, []));
+  return purgeStaleBrokenMemories(list)
+    .filter((m) => !deletedIds.has(m.id))
+    .filter((m) => (isAuthed ? m.contributorId === user.id || m.isShared : m.isShared));
+}
+
+function toLightLocalMemories(entries: MemoryEntry[]): MemoryEntry[] {
+  return entries.map((item) =>
+    typeof item.photoUrl === 'string' && item.photoUrl.startsWith('data:') && item.photoUrl.length > 35000
+      ? { ...item, photoUrl: '' }
+      : item
+  );
+}
+
+async function persistArchiveCache(entries: MemoryEntry[]): Promise<void> {
+  inMemoryMemoriesCache = entries;
+  mediaStorage.saveCachedMemories(entries).catch(() => {});
+  saveLocal(STORAGE_KEYS.MEMORIES, toLightLocalMemories(entries));
+}
+
+function parseCloudMemoryRow(d: any, fallbackPhotoUrl = ''): MemoryEntry {
+  let videoUrl: string | undefined = d.video_url || undefined;
+  let videoMediaId: string | undefined = undefined;
+  let mediaType: 'photo' | 'video' = d.media_type || (videoUrl ? 'video' : 'photo');
+  let description: string = d.description || '';
+  let musicUrl: string | undefined = undefined;
+  let musicTitle: string | undefined = undefined;
+  let musicArtist: string | undefined = undefined;
+
+  if (description && typeof description === 'string' && description.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(description);
+      if (parsed.videoUrl) {
+        videoUrl = parsed.videoUrl;
+        mediaType = 'video';
+      }
+      if (parsed.videoMediaId) {
+        videoMediaId = parsed.videoMediaId;
+        mediaType = 'video';
+      }
+      if (parsed.mediaType) mediaType = parsed.mediaType;
+      if (parsed.musicUrl) musicUrl = parsed.musicUrl;
+      if (parsed.musicTitle) musicTitle = parsed.musicTitle;
+      if (parsed.musicArtist) musicArtist = parsed.musicArtist;
+      if (parsed.note !== undefined) description = parsed.note;
+    } catch {}
+  }
+
+  let caption = d.caption || '';
+  if (typeof caption === 'string' && caption.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(caption);
+      caption = parsed.note || '';
+    } catch {}
+  }
+
+  const isKnownVideo =
+    d.id === 'mem-1794743555896-trro' ||
+    d.id === 'mem-1794743648745-ay4b' ||
+    mediaType === 'video' ||
+    Boolean(videoUrl) ||
+    Boolean(videoMediaId) ||
+    (typeof description === 'string' && description.includes('"mediaType":"video"'));
+
+  return {
+    id: d.id,
+    contributorId: d.contributor_id,
+    contributorName: d.contributor_id === DEFAULT_PROFILES.noella.id ? 'Noella' : 'Solomon',
+    title: d.title,
+    caption,
+    description,
+    photoUrl: d.photo_url || fallbackPhotoUrl || '',
+    videoUrl,
+    videoMediaId,
+    mediaType: isKnownVideo ? 'video' : 'photo',
+    musicUrl,
+    musicTitle,
+    musicArtist,
+    dateTaken: d.date_taken,
+    isShared: d.is_shared,
+    createdAt: d.created_at,
+  };
+}
+
+async function resolvePlayableVideos(entries: MemoryEntry[], localMap?: Map<string, MemoryEntry>): Promise<MemoryEntry[]> {
+  return Promise.all(
+    entries.map(async (entry) => {
+      const l = localMap?.get(entry.id);
+      let videoUrl = entry.videoUrl || l?.videoUrl;
+      const videoMediaId = entry.videoMediaId || l?.videoMediaId;
+      const isVideo =
+        entry.mediaType === 'video' ||
+        l?.mediaType === 'video' ||
+        entry.id === 'mem-1794743555896-trro' ||
+        entry.id === 'mem-1794743648745-ay4b' ||
+        Boolean(videoMediaId) ||
+        Boolean(videoUrl);
+
+      if (isVideo && (!videoUrl || videoUrl.startsWith('blob:'))) {
+        try {
+          if (videoMediaId) {
+            const idbUrl = await mediaStorage.getMediaUrl(videoMediaId);
+            if (idbUrl) videoUrl = idbUrl;
+          }
+          if (!videoUrl && entry.id) {
+            const idbUrl = await mediaStorage.getMediaUrl(entry.id);
+            if (idbUrl) videoUrl = idbUrl;
+          }
+        } catch {}
+      }
+
+      if (videoUrl && videoUrl.startsWith('data:video/')) {
+        try {
+          const blob = mediaStorage.dataUrlToBlob(videoUrl);
+          videoUrl = URL.createObjectURL(blob);
+        } catch (err) {
+          console.warn('[Archive] Could not convert dataUrl to blob URL:', err);
+        }
+      }
+
+      return {
+        ...entry,
+        videoUrl,
+        videoMediaId,
+        mediaType: isVideo ? ('video' as const) : ('photo' as const),
+        musicUrl: entry.musicUrl || l?.musicUrl,
+        musicTitle: entry.musicTitle || l?.musicTitle,
+        musicArtist: entry.musicArtist || l?.musicArtist,
+      };
+    })
+  );
+}
+
 export const memoryArchiveService = {
   getDeletedMemoryIds(): string[] {
     return loadLocal<string[]>(STORAGE_KEYS.DELETED_MEMORY_IDS, []);
   },
 
   getCachedMemories(): MemoryEntry[] {
-    const user = authService.getCurrentUser();
-    const deletedIds = new Set(this.getDeletedMemoryIds());
-
     if (typeof window !== 'undefined' && !localStorage.getItem(CLEANUP_KEY_V525)) {
       try {
         const raw = loadLocal<MemoryEntry[]>(STORAGE_KEYS.MEMORIES, []);
         const cleaned = purgeStaleBrokenMemories(raw);
-        saveLocal(STORAGE_KEYS.MEMORIES, cleaned);
+        saveLocal(STORAGE_KEYS.MEMORIES, toLightLocalMemories(cleaned));
         localStorage.setItem(CLEANUP_KEY_V525, 'true');
       } catch {}
     }
 
+    if (inMemoryMemoriesCache && inMemoryMemoriesCache.length > 0) {
+      return dedupeAndFilterVisibleMemories(inMemoryMemoriesCache);
+    }
+
     const localAll = loadLocal<MemoryEntry[]>(STORAGE_KEYS.MEMORIES, []);
-    const isAuthed = authService.isAuthenticated();
-    return localAll
-      .filter((m) => !deletedIds.has(m.id))
-      .filter((m) => (isAuthed ? m.contributorId === user.id || m.isShared : m.isShared));
+    return dedupeAndFilterVisibleMemories(localAll).filter((m) => Boolean(m.photoUrl));
+  },
+
+  async getFastCachedMemories(): Promise<MemoryEntry[]> {
+    if (inMemoryMemoriesCache && inMemoryMemoriesCache.length > 0) {
+      return dedupeAndFilterVisibleMemories(inMemoryMemoriesCache);
+    }
+    const idbCached = await mediaStorage.getCachedMemories<MemoryEntry>();
+    if (idbCached && idbCached.length > 0) {
+      inMemoryMemoriesCache = idbCached;
+      return dedupeAndFilterVisibleMemories(idbCached);
+    }
+    return this.getCachedMemories();
+  },
+
+  prefetchArchiveCache(): void {
+    if (typeof window === 'undefined' || prefetchMemoriesPromise) return;
+    prefetchMemoriesPromise = this.getMemories()
+      .catch(() => [])
+      .finally(() => {
+        window.setTimeout(() => {
+          prefetchMemoriesPromise = null;
+        }, 15000);
+      });
   },
 
   async getMemories(): Promise<MemoryEntry[]> {
+    if (inFlightMemoriesFetch) {
+      return inFlightMemoriesFetch;
+    }
+    inFlightMemoriesFetch = this._fetchMemoriesInternal().finally(() => {
+      inFlightMemoriesFetch = null;
+    });
+    return inFlightMemoriesFetch;
+  },
+
+  async _fetchMemoriesInternal(): Promise<MemoryEntry[]> {
     const user = authService.getCurrentUser();
     const deletedIds = new Set(this.getDeletedMemoryIds());
+    const isAuthed = authService.isAuthenticated();
 
     if (typeof window !== 'undefined' && !localStorage.getItem(CLEANUP_KEY_V525)) {
       try {
         const raw = loadLocal<MemoryEntry[]>(STORAGE_KEYS.MEMORIES, []);
         const cleaned = purgeStaleBrokenMemories(raw);
-        saveLocal(STORAGE_KEYS.MEMORIES, cleaned);
+        saveLocal(STORAGE_KEYS.MEMORIES, toLightLocalMemories(cleaned));
         localStorage.setItem(CLEANUP_KEY_V525, 'true');
       } catch {}
     }
 
-    // Always load local cache first — this guarantees newly uploaded photos show immediately
+    // Seed fast lookup map from in-memory cache + IndexedDB + localStorage (never drop existing photoUrl blobs)
+    const idbCached = inMemoryMemoriesCache || (await mediaStorage.getCachedMemories<MemoryEntry>()) || [];
+    if (!inMemoryMemoriesCache && idbCached.length > 0) {
+      inMemoryMemoriesCache = idbCached;
+    }
     const localAll = loadLocal<MemoryEntry[]>(STORAGE_KEYS.MEMORIES, []);
-    const isAuthed = authService.isAuthenticated();
-    const localVisible = localAll
-      .filter((m) => !deletedIds.has(m.id))
-      .filter((m) => (isAuthed ? m.contributorId === user.id || m.isShared : m.isShared));
+    const cachedById = new Map<string, MemoryEntry>();
+    for (const item of [...localAll, ...idbCached]) {
+      if (!item || !item.id || deletedIds.has(item.id)) continue;
+      const existing = cachedById.get(item.id);
+      if (!existing || (!existing.photoUrl && item.photoUrl)) {
+        cachedById.set(item.id, item);
+      }
+    }
+    const localVisible = Array.from(cachedById.values()).filter((m) =>
+      isAuthed ? m.contributorId === user.id || m.isShared : m.isShared
+    );
 
     if (isLiveSupabaseConfigured && supabase) {
       syncLocalDraftsToCloud().catch((err) => console.warn('Background sync error:', err));
-      const { data, error } = await supabase
+      // Fetch lightweight metadata (~4KB) first instead of downloading 2MB+ base64 blobs on every open
+      const { data: metaData, error } = await supabase
         .from('garden_memories')
-        .select('*')
+        .select(ARCHIVE_META_COLUMNS)
         .order('created_at', { ascending: false });
 
-      if (!error && data && data.length > 0) {
-        const cloudEntries: MemoryEntry[] = data
-          .map((d: any) => {
-            let videoUrl: string | undefined = d.video_url || undefined;
-            let videoMediaId: string | undefined = undefined;
-            let mediaType: 'photo' | 'video' = d.media_type || (videoUrl ? 'video' : 'photo');
-            let description: string = d.description || '';
+      if (!error && Array.isArray(metaData) && metaData.length > 0) {
+        const visibleMeta = metaData.filter((d: any) => {
+          if (deletedIds.has(d.id)) return false;
+          return isAuthed ? d.contributor_id === user.id || d.is_shared : d.is_shared;
+        });
 
-            let musicUrl: string | undefined = undefined;
-            let musicTitle: string | undefined = undefined;
-            let musicArtist: string | undefined = undefined;
+        // Only fetch photo_url for rows that are not already cached and haven't been queried this session
+        const missingPhotoIds = visibleMeta
+          .filter(
+            (d: any) =>
+              !d.photo_url &&
+              !cachedById.get(d.id)?.photoUrl &&
+              !attemptedPhotoFetchIds.has(d.id)
+          )
+          .map((d: any) => d.id as string);
 
-            // Check if description is packed JSON containing video or soundtrack metadata
-            if (
-              description &&
-              typeof description === 'string' &&
-              description.startsWith('{')
-            ) {
-              try {
-                const parsed = JSON.parse(description);
-                if (parsed.videoUrl) {
-                  videoUrl = parsed.videoUrl;
-                  mediaType = 'video';
+        const photoMap = new Map<string, string>();
+        if (missingPhotoIds.length > 0) {
+          const firstChunk = missingPhotoIds.slice(0, 6);
+          firstChunk.forEach((id) => attemptedPhotoFetchIds.add(id));
+          const { data: firstPhotos } = await supabase
+            .from('garden_memories')
+            .select('id, photo_url')
+            .in('id', firstChunk);
+          for (const p of firstPhotos || []) {
+            if (p?.id && p.photo_url) photoMap.set(p.id, p.photo_url);
+          }
+
+          // Stream any older missing photos quietly in batches of 6 in the background without triggering re-fetches
+          const remainingIds = missingPhotoIds.slice(6);
+          if (remainingIds.length > 0 && supabase) {
+            const client = supabase;
+            (async () => {
+              let updatedAny = false;
+              for (let i = 0; i < remainingIds.length; i += 6) {
+                const batch = remainingIds.slice(i, i + 6);
+                batch.forEach((id) => attemptedPhotoFetchIds.add(id));
+                const { data: batchPhotos } = await client
+                  .from('garden_memories')
+                  .select('id, photo_url')
+                  .in('id', batch);
+                if (batchPhotos && batchPhotos.length > 0 && inMemoryMemoriesCache) {
+                  const batchMap = new Map<string, string>();
+                  for (const bp of batchPhotos) {
+                    if (bp?.id && bp.photo_url) batchMap.set(bp.id, bp.photo_url);
+                  }
+                  if (batchMap.size > 0) {
+                    updatedAny = true;
+                    inMemoryMemoriesCache = inMemoryMemoriesCache.map((m) =>
+                      batchMap.has(m.id) ? { ...m, photoUrl: batchMap.get(m.id)! } : m
+                    );
+                  }
                 }
-                if (parsed.videoMediaId) {
-                  videoMediaId = parsed.videoMediaId;
-                  mediaType = 'video';
+              }
+              if (updatedAny && inMemoryMemoriesCache) {
+                await persistArchiveCache(inMemoryMemoriesCache);
+                if (typeof window !== 'undefined') {
+                  window.dispatchEvent(new Event('garden-memories-hydrated'));
                 }
-                if (parsed.mediaType) {
-                  mediaType = parsed.mediaType;
-                }
-                if (parsed.musicUrl) {
-                  musicUrl = parsed.musicUrl;
-                }
-                if (parsed.musicTitle) {
-                  musicTitle = parsed.musicTitle;
-                }
-                if (parsed.musicArtist) {
-                  musicArtist = parsed.musicArtist;
-                }
-                if (parsed.note !== undefined) {
-                  description = parsed.note;
-                }
-              } catch {}
-            }
+              }
+            })().catch(() => {});
+          }
+        }
 
-            let caption = d.caption || '';
-            if (typeof caption === 'string' && caption.startsWith('{')) {
-              try {
-                const parsed = JSON.parse(caption);
-                caption = parsed.note || '';
-              } catch {}
-            }
-
-            const isKnownVideo =
-              d.id === 'mem-1794743555896-trro' ||
-              d.id === 'mem-1794743648745-ay4b' ||
-              mediaType === 'video' ||
-              Boolean(videoUrl) ||
-              Boolean(videoMediaId) ||
-              (typeof description === 'string' && description.includes('"mediaType":"video"'));
-
-            const finalMediaType: 'photo' | 'video' = isKnownVideo ? 'video' : 'photo';
-
-            return {
-              id: d.id,
-              contributorId: d.contributor_id,
-              contributorName: d.contributor_id === DEFAULT_PROFILES.noella.id ? 'Noella' : 'Solomon',
-              title: d.title,
-              caption: caption,
-              description: description,
-              photoUrl: d.photo_url,
-              videoUrl: videoUrl,
-              videoMediaId: videoMediaId,
-              mediaType: finalMediaType,
-              musicUrl: musicUrl,
-              musicTitle: musicTitle,
-              musicArtist: musicArtist,
-              dateTaken: d.date_taken,
-              isShared: d.is_shared,
-              createdAt: d.created_at,
-            };
-          })
-          .filter((d) => !deletedIds.has(d.id));
-
-        const cleanCloudEntries = purgeStaleBrokenMemories(cloudEntries);
-
-        // Filter cloud entries by privacy (private memories only visible to contributor)
-        const visibleCloudEntries = cleanCloudEntries.filter((d) =>
-          isAuthed ? d.contributorId === user.id || d.isShared : d.isShared
+        const cloudEntries = visibleMeta.map((d: any) =>
+          parseCloudMemoryRow(d, photoMap.get(d.id) || cachedById.get(d.id)?.photoUrl)
         );
-
-        // Merge: preserve videoUrl & mediaType from local cache or IndexedDB
+        const cleanCloud = purgeStaleBrokenMemories(cloudEntries);
         const localMap = new Map<string, MemoryEntry>(localVisible.map((l) => [l.id, l]));
-        const mergedCloudEntries = await Promise.all(visibleCloudEntries.map(async (c) => {
-          const l = localMap.get(c.id);
-          let videoUrl = c.videoUrl || l?.videoUrl;
-          const videoMediaId = c.videoMediaId || l?.videoMediaId;
-          const isVideo =
-            c.mediaType === 'video' ||
-            l?.mediaType === 'video' ||
-            c.id === 'mem-1794743555896-trro' ||
-            c.id === 'mem-1794743648745-ay4b' ||
-            Boolean(videoMediaId) ||
-            Boolean(videoUrl);
-
-          const mediaType: 'photo' | 'video' = isVideo ? 'video' : 'photo';
-
-          // Always resolve fresh playable URL from IndexedDB if this is a video
-          if (isVideo && (!videoUrl || videoUrl.startsWith('blob:'))) {
-            try {
-              if (videoMediaId) {
-                const idbUrl = await mediaStorage.getMediaUrl(videoMediaId);
-                if (idbUrl) videoUrl = idbUrl;
-              }
-              if (!videoUrl && c.id) {
-                const idbUrl = await mediaStorage.getMediaUrl(c.id);
-                if (idbUrl) videoUrl = idbUrl;
-              }
-            } catch {}
-          }
-
-          // If videoUrl is a base64 data URL, convert to streaming Blob URL for full mobile/browser compatibility
-          if (videoUrl && videoUrl.startsWith('data:video/')) {
-            try {
-              const blob = mediaStorage.dataUrlToBlob(videoUrl);
-              videoUrl = URL.createObjectURL(blob);
-            } catch (err) {
-              console.warn('[Archive] Could not convert dataUrl to blob URL:', err);
-            }
-          }
-
-          return {
-            ...c,
-            videoUrl,
-            videoMediaId,
-            mediaType,
-            musicUrl: c.musicUrl || l?.musicUrl,
-            musicTitle: c.musicTitle || l?.musicTitle,
-            musicArtist: c.musicArtist || l?.musicArtist,
-          };
-        }));
+        const mergedCloudEntries = await resolvePlayableVideos(cleanCloud, localMap);
 
         const cloudIds = new Set(mergedCloudEntries.map((e) => e.id));
-        const resolvedLocalEntries = await Promise.all(
-          localVisible
-            .filter((m) => !cloudIds.has(m.id))
-            .filter((l) => {
-              const age = l.createdAt ? Date.now() - new Date(l.createdAt).getTime() : 0;
-              return age > 0 && age < 5 * 60 * 1000;
-            })
-            .map(async (l) => {
-            let videoUrl = l.videoUrl;
-            if (l.videoMediaId) {
-              try {
-                const idbUrl = await mediaStorage.getMediaUrl(l.videoMediaId);
-                if (idbUrl) videoUrl = idbUrl;
-              } catch {}
-            }
-            if (videoUrl && videoUrl.startsWith('data:video/')) {
-              try {
-                const blob = mediaStorage.dataUrlToBlob(videoUrl);
-                videoUrl = URL.createObjectURL(blob);
-              } catch {}
-            }
-            return { ...l, videoUrl };
+        const recentLocalOnly = await resolvePlayableVideos(
+          localVisible.filter((m) => {
+            if (cloudIds.has(m.id)) return false;
+            const age = m.createdAt ? Date.now() - new Date(m.createdAt).getTime() : 0;
+            return age > 0 && age < 5 * 60 * 1000;
           })
         );
 
-        const fullEntries = purgeStaleBrokenMemories([...resolvedLocalEntries, ...mergedCloudEntries]);
+        const fullEntries = purgeStaleBrokenMemories([...recentLocalOnly, ...mergedCloudEntries]);
         addKnownCloudIds(mergedCloudEntries.map((e) => e.id));
-        // Cache to local storage so subsequent opens are instant with ZERO delay or placeholder flicker!
-        saveLocal(STORAGE_KEYS.MEMORIES, fullEntries);
+        await persistArchiveCache(fullEntries);
         return fullEntries;
       }
     }
 
-    // Fallback: local only with resolved IndexedDB video URLs
-    return Promise.all(
-      localVisible.map(async (l) => {
-        let videoUrl = l.videoUrl;
-        if (l.videoMediaId) {
-          try {
-            const idbUrl = await mediaStorage.getMediaUrl(l.videoMediaId);
-            if (idbUrl) videoUrl = idbUrl;
-          } catch {}
-        }
-        if (videoUrl && videoUrl.startsWith('data:video/')) {
-          try {
-            const blob = mediaStorage.dataUrlToBlob(videoUrl);
-            videoUrl = URL.createObjectURL(blob);
-          } catch {}
-        }
-        return { ...l, videoUrl };
-      })
-    );
+    const fallback = await resolvePlayableVideos(localVisible);
+    if (fallback.length > 0) inMemoryMemoriesCache = fallback;
+    return fallback;
   },
 
   async addMemory(memory: {
@@ -1451,21 +1532,20 @@ export const memoryArchiveService = {
     // Always save to localStorage as a reliable local cache
     // Strip giant base64 dataUrls so localStorage never throws QuotaExceededError
     try {
-      const all = loadLocal<MemoryEntry[]>(STORAGE_KEYS.MEMORIES, []);
+      const baseList = inMemoryMemoriesCache || loadLocal<MemoryEntry[]>(STORAGE_KEYS.MEMORIES, []);
       const storageEntry: MemoryEntry = {
         ...entry,
         videoUrl: entry.videoUrl && entry.videoUrl.length > 500000 ? undefined : entry.videoUrl,
       };
-      // Prevent duplicates in localStorage by ID and videoMediaId
-      const filtered = all.filter(
+      const filtered = baseList.filter(
         (m) =>
           m.id !== entry.id &&
           (!entry.videoMediaId || m.videoMediaId !== entry.videoMediaId)
       );
       filtered.unshift(storageEntry);
-      saveLocal(STORAGE_KEYS.MEMORIES, filtered);
+      await persistArchiveCache(filtered);
     } catch (storageErr) {
-      console.warn('[Archive] localStorage save failed (possibly full):', storageErr);
+      console.warn('[Archive] memory cache save failed:', storageErr);
     }
 
     if (entry.isShared) {
@@ -1492,8 +1572,8 @@ export const memoryArchiveService = {
 
   async deleteMemory(id: string, memoryFallback?: MemoryEntry): Promise<void> {
     const user = authService.getCurrentUser();
-    // 1. Locate the item being deleted from local storage, fallback, or cloud
-    const localActive = loadLocal<MemoryEntry[]>(STORAGE_KEYS.MEMORIES, []);
+    // 1. Locate the item being deleted from memory cache, local storage, or cloud
+    const localActive = inMemoryMemoriesCache || loadLocal<MemoryEntry[]>(STORAGE_KEYS.MEMORIES, []);
     let target = memoryFallback || localActive.find((m) => m.id === id);
 
     // If still not found, fetch from Supabase
@@ -1556,8 +1636,8 @@ export const memoryArchiveService = {
       saveLocal(STORAGE_KEYS.DELETED_MEMORIES, binItems);
     }
 
-    // 4. Remove from active local array
-    saveLocal(STORAGE_KEYS.MEMORIES, localActive.filter((m) => m.id !== id));
+    // 4. Remove from active cache & IndexedDB
+    await persistArchiveCache(localActive.filter((m) => m.id !== id));
 
     // 5. Delete from cloud database if available
     if (isLiveSupabaseConfigured && supabase) {
@@ -1577,9 +1657,12 @@ export const memoryArchiveService = {
   },
 
   async toggleMemoryPrivacy(id: string): Promise<MemoryEntry> {
-    const local = loadLocal<MemoryEntry[]>(STORAGE_KEYS.MEMORIES, []);
-    const idx = local.findIndex((m) => m.id === id);
-    const target = idx !== -1 ? local[idx] : null;
+    const cachedList =
+      inMemoryMemoriesCache ||
+      (await mediaStorage.getCachedMemories<MemoryEntry>()) ||
+      loadLocal<MemoryEntry[]>(STORAGE_KEYS.MEMORIES, []);
+    const idx = cachedList.findIndex((m) => m.id === id);
+    const target = idx !== -1 ? cachedList[idx] : null;
     const newShared = target ? !target.isShared : true;
 
     if (isLiveSupabaseConfigured && supabase) {
@@ -1591,9 +1674,9 @@ export const memoryArchiveService = {
     }
 
     if (target) {
-      target.isShared = newShared;
-      local[idx] = target;
-      saveLocal(STORAGE_KEYS.MEMORIES, local);
+      const updatedTarget = { ...target, isShared: newShared };
+      const nextList = cachedList.map((m, i) => (i === idx ? updatedTarget : m));
+      await persistArchiveCache(nextList);
 
       // Send real-time notification to partner when memory is made public/shared
       if (newShared) {
@@ -1602,20 +1685,20 @@ export const memoryArchiveService = {
         notificationService.sendNotification({
           type: 'memory',
           title: 'Shared a Keepsake',
-          message: target.title,
+          message: updatedTarget.title,
           targetTab: 'archive',
           senderId: user.id,
           senderName: user.displayName,
           recipientId: partner.id,
           isPrivate: false,
-          entityId: target.id,
+          entityId: updatedTarget.id,
         });
       }
 
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new Event('garden-memories-updated'));
       }
-      return target;
+      return updatedTarget;
     }
     throw new Error('Memory not found');
   },
@@ -2129,6 +2212,21 @@ export const questionsService = {
     const filtered = all.filter((r) => !(r.questionId === questionId && r.userId === user.id));
     filtered.unshift(entry);
     saveLocal(STORAGE_KEYS.QUESTIONS, filtered);
+
+    if (entry.isShared) {
+      const partner = authService.getPartner();
+      notificationService.sendNotification({
+        type: 'letter',
+        title: 'Answered a Question',
+        message: `${entry.answer.slice(0, 60)}${entry.answer.length > 60 ? '...' : ''}`,
+        targetTab: 'questions',
+        senderId: user.id,
+        senderName: user.displayName,
+        recipientId: partner.id,
+        isPrivate: false,
+        entityId: entry.id,
+      });
+    }
     return entry;
   },
 };

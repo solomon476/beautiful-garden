@@ -30,7 +30,11 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({ on
     setActiveToast(notif);
     setIsVisible(true);
     try {
-      soundEngine.playSparkle();
+      if (notif.senderId !== currentUser.id) {
+        soundEngine.playMessagePop();
+      } else {
+        soundEngine.playSparkle();
+      }
     } catch {
       // Audio autoplay policy fallback
     }

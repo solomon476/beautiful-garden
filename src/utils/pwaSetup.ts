@@ -166,10 +166,14 @@ export async function dispatchLocalAlert(title: string, body: string): Promise<v
   if (typeof window === 'undefined' || !('Notification' in window) || Notification.permission !== 'granted') {
     return;
   }
-  const options: NotificationOptions = {
+  const options: NotificationOptions & { renotify?: boolean; vibrate?: number[] } = {
     body,
     icon: '/icon-192.png',
     badge: '/icon-192.png',
+    tag: 'garden-alert',
+    renotify: true,
+    silent: false,
+    vibrate: [160, 80, 160],
     data: { url: window.location.origin },
   };
 

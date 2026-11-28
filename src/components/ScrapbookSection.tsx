@@ -87,15 +87,21 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({ onOpenArchiv
   useEffect(() => {
     loadArchiveMemories();
     const handleUpdate = () => loadArchiveMemories();
+    const handleHydrated = () => {
+      const items = getVisibleCachedMemoryItems();
+      if (items.length > 0) setArchiveMemories(items);
+    };
     const unsubUser = authService.subscribeUser(() => loadArchiveMemories());
     window.addEventListener('garden-memory-added', handleUpdate);
     window.addEventListener('garden-memories-updated', handleUpdate);
+    window.addEventListener('garden-memories-hydrated', handleHydrated);
     window.addEventListener('garden-memory-deleted', handleUpdate);
     window.addEventListener('garden-bin-updated', handleUpdate);
     return () => {
       unsubUser();
       window.removeEventListener('garden-memory-added', handleUpdate);
       window.removeEventListener('garden-memories-updated', handleUpdate);
+      window.removeEventListener('garden-memories-hydrated', handleHydrated);
       window.removeEventListener('garden-memory-deleted', handleUpdate);
       window.removeEventListener('garden-bin-updated', handleUpdate);
     };

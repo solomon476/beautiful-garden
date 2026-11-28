@@ -16,7 +16,7 @@ import {
   Flower2,
   ArrowLeft,
 } from 'lucide-react';
-import { authService } from '../../services/gardenService';
+import { authService, memoryArchiveService } from '../../services/gardenService';
 import type { UserProfile } from '../../types/garden';
 import type { PrivacyTestResult } from '../../utils/privacyTests';
 import { soundEngine } from '../../utils/audio';
@@ -116,6 +116,19 @@ export const OurGardenModal: React.FC<OurGardenModalProps> = ({ isOpen, onClose,
     const unsub = authService.subscribeUser((u) => setCurrentUser(u));
     return unsub;
   }, []);
+
+  // Warm Archive cache & secondary chunks immediately so tapping tabs feels instantaneous
+  useEffect(() => {
+    if (!isOpen) return;
+    memoryArchiveService.prefetchArchiveCache();
+    const timer = window.setTimeout(() => {
+      import('./LittleArchiveSection').catch(() => {});
+      import('./SoundGardenSection').catch(() => {});
+      import('./LettersSection').catch(() => {});
+      import('./OurTimeSection').catch(() => {});
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [isOpen]);
 
   useEffect(() => {
     if (isOpen) {

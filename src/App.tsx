@@ -20,6 +20,7 @@ const AuthModal = lazyNamedWithRetry<any>(
   'AuthModal'
 );
 import { authService } from './services/authService';
+import { memoryArchiveService } from './services/gardenService';
 import { notificationService } from './services/notificationService';
 import {
   syncInviteParamFromUrl,
@@ -54,6 +55,17 @@ export const App: React.FC = () => {
       unsub();
       cleanupAutoAlerts();
     };
+  }, []);
+
+  // Background pre-warm Archive cache & modal chunks shortly after boot so tapping Archive opens immediately
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const timer = window.setTimeout(() => {
+      memoryArchiveService.prefetchArchiveCache();
+      import('./components/garden/OurGardenModal').catch(() => {});
+      import('./components/garden/LittleArchiveSection').catch(() => {});
+    }, 900);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {

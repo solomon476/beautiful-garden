@@ -206,11 +206,14 @@ function triggerSystemNotification(
   }
 
   const url = window.location.origin + (targetTab ? `/?tab=${targetTab}` : '');
-  const options: NotificationOptions = {
+  const options: NotificationOptions & { renotify?: boolean; vibrate?: number[] } = {
     body,
     icon: '/icon-192.png',
     badge: '/icon-192.png',
     tag: tag || `garden-${Date.now()}`,
+    renotify: true,
+    silent: false,
+    vibrate: [160, 80, 160],
     data: { url },
   };
 
@@ -353,36 +356,47 @@ export const notificationService = {
         }
       });
 
-      // 2. Listen for Postgres INSERT changes across all garden tables
-      const handleDbChange = (_table: string, row: any) => {
+      // 2. Listen for Postgres INSERT / UPDATE changes across all shared garden tables
+      const handleDbChange = (table: string, row: any, eventType?: string) => {
         if (!row) return;
         const targetUserId = activeRealtimeUserId || currentUserId;
-        // Don't notify self for self-initiated rows
         const authorId = row.suggested_by || row.author_id || row.added_by || row.contributor_id || row.user_id;
-        if (authorId === targetUserId) return;
+        // For date confirmations or song reactions, partner updates YOUR own row — never drop those UPDATEs
+        const isPartnerUpdateOnOwnItem =
+          eventType === 'UPDATE' && (table === 'hangout_suggestions' || table === 'songs');
+        if (authorId === targetUserId && !isPartnerUpdateOnOwnItem) return;
 
-        // Sync cloud notifications and alert immediately for genuine new partner rows
+        // Sync cloud notifications and alert immediately for genuine new/shared partner rows
         this.syncCloudNotifications(targetUserId, true);
       };
 
       realtimeChannel
         .on('postgres_changes', { event: '*', schema: 'public', table: 'hangout_suggestions' }, (p: any) =>
-          handleDbChange('hangout_suggestions', p.new)
+          handleDbChange('hangout_suggestions', p.new, p.eventType)
         )
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notes' }, (p: any) =>
-          handleDbChange('notes', p.new)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'notes' }, (p: any) =>
+          handleDbChange('notes', p.new, p.eventType)
         )
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'petal_notes' }, (p: any) =>
-          handleDbChange('petal_notes', p.new)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'petal_notes' }, (p: any) =>
+          handleDbChange('petal_notes', p.new, p.eventType)
         )
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'songs' }, (p: any) =>
-          handleDbChange('songs', p.new)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'songs' }, (p: any) =>
+          handleDbChange('songs', p.new, p.eventType)
         )
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'garden_memories' }, (p: any) =>
-          handleDbChange('garden_memories', p.new)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'garden_memories' }, (p: any) =>
+          handleDbChange('garden_memories', p.new, p.eventType)
         )
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'mood_entries' }, (p: any) =>
-          handleDbChange('mood_entries', p.new)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'mood_entries' }, (p: any) =>
+          handleDbChange('mood_entries', p.new, p.eventType)
+        )
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'recommendations' }, (p: any) =>
+          handleDbChange('recommendations', p.new, p.eventType)
+        )
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'time_capsules' }, (p: any) =>
+          handleDbChange('time_capsules', p.new, p.eventType)
+        )
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'question_responses' }, (p: any) =>
+          handleDbChange('question_responses', p.new, p.eventType)
         );
 
       realtimeChannel.subscribe((status: string) => {
@@ -430,9 +444,9 @@ export const notificationService = {
       if (deduped.length > 100) deduped.length = 100;
       saveNotifications(deduped);
 
-      // Play gentle chime ONLY for genuine new incoming notification
+      // Play crisp incoming chime & trigger live toast + OS banner
       try {
-        soundEngine.playChime(659.25, 1.0, 0.08);
+        soundEngine.playMessagePop();
       } catch {
         // Audio autoplay policy fallback
       }
@@ -472,14 +486,13 @@ export const notificationService = {
         const partner = userId === DEFAULT_PROFILES.noella.id ? DEFAULT_PROFILES.solomon : DEFAULT_PROFILES.noella;
         const partnerName = cleanDisplayName(partner.displayName);
 
-        // Query lightweight partner activity metadata across tables (never pull image/audio/file blobs here)
-        const [hangouts, notes, petals, songs, memories, moods, shelf] = await Promise.all([
+        // Query lightweight partner activity metadata across all shared tables (never pull image/audio/file blobs here)
+        const [hangouts, notes, petals, songs, memories, moods, shelf, capsules, questions] = await Promise.all([
           client
             .from('hangout_suggestions')
-            .select('id, created_at, title, date, suggested_by')
-            .neq('suggested_by', userId)
+            .select('id, created_at, title, date, status, suggested_by')
             .order('created_at', { ascending: false })
-            .limit(15),
+            .limit(20),
           client
             .from('notes')
             .select('id, created_at, title, body, author_id')
@@ -522,6 +535,20 @@ export const notificationService = {
             .eq('is_shared', true)
             .order('created_at', { ascending: false })
             .limit(15),
+          client
+            .from('time_capsules')
+            .select('id, created_at, title, unlock_date, author_id')
+            .neq('author_id', userId)
+            .eq('is_shared', true)
+            .order('created_at', { ascending: false })
+            .limit(10),
+          client
+            .from('question_responses')
+            .select('id, created_at, question_id, response, user_id')
+            .neq('user_id', userId)
+            .eq('is_shared', true)
+            .order('created_at', { ascending: false })
+            .limit(15),
         ]);
 
       const cloudNotifs: GardenNotification[] = [];
@@ -535,10 +562,31 @@ export const notificationService = {
         return true;
       };
 
-      // 1. Hangouts / Date Proposals
+      // 1. Hangouts / Date Proposals & Partner Confirmations
       if (hangouts.data) {
         for (const h of hangouts.data) {
-          if (h.suggested_by === userId) continue;
+          if (h.suggested_by === userId) {
+            if (h.status === 'confirmed') {
+              const confirmId = `notif-date-confirmed-${h.id}`;
+              if (!deletedIds.has(confirmId)) {
+                cloudNotifs.push({
+                  id: confirmId,
+                  type: 'date',
+                  title: 'Date Confirmed',
+                  message: `${h.title}${h.date ? ` · ${h.date}` : ''}`,
+                  targetTab: 'time',
+                  senderId: partner.id,
+                  senderName: partnerName,
+                  recipientId: userId,
+                  isRead: readIds.has(confirmId),
+                  createdAt: h.created_at,
+                  isPrivate: false,
+                  entityId: confirmId.replace('notif-date-', ''),
+                });
+              }
+            }
+            continue;
+          }
           const id = `notif-date-${h.id}`;
           if (!shouldInclude(id, h.created_at)) continue;
           cloudNotifs.push({
@@ -691,6 +739,52 @@ export const notificationService = {
         }
       }
 
+      // 8. Time Capsules
+      if (capsules.data) {
+        for (const cap of capsules.data) {
+          const id = `notif-letter-${cap.id}`;
+          if (!shouldInclude(id, cap.created_at)) continue;
+          const openDateStr = cap.unlock_date ? new Date(cap.unlock_date).toLocaleDateString() : '';
+          cloudNotifs.push({
+            id,
+            type: 'letter',
+            title: 'New Time Capsule',
+            message: openDateStr ? `Opens on ${openDateStr}` : cap.title,
+            targetTab: 'capsule',
+            senderId: cap.author_id,
+            senderName: partnerName,
+            recipientId: userId,
+            isRead: readIds.has(id),
+            createdAt: cap.created_at,
+            isPrivate: false,
+            entityId: cap.id,
+          });
+        }
+      }
+
+      // 9. Little Questions Answers
+      if (questions.data) {
+        for (const q of questions.data) {
+          const id = `notif-letter-${q.id}`;
+          if (!shouldInclude(id, q.created_at)) continue;
+          const ans = q.response || '';
+          cloudNotifs.push({
+            id,
+            type: 'letter',
+            title: 'Answered a Question',
+            message: `${ans.slice(0, 60)}${ans.length > 60 ? '...' : ''}`,
+            targetTab: 'questions',
+            senderId: q.user_id,
+            senderName: partnerName,
+            recipientId: userId,
+            isRead: readIds.has(id),
+            createdAt: q.created_at,
+            isPrivate: false,
+            entityId: q.id,
+          });
+        }
+      }
+
       // Merge cloud notifications with local ones and deduplicate
       const existing = loadNotifications();
       const existingIds = new Set(existing.map((n) => n.id));
@@ -780,7 +874,7 @@ export const notificationService = {
             sessionStorage.setItem(alertKey, 'true');
             markNotificationAlerted(newest.id);
             try {
-              soundEngine.playChime(659.25, 1.0, 0.08);
+              soundEngine.playMessagePop();
             } catch {
               // Audio autoplay policy fallback
             }

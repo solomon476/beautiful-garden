@@ -1,7 +1,9 @@
-// IndexedDB Media Storage for Garden Photos, Voice Notes, and Book PDFs
+// IndexedDB Media Storage for Garden Photos, Voice Notes, Book PDFs, and Fast Archive Cache
 const DB_NAME = 'perfect_time_garden_media_db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_NAME = 'media_files';
+const ARCHIVE_CACHE_STORE = 'archive_cache';
+const ARCHIVE_CACHE_KEY = 'memories_v1';
 
 export interface StoredMediaItem {
   id: string;
@@ -26,6 +28,9 @@ function openDB(): Promise<IDBDatabase> {
       const db = (e.target as IDBOpenDBRequest).result;
       if (!db.objectStoreNames.contains(STORE_NAME)) {
         db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(ARCHIVE_CACHE_STORE)) {
+        db.createObjectStore(ARCHIVE_CACHE_STORE);
       }
     };
 
@@ -273,6 +278,38 @@ export const mediaStorage = {
     const sizes = ['B', 'KB', 'MB', 'GB'];
     const i = Math.floor(Math.log(bytes) / Math.log(k));
     return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
+  },
+
+  async getCachedMemories<T>(): Promise<T[] | null> {
+    try {
+      const db = await openDB();
+      if (!db.objectStoreNames.contains(ARCHIVE_CACHE_STORE)) return null;
+      return new Promise<T[] | null>((resolve) => {
+        const tx = db.transaction(ARCHIVE_CACHE_STORE, 'readonly');
+        const store = tx.objectStore(ARCHIVE_CACHE_STORE);
+        const req = store.get(ARCHIVE_CACHE_KEY);
+        req.onsuccess = () => resolve(Array.isArray(req.result) ? (req.result as T[]) : null);
+        req.onerror = () => resolve(null);
+      });
+    } catch {
+      return null;
+    }
+  },
+
+  async saveCachedMemories<T>(entries: T[]): Promise<void> {
+    try {
+      const db = await openDB();
+      if (!db.objectStoreNames.contains(ARCHIVE_CACHE_STORE)) return;
+      await new Promise<void>((resolve) => {
+        const tx = db.transaction(ARCHIVE_CACHE_STORE, 'readwrite');
+        const store = tx.objectStore(ARCHIVE_CACHE_STORE);
+        const req = store.put(entries, ARCHIVE_CACHE_KEY);
+        req.onsuccess = () => resolve();
+        req.onerror = () => resolve();
+      });
+    } catch {
+      // ignore IndexedDB cache write errors
+    }
   },
 };
 

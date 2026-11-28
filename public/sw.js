@@ -1,4 +1,4 @@
-const CACHE_NAME = 'perfect-time-v60';
+const CACHE_NAME = 'perfect-time-v61';
 
 // Core shell assets for instant load (DO NOT precache HTML so navigation is always fresh)
 const STATIC_ASSETS = [
@@ -140,15 +140,20 @@ self.addEventListener('push', (event) => {
   event.waitUntil(self.registration.showNotification(title, options));
 });
 
-// Click notification to open app
+// Click notification to open app and jump directly to the target tab
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const urlToOpen = event.notification.data?.url || '/';
 
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (windowClients) => {
       for (const client of windowClients) {
         if (client.url.includes(self.location.origin) && 'focus' in client) {
+          if (urlToOpen && 'navigate' in client) {
+            try {
+              await client.navigate(urlToOpen);
+            } catch {}
+          }
           return client.focus();
         }
       }

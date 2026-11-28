@@ -151,22 +151,35 @@ export const LittleArchiveSection: React.FC = () => {
   const videoInputRef = useRef<HTMLInputElement | null>(null);
   const partner = authService.getPartner();
 
+  const dedupeArchiveList = (list: MemoryEntry[]) => {
+    const seenIds = new Set<string>();
+    const seenMedia = new Set<string>();
+    const combined: MemoryEntry[] = [];
+    for (const m of list) {
+      const mediaKey = m.videoMediaId || m.videoUrl || m.photoUrl || m.id;
+      if (!seenIds.has(m.id) && !seenMedia.has(mediaKey)) {
+        seenIds.add(m.id);
+        seenMedia.add(mediaKey);
+        combined.push(m);
+      }
+    }
+    return combined;
+  };
+
   const loadMemories = async () => {
     try {
-      if (memories.length === 0) setLoading(true);
-      const list = await memoryArchiveService.getMemories();
-      const seenIds = new Set<string>();
-      const seenMedia = new Set<string>();
-      const combined: MemoryEntry[] = [];
-      for (const m of list) {
-        const mediaKey = m.videoMediaId || m.videoUrl || m.photoUrl || m.id;
-        if (!seenIds.has(m.id) && !seenMedia.has(mediaKey)) {
-          seenIds.add(m.id);
-          seenMedia.add(mediaKey);
-          combined.push(m);
+      const hasSyncCache = memories.length > 0;
+      if (!hasSyncCache) {
+        const fastCached = await memoryArchiveService.getFastCachedMemories();
+        if (fastCached.length > 0) {
+          setMemories(dedupeArchiveList(fastCached));
+          setLoading(false);
+        } else {
+          setLoading(true);
         }
       }
-      setMemories(combined);
+      const list = await memoryArchiveService.getMemories();
+      setMemories(dedupeArchiveList(list));
     } catch (err) {
       console.error(err);
     } finally {
@@ -183,10 +196,19 @@ export const LittleArchiveSection: React.FC = () => {
     const handleUpdate = () => {
       loadMemories();
     };
+    const handleHydrated = () => {
+      const cached = memoryArchiveService.getCachedMemories();
+      if (cached.length > 0) {
+        setMemories(dedupeArchiveList(cached));
+        setLoading(false);
+      }
+    };
     window.addEventListener('garden-memories-updated', handleUpdate);
+    window.addEventListener('garden-memories-hydrated', handleHydrated);
     return () => {
       unsubscribe();
       window.removeEventListener('garden-memories-updated', handleUpdate);
+      window.removeEventListener('garden-memories-hydrated', handleHydrated);
     };
   }, []);
 
@@ -809,10 +831,11 @@ export const LittleArchiveSection: React.FC = () => {
                 {/* Left Side: Photo with Heart & Count Badges */}
                 <div className="archive-card-image-wrap">
                   <img
-                    src={mem.photoUrl}
+                    src={mem.photoUrl || '/assets/garden/card_archive.jpg'}
                     alt={displayTitle}
                     className="archive-card-image"
                     loading="lazy"
+                    decoding="async"
                     onError={(e) => {
                       (e.target as HTMLImageElement).src = '/assets/garden/card_archive.jpg';
                     }}
@@ -998,10 +1021,11 @@ export const LittleArchiveSection: React.FC = () => {
                 {/* Photo Preview in Keepsake Card */}
                 <div className="relative w-full aspect-[16/10] sm:aspect-[16/9] rounded-2xl overflow-hidden my-4 border border-pink-300/30 shadow-md">
                   <img
-                    src={mem.photoUrl}
+                    src={mem.photoUrl || '/assets/garden/card_archive.jpg'}
                     alt={displayTitle}
                     className="w-full h-full object-cover object-[center_18%] group-hover:scale-105 transition-transform duration-500"
                     loading="lazy"
+                    decoding="async"
                     onError={(e) => {
                       (e.target as HTMLImageElement).src = '/assets/garden/card_archive.jpg';
                     }}
