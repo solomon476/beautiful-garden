@@ -461,14 +461,20 @@ body {
 
 .p-0\.5 { padding: 2px; }
 .p-2 { padding: 8px; }
+.p-2\.5 { padding: 10px; }
+.p-3 { padding: 12px; }
+.p-3\.5 { padding: 14px; }
 .p-4 { padding: 16px; }
 .p-5 { padding: 20px; }
 .p-6 { padding: 24px; }
+.p-7 { padding: 28px; }
 .p-8 { padding: 32px; }
 .px-2 { padding-left: 8px; padding-right: 8px; }
 .px-2\.5 { padding-left: 10px; padding-right: 10px; }
 .px-3 { padding-left: 12px; padding-right: 12px; }
+.px-3\.5 { padding-left: 14px; padding-right: 14px; }
 .px-4 { padding-left: 16px; padding-right: 16px; }
+.px-5 { padding-left: 20px; padding-right: 20px; }
 .px-6 { padding-left: 24px; padding-right: 24px; }
 .px-8 { padding-left: 32px; padding-right: 32px; }
 .py-0\.5 { padding-top: 2px; padding-bottom: 2px; }
