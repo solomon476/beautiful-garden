@@ -172,7 +172,7 @@ export const App: React.FC = () => {
       )}
 
       {/* Main Experience Stream */}
-      <main className="relative z-10 flex-grow pb-24 sm:pb-16">
+      <main className="relative z-10 flex-grow pb-4 sm:pb-8">
         {/* Step 1: The Welcome Portal */}
         <WelcomeScreen
           onEnter={() => scrollToSection('timing')}
@@ -211,17 +211,19 @@ export const App: React.FC = () => {
       </main>
 
       {/* Garden Footer */}
-      <footer className="relative z-10 py-8 px-4 pb-24 sm:pb-8 text-center border-t border-white/10 bg-slate-950/60 backdrop-blur-md">
-        <p className="text-xs text-slate-400 flex items-center justify-center gap-1.5 font-light">
-          <span>Crafted for</span>
-          <span className="text-pink-300 font-medium">{giftContent.recipientName}</span>
-          <span>•</span>
-          <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-          <span>{giftContent.senderName}</span>
-        </p>
-        <p className="text-[10px] text-slate-500 mt-1 font-mono">
-          Perfect Time ✨ • A Private Corner
-        </p>
+      <footer className="garden-site-footer relative z-10 text-center border-t border-white/10 bg-slate-950/80 backdrop-blur-md">
+        <div className="max-w-md mx-auto space-y-1.5">
+          <p className="text-xs text-slate-200 flex items-center justify-center gap-1.5 font-normal">
+            <span>Crafted for</span>
+            <span className="text-pink-300 font-semibold">{giftContent.recipientName}</span>
+            <span className="text-slate-400">•</span>
+            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+            <span className="text-amber-100 font-medium">{giftContent.senderName}</span>
+          </p>
+          <p className="text-[11px] text-slate-300 font-mono tracking-wide">
+            Perfect Time ✨ • A Private Corner
+          </p>
+        </div>
       </footer>
 
       {/* Mobile Fixed Bottom Navigation Bar (Main Site) */}
