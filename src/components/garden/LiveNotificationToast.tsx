@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { Sparkles, X, ExternalLink, Camera, PenLine, Headphones, Heart, Calendar } from 'lucide-react';
+import { Sparkles, X, ChevronRight, Camera, PenLine, Headphones, Heart, Calendar } from 'lucide-react';
 import { notificationService } from '../../services/notificationService';
 import { authService, DEFAULT_PROFILES } from '../../services/gardenService';
 import type { GardenNotification } from '../../types/garden';
@@ -42,9 +42,10 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({ on
     if (dismissTimerRef.current) {
       window.clearTimeout(dismissTimerRef.current);
     }
+    const autoHideMs = notif.senderId === currentUser.id ? 4500 : 7500;
     dismissTimerRef.current = window.setTimeout(() => {
       setIsVisible(false);
-    }, 8000);
+    }, autoHideMs);
   }, []);
 
   useEffect(() => {
@@ -160,19 +161,28 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({ on
   const getIcon = () => {
     switch (activeToast.type) {
       case 'memory':
-        return <Camera className="w-4 h-4 text-pink-300" />;
+        return <Camera className="w-2.5 h-2.5 text-white" />;
       case 'letter':
-        return <PenLine className="w-4 h-4 text-rose-300" />;
+        return <PenLine className="w-2.5 h-2.5 text-white" />;
       case 'petal':
-        return <Sparkles className="w-4 h-4 text-amber-300" />;
+        return <Sparkles className="w-2.5 h-2.5 text-white" />;
       case 'song':
-        return <Headphones className="w-4 h-4 text-purple-300" />;
+        return <Headphones className="w-2.5 h-2.5 text-white" />;
       case 'date':
-        return <Calendar className="w-4 h-4 text-teal-300" />;
+        return <Calendar className="w-2.5 h-2.5 text-white" />;
       default:
-        return <Heart className="w-4 h-4 text-pink-300" />;
+        return <Heart className="w-2.5 h-2.5 text-white" />;
     }
   };
+
+  const recipientShortName = cleanDisplayName(recipientProfile.displayName);
+  const headerSenderLabel = isSentByMe
+    ? `Sent to ${recipientShortName}`
+    : cleanDisplayName(displayProfile.displayName);
+  const headlineText =
+    isSentByMe && activeToast.title.startsWith('Loved Your ')
+      ? activeToast.title.replace(/^Loved Your /, 'Loved This ')
+      : activeToast.title;
 
   const toastContent = (
     <aside
@@ -180,8 +190,8 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({ on
       className={styles.toastContainer}
     >
       <div className={styles.toastCard}>
-        {/* Left Avatar / Icon with Glowing Ring */}
-        <div className={styles.avatarWrap}>
+        {/* Left Avatar with Category Dot */}
+        <div className={styles.avatarWrap} onClick={handleOpen}>
           <img
             src={displayProfile.avatarUrl}
             alt={displayProfile.displayName}
@@ -195,43 +205,38 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({ on
           </span>
         </div>
 
-        {/* Middle Notification Text */}
-        <div className={styles.bodyCol} onClick={handleOpen}>
+        {/* Center Notification Copy — Generous width without truncation */}
+        <div className={styles.bodyCol} onClick={handleOpen} role="button" tabIndex={0}>
           <div className={styles.senderRow}>
-            <span className={styles.senderName}>
-              {isSentByMe
-                ? `Sent to ${cleanDisplayName(recipientProfile.displayName)}`
-                : cleanDisplayName(displayProfile.displayName)}
-            </span>
+            <span className={styles.senderName}>{headerSenderLabel}</span>
             <span className={styles.timeTag}>
-              • {isSentByMe ? 'Sent just now' : formatRelativeTime(activeToast.createdAt)}
+              {isSentByMe ? 'Just now' : formatRelativeTime(activeToast.createdAt)}
             </span>
           </div>
-          <p className={styles.toastTitle}>
-            {activeToast.title}
-          </p>
-          <p className={styles.toastMsg}>
-            {activeToast.message}
-          </p>
+          <p className={styles.toastTitle}>{headlineText}</p>
+          <p className={styles.toastMsg}>{activeToast.message}</p>
         </div>
 
-        {/* Right Actions */}
+        {/* Right Actions — Sleek open chevron + clean dismiss */}
         <div className={styles.actions}>
-          <button
-            type="button"
-            onClick={handleOpen}
-            className={styles.viewBtn}
-          >
-            <span>View</span>
-            <ExternalLink className="w-3 h-3" />
-          </button>
+          {!isSentByMe && (
+            <button
+              type="button"
+              onClick={handleOpen}
+              className={styles.openChevronBtn}
+              aria-label="Open notification"
+              title="Open"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          )}
           <button
             type="button"
             onClick={handleDismiss}
             className={styles.dismissBtn}
             aria-label="Dismiss toast"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
       </div>

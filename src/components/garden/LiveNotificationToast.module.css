@@ -1,18 +1,24 @@
-/* Scoped LiveNotificationToast styles — positioned cleanly below header with opaque dark glass */
+/* Scoped LiveNotificationToast styles — crisp iOS/WhatsApp-style top heads-up banner */
 
 .toastContainer {
   position: fixed;
-  top: 4.35rem;
+  top: max(10px, env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
-  width: min(92vw, 440px);
+  width: min(94vw, 430px);
   z-index: 10000;
   pointer-events: auto;
+  animation: bannerDropIn 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-@media (min-width: 640px) {
-  .toastContainer {
-    top: 4.85rem;
+@keyframes bannerDropIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
   }
 }
 
@@ -22,79 +28,89 @@
   gap: 12px;
   padding: 12px 14px;
   border-radius: 20px;
-  background: linear-gradient(140deg, rgba(22, 11, 44, 0.985), rgba(12, 7, 26, 0.99));
-  border: 1px solid rgba(244, 114, 182, 0.42);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
+  background: linear-gradient(160deg, rgba(25, 13, 48, 0.99), rgba(14, 7, 30, 0.995));
+  border: 1px solid rgba(244, 114, 182, 0.36);
+  backdrop-filter: blur(26px);
+  -webkit-backdrop-filter: blur(26px);
   box-shadow:
-    0 20px 46px rgba(0, 0, 0, 0.78),
-    0 0 24px rgba(236, 72, 153, 0.18);
+    0 20px 48px rgba(4, 2, 12, 0.86),
+    0 0 24px rgba(236, 72, 153, 0.14);
   color: #ffffff;
 }
 
 .avatarWrap {
   position: relative;
-  width: 40px;
-  height: 40px;
-  min-width: 40px;
+  width: 42px;
+  height: 42px;
+  min-width: 42px;
   flex-shrink: 0;
+  cursor: pointer;
 }
 
 .avatarImg {
-  width: 40px;
-  height: 40px;
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
   object-fit: cover;
-  border: 1.5px solid rgba(244, 114, 182, 0.65);
+  border: 1.5px solid rgba(244, 114, 182, 0.55);
   display: block;
 }
 
 .typeBadge {
   position: absolute;
-  bottom: -3px;
-  right: -3px;
-  width: 19px;
-  height: 19px;
+  bottom: -2px;
+  right: -2px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
-  background: #db2777;
-  border: 1.5px solid rgba(255, 255, 255, 0.75);
+  background: #be185d;
+  border: 2px solid #160c2e;
   display: flex;
   align-items: center;
   justify-content: center;
+  color: #ffffff;
 }
 
 .bodyCol {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   cursor: pointer;
 }
 
 .senderRow {
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .senderName {
   font-size: 12px;
   font-weight: 700;
-  color: #fbcfe8;
+  line-height: 1.25;
+  color: #f9a8d4;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .timeTag {
-  font-family: var(--font-mono, monospace);
-  font-size: 10px;
-  color: rgba(249, 168, 212, 0.72);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: rgba(221, 214, 254, 0.72);
+  white-space: nowrap;
   flex-shrink: 0;
 }
 
 .toastTitle {
-  margin: 2px 0 0;
-  font-size: 12px;
+  margin: 0;
+  font-size: 13.5px;
   font-weight: 600;
+  line-height: 1.3;
   color: #ffffff;
   white-space: nowrap;
   overflow: hidden;
@@ -102,51 +118,61 @@
 }
 
 .toastMsg {
-  margin: 1px 0 0;
-  font-size: 11px;
-  font-style: italic;
-  color: rgba(226, 232, 240, 0.84);
-  white-space: nowrap;
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.38;
+  color: rgba(226, 232, 240, 0.9);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   flex-shrink: 0;
 }
 
-.viewBtn {
-  padding: 7px 11px;
-  border-radius: 11px;
-  background: linear-gradient(90deg, #ec4899, #9333ea);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  color: #ffffff;
-  font-size: 11px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  cursor: pointer;
-  white-space: nowrap;
-  box-shadow: 0 4px 12px rgba(236, 72, 153, 0.28);
-}
-
-.dismissBtn {
+.openChevronBtn {
   width: 26px;
   height: 26px;
-  min-width: 26px;
-  min-height: 26px;
-  flex-shrink: 0;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: rgba(226, 232, 240, 0.78);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #f9a8d4;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
+.openChevronBtn:hover {
+  background: rgba(236, 72, 153, 0.22);
+  color: #ffffff;
+}
+
+.dismissBtn {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: transparent;
+  border: 1px solid transparent;
+  color: rgba(148, 163, 184, 0.85);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.dismissBtn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
