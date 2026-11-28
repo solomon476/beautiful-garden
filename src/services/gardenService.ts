@@ -699,8 +699,8 @@ export const notesService = {
     if (noteEntry.isShared) {
       notificationService.sendNotification({
         type: 'letter',
-        title: '💌 Letter in the Garden',
-        message: `${user.displayName} wrote: "${noteEntry.title || 'A gentle letter for you'}"`,
+        title: 'New Love Letter',
+        message: noteEntry.title || 'A quiet note from the heart',
         targetTab: 'letters',
         senderId: user.id,
         senderName: user.displayName,
@@ -874,8 +874,8 @@ export const soundGardenService = {
 
     notificationService.sendNotification({
       type: 'song',
-      title: entry.isVoiceNote ? '🎙️ New Voice Note in Sound Garden' : '🎵 New Song in Sound Garden',
-      message: `${user.displayName} shared "${entry.title} - ${entry.artist}"`,
+      title: entry.isVoiceNote ? 'New Voice Note' : 'Shared a Song',
+      message: `${entry.title}${entry.artist ? ` — ${entry.artist}` : ''}`,
       targetTab: 'sound',
       senderId: user.id,
       senderName: user.displayName,
@@ -995,8 +995,8 @@ export const shelfService = {
 
     notificationService.sendNotification({
       type: 'shelf',
-      title: item.pdfUrl ? '📄 New Book PDF on Exchange Shelf' : '📚 New Recommendation on Shelf',
-      message: `${user.displayName} shared "${entry.title}" (${entry.category})`,
+      title: item.pdfUrl ? 'New Book PDF' : 'Added to Our Shelf',
+      message: entry.title,
       targetTab: 'shelf',
       senderId: user.id,
       senderName: user.displayName,
@@ -1471,8 +1471,8 @@ export const memoryArchiveService = {
     if (entry.isShared) {
       notificationService.sendNotification({
         type: 'memory',
-        title: entry.mediaType === 'video' ? '🎬 New Video in Our Archive' : '📷 New Keepsake in Our Archive',
-        message: `${user.displayName} saved a new ${entry.mediaType === 'video' ? 'video clip' : 'moment'}: "${entry.title}"`,
+        title: entry.mediaType === 'video' ? 'New Video Memory' : 'New Photo Memory',
+        message: entry.title,
         targetTab: 'archive',
         senderId: user.id,
         senderName: user.displayName,
@@ -1601,8 +1601,8 @@ export const memoryArchiveService = {
         const partner = authService.getPartner();
         notificationService.sendNotification({
           type: 'memory',
-          title: '📸 Shared a Keepsake',
-          message: `${user.displayName} shared a memory with you: "${target.title}"`,
+          title: 'Shared a Keepsake',
+          message: target.title,
           targetTab: 'archive',
           senderId: user.id,
           senderName: user.displayName,
@@ -1839,8 +1839,8 @@ export const petalNotesService = {
     if (entry.isShared) {
       notificationService.sendNotification({
         type: 'petal',
-        title: `${entry.emoji} New Petal Note`,
-        message: `${user.displayName} left a petal: "${entry.body.slice(0, 50)}${entry.body.length > 50 ? '...' : ''}"`,
+        title: 'New Petal Note',
+        message: `${entry.body.slice(0, 65)}${entry.body.length > 65 ? '...' : ''}`,
         targetTab: 'petals',
         senderId: user.id,
         senderName: user.displayName,
@@ -1899,8 +1899,8 @@ export const petalNotesService = {
       if (newShared) {
         notificationService.sendNotification({
           type: 'petal',
-          title: `${target.emoji || '🌸'} Shared a Petal Note`,
-          message: `${user.displayName} shared a petal note with you: "${(target.body || '').slice(0, 50)}${(target.body || '').length > 50 ? '...' : ''}"`,
+          title: 'Shared a Petal Note',
+          message: `${(target.body || '').slice(0, 65)}${(target.body || '').length > 65 ? '...' : ''}`,
           targetTab: 'petals',
           senderId: user.id,
           senderName: user.displayName,
@@ -2010,8 +2010,8 @@ export const hangoutService = {
 
     notificationService.sendNotification({
       type: 'date',
-      title: '📅 New Date Proposal',
-      message: `${user.displayName} suggested: "${entry.title}"${entry.proposedDate ? ` for ${entry.proposedDate}` : ''}`,
+      title: 'Date Idea',
+      message: `${entry.title}${entry.proposedDate ? ` · ${entry.proposedDate}` : ''}`,
       targetTab: 'time',
       senderId: user.id,
       senderName: user.displayName,
@@ -2036,8 +2036,8 @@ export const hangoutService = {
     if (plan && status === 'confirmed') {
       notificationService.sendNotification({
         type: 'date',
-        title: '✨ Date Confirmed!',
-        message: `${user.displayName} confirmed your date: "${plan.title}"! 💖`,
+        title: 'Date Confirmed',
+        message: `${plan.title}${plan.proposedDate ? ` · ${plan.proposedDate}` : ''}`,
         targetTab: 'time',
         senderId: user.id,
         senderName: user.displayName,
@@ -2244,8 +2244,8 @@ export const timeCapsuleService = {
     if (entry.isShared) {
       notificationService.sendNotification({
         type: 'letter',
-        title: '⌛ A Time Capsule was Buried',
-        message: `${user.displayName} sealed a Time Capsule to open on ${new Date(entry.releaseAt).toLocaleDateString()}`,
+        title: 'New Time Capsule',
+        message: `Opens on ${new Date(entry.releaseAt).toLocaleDateString()}`,
         targetTab: 'capsule',
         senderId: user.id,
         senderName: user.displayName,
@@ -2356,8 +2356,8 @@ export const moodGardenService = {
     if (entry.isShared) {
       notificationService.sendNotification({
         type: 'mood',
-        title: '🌙 Mood Shared in the Garden',
-        message: `${user.displayName} is feeling ${entry.emoji} ${entry.moodLabel}${entry.note ? `: "${entry.note}"` : ''}`,
+        title: 'Mood Check-In',
+        message: `Feeling ${entry.moodLabel}${entry.note ? ` · ${entry.note}` : ''}`,
         targetTab: 'moods',
         senderId: user.id,
         senderName: user.displayName,

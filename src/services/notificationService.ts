@@ -4,6 +4,7 @@ import { supabase, isLiveSupabaseConfigured } from './supabaseClient';
 import { soundEngine } from '../utils/audio';
 import { getUpcomingCelebrations } from './celebrationService';
 import { getHangoutTimingState } from '../utils/dateParser';
+import { cleanDisplayName } from '../utils/notificationHelpers';
 
 const STORAGE_KEY = 'perfect_time_notifications_v2';
 const READ_IDS_KEY = 'perfect_time_read_notification_ids_v2';
@@ -166,7 +167,10 @@ function loadNotifications(): GardenNotification[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return deduplicateNotifications(parsed);
+    const withoutSeeds = parsed.filter(
+      (n: any) => n && typeof n.id === 'string' && !n.id.includes('seed-plan-') && !n.entityId?.startsWith('seed-')
+    );
+    return deduplicateNotifications(withoutSeeds);
   } catch {
     return [];
   }
@@ -466,7 +470,7 @@ export const notificationService = {
     const task = (async () => {
       try {
         const partner = userId === DEFAULT_PROFILES.noella.id ? DEFAULT_PROFILES.solomon : DEFAULT_PROFILES.noella;
-        const partnerName = partner.displayName;
+        const partnerName = cleanDisplayName(partner.displayName);
 
         // Query lightweight partner activity metadata across tables (never pull image/audio/file blobs here)
         const [hangouts, notes, petals, songs, memories, moods, shelf] = await Promise.all([
@@ -534,13 +538,14 @@ export const notificationService = {
       // 1. Hangouts / Date Proposals
       if (hangouts.data) {
         for (const h of hangouts.data) {
+          if (h.suggested_by === userId) continue;
           const id = `notif-date-${h.id}`;
           if (!shouldInclude(id, h.created_at)) continue;
           cloudNotifs.push({
             id,
             type: 'date',
-            title: '📅 New Date Proposal',
-            message: `${partnerName} proposed: "${h.title}"${h.date ? ` for ${h.date}` : ''} ✨`,
+            title: 'Date Idea',
+            message: `${h.title}${h.date ? ` · ${h.date}` : ''}`,
             targetTab: 'time',
             senderId: h.suggested_by,
             senderName: partnerName,
@@ -558,11 +563,12 @@ export const notificationService = {
         for (const n of notes.data) {
           const id = `notif-letter-${n.id}`;
           if (!shouldInclude(id, n.created_at)) continue;
+          const preview = n.title || (n.body ? `${n.body.slice(0, 50)}${n.body.length > 50 ? '...' : ''}` : 'A quiet note from the heart');
           cloudNotifs.push({
             id,
             type: 'letter',
-            title: '💌 Letter in the Garden',
-            message: `${partnerName} shared a letter: "${n.title || n.body.slice(0, 35)}..."`,
+            title: 'New Love Letter',
+            message: preview,
             targetTab: 'letters',
             senderId: n.author_id,
             senderName: partnerName,
@@ -583,8 +589,8 @@ export const notificationService = {
           cloudNotifs.push({
             id,
             type: 'petal',
-            title: '🌸 Petal Note Whisper',
-            message: `${partnerName} left you a note: "${p.body.slice(0, 40)}"`,
+            title: 'New Petal Note',
+            message: `${p.body.slice(0, 65)}${p.body.length > 65 ? '...' : ''}`,
             targetTab: 'petals',
             senderId: p.author_id,
             senderName: partnerName,
@@ -605,8 +611,8 @@ export const notificationService = {
           cloudNotifs.push({
             id,
             type: 'song',
-            title: '🎵 Song Shared with You',
-            message: `${partnerName} added "${s.title} - ${s.artist}" to Sound Garden!`,
+            title: 'Shared a Song',
+            message: `${s.title}${s.artist ? ` — ${s.artist}` : ''}`,
             targetTab: 'sound',
             senderId: s.added_by,
             senderName: partnerName,
@@ -627,8 +633,8 @@ export const notificationService = {
           cloudNotifs.push({
             id,
             type: 'memory',
-            title: '📷 New Memory in Archive',
-            message: `${partnerName} uploaded: "${m.title}" to Our Archive!`,
+            title: 'New Garden Memory',
+            message: m.title,
             targetTab: 'archive',
             senderId: m.contributor_id,
             senderName: partnerName,
@@ -649,8 +655,8 @@ export const notificationService = {
           cloudNotifs.push({
             id,
             type: 'mood',
-            title: '🌙 Mood Shared in the Garden',
-            message: `${partnerName} is feeling ${md.mood_label}${md.note ? `: "${md.note}"` : ''}`,
+            title: 'Mood Check-In',
+            message: `Feeling ${md.mood_label}${md.note ? ` · ${md.note}` : ''}`,
             targetTab: 'moods',
             senderId: md.user_id,
             senderName: partnerName,
@@ -671,8 +677,8 @@ export const notificationService = {
           cloudNotifs.push({
             id,
             type: 'shelf',
-            title: '📚 New on Exchange Shelf',
-            message: `${partnerName} shared: "${sh.title}" on the shelf!`,
+            title: 'Added to Our Shelf',
+            message: sh.title,
             targetTab: 'shelf',
             senderId: sh.contributor_id,
             senderName: partnerName,
@@ -809,9 +815,9 @@ export const notificationService = {
     // If it's private, NEVER notify the partner!
     if (params.isPrivate) return;
 
-    // Use deterministic entity-based ID for content uploads, and unique ID for ❤️ reactions
+    // Use deterministic entity-based ID for content uploads, and unique ID for Loved/❤️ reactions
     // so liking an existing photo/letter/song always delivers a fresh notification.
-    const isLikeNotif = params.title.includes('❤️');
+    const isLikeNotif = params.title.includes('❤️') || params.title.startsWith('Loved');
     const notifId = isLikeNotif
       ? `notif-like-${params.type}-${params.entityId || 'item'}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
       : params.entityId
@@ -825,7 +831,7 @@ export const notificationService = {
       message: params.message,
       targetTab: params.targetTab,
       senderId: params.senderId,
-      senderName: params.senderName,
+      senderName: cleanDisplayName(params.senderName),
       recipientId: params.recipientId,
       isRead: false,
       createdAt: new Date().toISOString(),
@@ -1034,12 +1040,13 @@ export const notificationService = {
 
     // 1. Birthdays & Special Occasions
     for (const c of getUpcomingCelebrations(refNow)) {
+      const cleanCelebrationTitle = cleanDisplayName(c.title);
       if (c.isToday) {
         enqueueReminder(
           {
             id: `rem-cel-${c.id}-${todayKey}`,
             type: 'date',
-            title: `${c.emoji} Happy ${c.title}`,
+            title: `Happy ${cleanCelebrationTitle}`,
             message: c.subtitle,
             targetTab: 'time',
             senderId: 'garden',
@@ -1057,8 +1064,8 @@ export const notificationService = {
           {
             id: `rem-cel-eve-${c.id}-${todayKey}`,
             type: 'date',
-            title: `🌷 Tomorrow is ${c.title}`,
-            message: 'A lovely day to celebrate together is almost here ♡',
+            title: `${cleanCelebrationTitle} is Tomorrow`,
+            message: `${c.formattedDate} · ready to celebrate together?`,
             targetTab: 'time',
             senderId: 'garden',
             senderName: 'Our Calendar',
@@ -1077,8 +1084,8 @@ export const notificationService = {
           {
             id,
             type: 'date',
-            title: `✨ ${c.title} is in ${c.daysUntil} days`,
-            message: `${c.formattedDate} — ready to plan something special together?`,
+            title: `${cleanCelebrationTitle} in ${c.daysUntil} days`,
+            message: `${c.formattedDate} · start planning something nice`,
             targetTab: 'time',
             senderId: 'garden',
             senderName: 'Our Calendar',
@@ -1096,6 +1103,7 @@ export const notificationService = {
     // 2. Scheduled Dates (using title + createdAt context so old standalone times like "2pm" on "6th nov" stay past!)
     for (const h of hangouts) {
       if (h.status === 'declined' || h.status === 'completed') continue;
+      if (h.id?.startsWith('seed-')) continue;
       const timing = getHangoutTimingState(h.proposedDate, refNow, {
         title: h.title,
         createdAt: h.createdAt,
@@ -1107,8 +1115,8 @@ export const notificationService = {
           {
             id,
             type: 'date',
-            title: '🌹 Today is Your Date!',
-            message: `"${h.title}"${h.proposedDate ? ` (${h.proposedDate})` : ''} — enjoy every moment ♡`,
+            title: "Today's Date",
+            message: `${h.title}${h.proposedDate ? ` · ${h.proposedDate}` : ''}`,
             targetTab: 'time',
             senderId: 'garden',
             senderName: 'Our Time',
@@ -1127,8 +1135,8 @@ export const notificationService = {
           {
             id,
             type: 'date',
-            title: hoursLeft <= 12 ? '✨ Date Almost Here!' : '📅 Date Plan Coming Up',
-            message: `"${h.title}"${h.proposedDate ? ` (${h.proposedDate})` : ''} — in about ${hoursLeft}h`,
+            title: hoursLeft <= 12 ? 'Date Almost Here' : 'Date Coming Up',
+            message: `${h.title} · in about ${hoursLeft}h`,
             targetTab: 'time',
             senderId: 'garden',
             senderName: 'Our Time',

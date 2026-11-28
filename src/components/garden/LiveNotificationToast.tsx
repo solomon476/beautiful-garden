@@ -5,7 +5,12 @@ import { notificationService } from '../../services/notificationService';
 import { authService, DEFAULT_PROFILES } from '../../services/gardenService';
 import type { GardenNotification } from '../../types/garden';
 import { soundEngine } from '../../utils/audio';
-import { extractMemoryIdFromNotification, extractSongIdFromNotification } from '../../utils/notificationHelpers';
+import {
+  extractMemoryIdFromNotification,
+  extractSongIdFromNotification,
+  cleanDisplayName,
+  formatRelativeTime,
+} from '../../utils/notificationHelpers';
 import styles from './LiveNotificationToast.module.css';
 
 interface LiveNotificationToastProps {
@@ -190,10 +195,12 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({ on
         <div className={styles.bodyCol} onClick={handleOpen}>
           <div className={styles.senderRow}>
             <span className={styles.senderName}>
-              {isSentByMe ? `Sent to ${recipientProfile.displayName}` : displayProfile.displayName}
+              {isSentByMe
+                ? `Sent to ${cleanDisplayName(recipientProfile.displayName)}`
+                : cleanDisplayName(displayProfile.displayName)}
             </span>
             <span className={styles.timeTag}>
-              {isSentByMe ? '• Sent just now' : '• Just now'}
+              • {isSentByMe ? 'Sent just now' : formatRelativeTime(activeToast.createdAt)}
             </span>
           </div>
           <p className={styles.toastTitle}>

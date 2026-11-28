@@ -18,6 +18,11 @@ import {
   triggerSafeChunkRecovery,
   CHUNK_RECOVERY_COOLDOWN_MS,
 } from '../src/utils/lazyRecovery.ts';
+import {
+  cleanDisplayName,
+  formatSenderLabel,
+  formatRelativeTime,
+} from '../src/utils/notificationHelpers.ts';
 
 test('dateParser parses flexible hangout date strings and arrival phases', () => {
   const ref = new Date(2026, 10, 27, 15, 0, 0); // Nov 27 2026 15:00
@@ -132,4 +137,15 @@ test('lazyRecovery identifies chunk errors and enforces recovery cooldown', () =
     true
   );
   assert.equal(calls, 2);
+});
+
+test('notificationHelpers cleans names, formats sender labels, and relative timestamps', () => {
+  assert.equal(cleanDisplayName('Noella ✨'), 'Noella');
+  assert.equal(formatSenderLabel('Noella ✨', 'user-noella-uuid'), 'From Noella');
+  assert.equal(formatSenderLabel('Our Time', 'garden'), 'Our Time');
+
+  const nowIso = new Date().toISOString();
+  const sixHoursAgoIso = new Date(Date.now() - 6 * 3600 * 1000).toISOString();
+  assert.equal(formatRelativeTime(nowIso), 'Just now');
+  assert.equal(formatRelativeTime(sixHoursAgoIso), '6h ago');
 });

@@ -16,7 +16,13 @@ import {
 import { notificationService } from '../../services/notificationService';
 import type { GardenNotification, UserProfile } from '../../types/garden';
 import { soundEngine } from '../../utils/audio';
-import { extractMemoryIdFromNotification, extractSongIdFromNotification } from '../../utils/notificationHelpers';
+import {
+  extractMemoryIdFromNotification,
+  extractSongIdFromNotification,
+  formatRelativeTime,
+  formatSenderLabel,
+} from '../../utils/notificationHelpers';
+import styles from './GardenNotificationBell.module.css';
 
 interface GardenNotificationBellProps {
   currentUser: UserProfile;
@@ -77,14 +83,12 @@ export const GardenNotificationBell: React.FC<GardenNotificationBellProps> = ({
     notificationService.markAsRead(notif.id, currentUser.id);
     setIsOpen(false);
 
-    // If it's a memory / photo like notification, take them directly to the liked moment!
     const memoryId = extractMemoryIdFromNotification(notif);
     if (memoryId) {
       sessionStorage.setItem('pending_open_memory_id', memoryId);
       window.dispatchEvent(new CustomEvent('garden-open-memory', { detail: { memoryId } }));
     }
 
-    // If it's a song like / recommendation notification, take them directly to the song!
     const songId = extractSongIdFromNotification(notif);
     if (songId) {
       sessionStorage.setItem('pending_open_song_id', songId);
@@ -115,196 +119,126 @@ export const GardenNotificationBell: React.FC<GardenNotificationBellProps> = ({
   const getBadgeMeta = (type: string) => {
     switch (type) {
       case 'letter':
-        return {
-          icon: <PenLine className="w-3.5 h-3.5 text-pink-300" />,
-          bg: 'bg-pink-500/15 border-pink-400/30',
-        };
+        return { icon: <PenLine className="w-4 h-4" />, tone: styles.toneLetter };
       case 'song':
-        return {
-          icon: <Headphones className="w-3.5 h-3.5 text-purple-300" />,
-          bg: 'bg-purple-500/15 border-purple-400/30',
-        };
+        return { icon: <Headphones className="w-4 h-4" />, tone: styles.toneSong };
       case 'shelf':
-        return {
-          icon: <Layers className="w-3.5 h-3.5 text-emerald-300" />,
-          bg: 'bg-emerald-500/15 border-emerald-400/30',
-        };
+        return { icon: <Layers className="w-4 h-4" />, tone: styles.toneShelf };
       case 'memory':
-        return {
-          icon: <Camera className="w-3.5 h-3.5 text-rose-300" />,
-          bg: 'bg-rose-500/15 border-rose-400/30',
-        };
+        return { icon: <Camera className="w-4 h-4" />, tone: styles.toneMemory };
       case 'date':
-        return {
-          icon: <CalendarDays className="w-3.5 h-3.5 text-teal-300" />,
-          bg: 'bg-teal-500/15 border-teal-400/30',
-        };
+        return { icon: <CalendarDays className="w-4 h-4" />, tone: styles.toneDate };
       case 'mood':
-        return {
-          icon: <Smile className="w-3.5 h-3.5 text-amber-300" />,
-          bg: 'bg-amber-500/15 border-amber-400/30',
-        };
+        return { icon: <Smile className="w-4 h-4" />, tone: styles.toneMood };
       default:
-        return {
-          icon: <Sparkles className="w-3.5 h-3.5 text-pink-300" />,
-          bg: 'bg-pink-500/15 border-pink-400/30',
-        };
+        return { icon: <Sparkles className="w-4 h-4" />, tone: styles.toneDefault };
     }
   };
 
-  const formatTimeAgo = (iso: string) => {
-    const diff = Math.max(0, Date.now() - new Date(iso).getTime());
-    const mins = Math.floor(diff / 60000);
-    if (mins < 1) return 'Just now';
-    if (mins < 60) return `${mins}m ago`;
-    const hours = Math.floor(mins / 60);
-    if (hours < 24) return `${hours}h ago`;
-    const days = Math.floor(hours / 24);
-    if (days === 1) return 'Yesterday';
-    return `${days}d ago`;
-  };
-
-  const displayedNotifications = filterMode === 'unread'
-    ? notifications.filter((n) => !n.isRead)
-    : notifications;
+  const displayedNotifications =
+    filterMode === 'unread' ? notifications.filter((n) => !n.isRead) : notifications;
 
   return (
-    <div
-      className="relative inline-flex items-center justify-center shrink-0"
-      ref={dropdownRef}
-      style={{ width: '36px', height: '36px', minWidth: '36px', minHeight: '36px' }}
-    >
-      {/* Bell Button */}
+    <div className={styles.wrapper} ref={dropdownRef}>
       <button
+        type="button"
         onClick={handleToggle}
-        className="relative rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 hover:border-pink-300/40 text-slate-200 hover:text-white flex items-center justify-center transition-all hover:scale-105 active:scale-95 shadow-sm cursor-pointer"
-        style={{
-          width: '36px',
-          height: '36px',
-          minWidth: '36px',
-          minHeight: '36px',
-          maxWidth: '36px',
-          maxHeight: '36px',
-          borderRadius: '50%',
-          flexShrink: 0,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
+        className={styles.bellButton}
         aria-label="Garden Notifications"
-        title="Garden Reminders & Notifications"
+        title="Garden Updates & Reminders"
       >
-        <Bell className="w-4 h-4 text-pink-200" />
+        <Bell className="w-4 h-4" />
         {unreadCount > 0 && (
-          <span
-            className="absolute rounded-full bg-gradient-to-r from-pink-500 to-rose-500 text-white font-bold flex items-center justify-center shadow-md shadow-pink-500/50 animate-pulse border border-white/40"
-            style={{
-              top: '-2px',
-              right: '-2px',
-              minWidth: '16px',
-              height: '16px',
-              padding: '0 3px',
-              fontSize: '9px',
-            }}
-          >
+          <span className={styles.unreadBadge}>
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
       </button>
 
-      {/* Opaque, Mobile-Clamped Responsive Dropdown Panel */}
       {isOpen && (
-        <div className="notification-dropdown animate-fade-in">
-          {/* Header */}
-          <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-white/[0.025]">
-            <div className="flex items-center gap-2.5">
-              <span className="p-1.5 rounded-xl bg-pink-500/18 text-pink-300 border border-pink-400/20">
-                <Bell className="w-3.5 h-3.5" />
+        <div className={`${styles.panel} notification-dropdown animate-fade-in`}>
+          <div className={styles.header}>
+            <div className={styles.headerLeft}>
+              <span className={styles.headerIconTile}>
+                <Bell className="w-4 h-4" />
               </span>
               <div>
-                <span className="font-serif text-base font-semibold text-white block leading-tight">
-                  Little Whispers ✨
-                </span>
-                <span className="text-[11px] text-pink-200/75 font-sans">
-                  {unreadCount === 0 ? 'All caught up' : `${unreadCount} unread moment${unreadCount > 1 ? 's' : ''}`}
-                </span>
+                <h3 className={styles.headerTitle}>Updates</h3>
+                <p className={styles.headerSubtitle}>
+                  {unreadCount === 0
+                    ? 'You’re all caught up'
+                    : `${unreadCount} unread`}
+                </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className={styles.headerActions}>
               {unreadCount > 0 && (
                 <button
+                  type="button"
                   onClick={handleMarkAllRead}
-                  className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/[0.07] hover:bg-white/15 text-[11px] font-medium text-pink-200 hover:text-white transition-colors border border-white/10 cursor-pointer"
+                  className={styles.markReadBtn}
                   title="Mark all as read"
                 >
-                  <CheckCheck className="w-3 h-3 text-pink-300" />
+                  <CheckCheck className="w-3 h-3" />
                   <span>Mark read</span>
                 </button>
               )}
               {notifications.length > 0 && (
                 <button
+                  type="button"
                   onClick={handleClearAll}
-                  className="p-1.5 rounded-full hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 transition-colors cursor-pointer"
+                  className={`${styles.iconActionBtn} ${styles.clearBtn}`}
                   title="Clear all notifications"
+                  aria-label="Clear all notifications"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               )}
               <button
+                type="button"
                 onClick={() => setIsOpen(false)}
-                className="w-7 h-7 rounded-full hover:bg-white/10 text-slate-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                className={styles.iconActionBtn}
                 title="Close"
+                aria-label="Close notifications"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
           </div>
 
-          {/* Filter Pills Bar */}
-          <div className="px-5 py-2.5 border-b border-white/[0.06] bg-white/[0.015] flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+          <div className={styles.filterBar}>
+            <div className={styles.filterTabs}>
               <button
+                type="button"
                 onClick={() => setFilterMode('all')}
-                className={`px-3 py-1 rounded-full text-[11px] font-medium transition-all cursor-pointer ${
-                  filterMode === 'all'
-                    ? 'bg-pink-500 text-white shadow-sm shadow-pink-500/40'
-                    : 'bg-white/[0.06] text-slate-300 hover:text-white'
-                }`}
+                className={`${styles.filterTab} ${filterMode === 'all' ? styles.filterTabActive : ''}`}
               >
                 All ({notifications.length})
               </button>
               <button
+                type="button"
                 onClick={() => setFilterMode('unread')}
-                className={`px-3 py-1 rounded-full text-[11px] font-medium transition-all cursor-pointer ${
-                  filterMode === 'unread'
-                    ? 'bg-pink-500 text-white shadow-sm shadow-pink-500/40'
-                    : 'bg-white/[0.06] text-slate-300 hover:text-white'
-                }`}
+                className={`${styles.filterTab} ${filterMode === 'unread' ? styles.filterTabActive : ''}`}
               >
                 Unread ({unreadCount})
               </button>
             </div>
 
-            <span className="text-[11px] text-pink-200/60">
-              Tap to open
-            </span>
+            <span className={styles.hintText}>Tap to open</span>
           </div>
 
-          {/* Notification Items List */}
-          <div className="max-h-[60vh] sm:max-h-80 overflow-y-auto divide-y divide-white/[0.06] scrollbar-thin">
+          <div className={`${styles.list} scrollbar-thin`}>
             {displayedNotifications.length === 0 ? (
-              <div className="py-10 px-6 text-center space-y-2.5">
-                <Heart className="w-7 h-7 mx-auto text-pink-400/50 animate-pulse" />
-                <p className="text-sm text-pink-100 font-serif italic">
-                  {filterMode === 'unread'
-                    ? 'Nothing unread right now 🌸'
-                    : 'Everything is calm right now'}
+              <div className={styles.emptyState}>
+                <Heart className="w-6 h-6 text-pink-400/60" />
+                <p className={styles.emptyTitle}>
+                  {filterMode === 'unread' ? 'Nothing unread right now' : 'Nothing new just yet'}
                 </p>
-                <p className="text-xs text-slate-300/75 leading-relaxed max-w-[240px] mx-auto">
+                <p className={styles.emptyDesc}>
                   {filterMode === 'unread'
                     ? 'Switch to All to look back through recent notes and dates.'
-                    : 'New notes, songs, photos, and special date reminders will bloom here.'}
+                    : 'New notes, songs, photos, and date plans will appear here.'}
                 </p>
               </div>
             ) : (
@@ -316,30 +250,19 @@ export const GardenNotificationBell: React.FC<GardenNotificationBellProps> = ({
                   <div
                     key={notif.id}
                     onClick={() => handleNotificationClick(notif)}
-                    className={`group relative px-5 py-4 flex items-start gap-3.5 hover:bg-white/[0.06] cursor-pointer transition-all ${
-                      isUnread
-                        ? 'bg-pink-500/[0.08] border-l-2 border-pink-400'
-                        : 'border-l-2 border-transparent'
-                    }`}
+                    className={`${styles.itemCard} ${isUnread ? styles.itemCardUnread : ''}`}
                   >
-                    {/* Category Icon Badge */}
-                    <div className={`p-2 rounded-xl border shrink-0 mt-0.5 ${meta.bg}`}>
-                      {meta.icon}
-                    </div>
+                    <div className={`${styles.badgeTile} ${meta.tone}`}>{meta.icon}</div>
 
-                    {/* Content */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-start justify-between gap-2">
-                        <h4 className="text-xs font-semibold text-white leading-snug">
-                          {notif.title}
-                        </h4>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <span className="text-[11px] text-pink-200/70 whitespace-nowrap">
-                            {formatTimeAgo(notif.createdAt)}
-                          </span>
+                    <div className={styles.itemBody}>
+                      <div className={styles.itemTopRow}>
+                        <h4 className={styles.itemTitle}>{notif.title}</h4>
+                        <div className={styles.itemMetaRight}>
+                          <span className={styles.timeText}>{formatRelativeTime(notif.createdAt)}</span>
                           <button
+                            type="button"
                             onClick={(e) => handleDeleteNotification(e, notif.id)}
-                            className="p-0.5 rounded-full text-slate-400 hover:text-rose-300 hover:bg-white/10 opacity-75 sm:opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                            className={styles.dismissBtn}
                             title="Dismiss notification"
                             aria-label="Dismiss notification"
                           >
@@ -348,17 +271,15 @@ export const GardenNotificationBell: React.FC<GardenNotificationBellProps> = ({
                         </div>
                       </div>
 
-                      <p className="text-xs text-slate-200/90 font-light mt-1 leading-relaxed line-clamp-2">
-                        {notif.message}
-                      </p>
+                      <p className={styles.itemMessage}>{notif.message}</p>
 
-                      <div className="flex items-center gap-2 mt-2">
-                        <span className="text-[11px] text-pink-200/80 bg-white/[0.06] px-2 py-0.5 rounded-full">
-                          {notif.senderName}
+                      <div className={styles.itemFooter}>
+                        <span className={styles.senderPill}>
+                          {formatSenderLabel(notif.senderName, notif.senderId)}
                         </span>
                         {isUnread && (
-                          <span className="inline-flex items-center gap-1 text-[11px] text-pink-300 font-medium">
-                            <span className="w-1.5 h-1.5 rounded-full bg-pink-400 animate-pulse shadow-sm shadow-pink-400/80" />
+                          <span className={styles.newBadge}>
+                            <span className={styles.newDot} />
                             New
                           </span>
                         )}

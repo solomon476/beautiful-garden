@@ -2421,32 +2421,6 @@ input[type="checkbox"].decorated-checkbox:hover {
   fill: #1db954 !important;
 }
 
-/* Garden Notification Dropdown Panel */
-.notification-dropdown {
-  position: absolute;
-  top: 100%;
-  margin-top: 0.65rem;
-  right: 0;
-  width: 376px;
-  max-width: calc(100vw - 28px);
-  z-index: 3000;
-  background: linear-gradient(160deg, rgba(20, 11, 38, 0.97) 0%, rgba(12, 7, 26, 0.98) 100%);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border-radius: 1.35rem;
-  border: 1px solid rgba(244, 114, 182, 0.32);
-  box-shadow: 0 24px 55px -12px rgba(0, 0, 0, 0.88), 0 0 28px rgba(236, 72, 153, 0.14);
-  overflow: hidden;
-  color: #ffffff;
-}
-
-@media (max-width: 639px) {
-  .notification-dropdown {
-    right: -42px;
-    width: calc(100vw - 28px);
-    max-width: 376px;
-  }
-}
 
 
 

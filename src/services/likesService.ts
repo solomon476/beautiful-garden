@@ -143,8 +143,8 @@ export const likesService = {
 
       notificationService.sendNotification({
         type: meta.notifType,
-        title: `❤️ Loved a ${meta.label}`,
-        message: `${user.displayName} loved "${cleanTitle}"! ♡`,
+        title: `Loved Your ${meta.label}`,
+        message: cleanTitle,
         targetTab: params.targetTab,
         senderId: user.id,
         senderName: user.displayName,

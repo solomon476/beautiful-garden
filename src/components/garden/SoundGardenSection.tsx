@@ -375,8 +375,8 @@ export const SoundGardenSection: React.FC = () => {
 
       notificationService.sendNotification({
         type: 'song',
-        title: '❤️ Loved a Song',
-        message: `${user.displayName} loved "${song.title} - ${song.artist}" in Sound Garden! 🎶`,
+        title: 'Loved Your Song',
+        message: `${song.title} — ${song.artist}`,
         targetTab: 'sound',
         senderId: user.id,
         senderName: user.displayName,

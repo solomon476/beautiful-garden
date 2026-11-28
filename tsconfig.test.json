@@ -17,6 +17,7 @@
     "src/utils/memoryFormat.ts",
     "src/utils/appSync.ts",
     "src/utils/lazyRecovery.ts",
+    "src/utils/notificationHelpers.ts",
     "src/services/celebrationService.ts"
   ]
 }
