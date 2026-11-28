@@ -42,6 +42,12 @@ test('dateParser parses flexible hangout date strings and arrival phases', () =>
   assert.equal(dayMonth.getDate(), 6);
   assert.equal(dayMonth.getHours(), 14);
 
+  const twelfthOfDec = parseHangoutDate('12th of december', ref);
+  if (!twelfthOfDec) assert.fail('Expected 12th of december to parse');
+  assert.equal(twelfthOfDec.getMonth(), 11);
+  assert.equal(twelfthOfDec.getDate(), 12);
+  assert.equal(getHangoutTimingState('12th of december', ref).phase, 'upcoming');
+
   assert.equal(getHangoutTimingState('2026-11-29 18:00', ref).phase, 'upcoming');
   assert.equal(getHangoutTimingState('2026-11-27 14:45', ref).phase, 'happening_now');
   assert.equal(getHangoutTimingState('2026-11-08 17:30', ref).phase, 'past');

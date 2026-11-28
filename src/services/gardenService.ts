@@ -1943,7 +1943,7 @@ export const hangoutService = {
         .select('*')
         .order('created_at', { ascending: false });
 
-      if (!error && data && data.length > 0) {
+      if (!error && Array.isArray(data)) {
         const cloudEntries: HangoutEntry[] = data.map((d: any) => ({
           id: d.id,
           suggestedBy: d.suggested_by,
@@ -1957,7 +1957,7 @@ export const hangoutService = {
           createdAt: d.created_at,
         }));
         const cloudIds = new Set(cloudEntries.map((c) => c.id));
-        const localOnly = local.filter((l) => !cloudIds.has(l.id));
+        const localOnly = local.filter((l) => !cloudIds.has(l.id) && !l.id.startsWith('seed-'));
         return [...cloudEntries, ...localOnly];
       }
     }

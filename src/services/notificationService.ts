@@ -11,6 +11,31 @@ const CLEARED_AT_KEY = 'perfect_time_notifications_cleared_at';
 const DELETED_IDS_KEY = 'perfect_time_deleted_notif_ids';
 const V2_INIT_KEY = 'perfect_time_notifs_fresh_v2';
 const CLEARED_AT_FIX_KEY = 'pt_cleared_at_fix_v3';
+const ALERTED_IDS_KEY = 'pt_alerted_notif_ids_v1';
+
+function getAlertedNotificationIds(): Set<string> {
+  if (typeof window === 'undefined') return new Set();
+  try {
+    const raw = localStorage.getItem(ALERTED_IDS_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return new Set(Array.isArray(parsed) ? parsed : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function markNotificationAlerted(id: string): void {
+  if (typeof window === 'undefined' || !id) return;
+  try {
+    const ids = getAlertedNotificationIds();
+    ids.add(id);
+    const trimmed = Array.from(ids).slice(-250);
+    localStorage.setItem(ALERTED_IDS_KEY, JSON.stringify(trimmed));
+  } catch {
+    // ignore quota issues
+  }
+}
 
 // Clear legacy clearedAt timestamp if it was prematurely set by older build
 if (typeof window !== 'undefined') {
@@ -164,6 +189,7 @@ let realtimeSubscribersCount = 0;
 let activeRealtimeUserId: string | null = null;
 let lastVisibilitySyncAt = 0;
 let visibilityListenerAttached = false;
+let foregroundPollTimer: number | null = null;
 
 function triggerSystemNotification(
   title: string,
@@ -211,6 +237,7 @@ function triggerSystemNotification(
 
 const inFlightCloudSyncs = new Map<string, Promise<void>>();
 const lastCloudSyncByUser = new Map<string, number>();
+let lastSyncedHangoutSignature: string | null = null;
 
 export const notificationService = {
   subscribe(callback: () => void): () => void {
@@ -242,6 +269,10 @@ export const notificationService = {
     return this.getNotificationsForUser(userId).filter((n) => !n.isRead).length;
   },
 
+  hasBeenAlerted(id: string): boolean {
+    return getAlertedNotificationIds().has(id);
+  },
+
   /**
    * Initializes persistent Supabase Realtime broadcast and change stream
    */
@@ -256,29 +287,50 @@ export const notificationService = {
 
     const cleanup = () => {
       realtimeSubscribersCount = Math.max(0, realtimeSubscribersCount - 1);
-      if (realtimeSubscribersCount === 0 && supabase && realtimeChannel) {
-        try {
-          supabase.removeChannel(realtimeChannel);
-        } catch (e) {
-          console.warn('Error unsubscribing realtime channel', e);
+      if (realtimeSubscribersCount === 0) {
+        if (foregroundPollTimer !== null) {
+          window.clearInterval(foregroundPollTimer);
+          foregroundPollTimer = null;
         }
-        realtimeChannel = null;
-        isChannelSubscribed = false;
+        if (supabase && realtimeChannel) {
+          try {
+            supabase.removeChannel(realtimeChannel);
+          } catch (e) {
+            console.warn('Error unsubscribing realtime channel', e);
+          }
+          realtimeChannel = null;
+          isChannelSubscribed = false;
+        }
       }
     };
 
+    if (foregroundPollTimer === null) {
+      foregroundPollTimer = window.setInterval(() => {
+        if (
+          typeof document !== 'undefined' &&
+          document.visibilityState === 'visible' &&
+          activeRealtimeUserId
+        ) {
+          this.syncCloudNotifications(activeRealtimeUserId, true);
+        }
+      }, 25000);
+    }
+
     if (!visibilityListenerAttached && typeof document !== 'undefined') {
       visibilityListenerAttached = true;
-      document.addEventListener('visibilitychange', () => {
+      const syncOnResume = () => {
         if (
           document.visibilityState === 'visible' &&
           activeRealtimeUserId &&
-          Date.now() - lastVisibilitySyncAt > 5000
+          Date.now() - lastVisibilitySyncAt > 4000
         ) {
           lastVisibilitySyncAt = Date.now();
           this.syncCloudNotifications(activeRealtimeUserId, true);
         }
-      });
+      };
+      document.addEventListener('visibilitychange', syncOnResume);
+      window.addEventListener('focus', syncOnResume);
+      window.addEventListener('online', syncOnResume);
     }
 
     if (realtimeChannel && isChannelSubscribed) {
@@ -310,7 +362,7 @@ export const notificationService = {
       };
 
       realtimeChannel
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'hangout_suggestions' }, (p: any) =>
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'hangout_suggestions' }, (p: any) =>
           handleDbChange('hangout_suggestions', p.new)
         )
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notes' }, (p: any) =>
@@ -663,7 +715,6 @@ export const notificationService = {
         const { data: activeDates } = await client
           .from('hangout_suggestions')
           .select('id, title, date, status, created_at')
-          .in('status', ['proposed', 'confirmed'])
           .order('created_at', { ascending: false })
           .limit(20);
         const mappedHangouts = (activeDates || []).map((d: any) => ({
@@ -673,27 +724,46 @@ export const notificationService = {
           status: d.status,
           createdAt: d.created_at,
         }));
+        const nextSignature = mappedHangouts
+          .map((d: any) => `${d.id}:${d.status || ''}:${d.proposedDate || ''}:${d.title || ''}`)
+          .join('|');
+        if (
+          typeof window !== 'undefined' &&
+          lastSyncedHangoutSignature !== null &&
+          nextSignature !== lastSyncedHangoutSignature
+        ) {
+          window.dispatchEvent(new Event('garden-hangouts-updated'));
+        }
+        lastSyncedHangoutSignature = nextSignature;
         this.syncSpecialDateReminders(userId, mappedHangouts);
       } catch {
         // Offline or network hiccup — local special-day reminders still work via widget
       }
 
-      // Surface toast + OS banner for genuine brand-new partner items (from postgres_changes or recent arrival)
+      // Surface toast + OS banner for genuine unseen partner items (including items sent hours earlier while phone was closed)
       if (typeof window !== 'undefined' && cloudNotifs.length > 0) {
         const nowMs = Date.now();
+        const alertedIds = getAlertedNotificationIds();
+        const unseenRecentWindowMs = 48 * 60 * 60 * 1000;
+
         const freshPartnerNotifs = cloudNotifs
           .filter((n) => {
-            if (existingIds.has(n.id) || n.isRead || n.senderId === userId) return false;
-            const fp = `${n.type || ''}-${n.senderId || ''}-${n.recipientId || ''}-${(n.title || '')
-              .toLowerCase()
-              .replace(/[^a-z0-9]/g, '')
-              .slice(0, 25)}-${(n.message || '')
-              .toLowerCase()
-              .replace(/[^a-z0-9]/g, '')
-              .slice(0, 45)}`;
-            if (existingFingerprints.has(fp)) return false;
-            const isRecent = nowMs - new Date(n.createdAt).getTime() < 15 * 60 * 1000;
-            return triggerAlertsForFresh || isRecent;
+            if (n.isRead || n.senderId === userId) return false;
+            if (alertedIds.has(n.id)) return false;
+
+            const ageMs = nowMs - new Date(n.createdAt).getTime();
+            const isWithin48Hours = Number.isFinite(ageMs) && ageMs >= -60000 && ageMs < unseenRecentWindowMs;
+            if (triggerAlertsForFresh && !existingIds.has(n.id)) {
+              const fp = `${n.type || ''}-${n.senderId || ''}-${n.recipientId || ''}-${(n.title || '')
+                .toLowerCase()
+                .replace(/[^a-z0-9]/g, '')
+                .slice(0, 25)}-${(n.message || '')
+                .toLowerCase()
+                .replace(/[^a-z0-9]/g, '')
+                .slice(0, 45)}`;
+              if (!existingFingerprints.has(fp)) return true;
+            }
+            return isWithin48Hours;
           })
           .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
@@ -702,6 +772,7 @@ export const notificationService = {
           const alertKey = `pt_sys_alerted_${newest.id}`;
           if (!sessionStorage.getItem(alertKey)) {
             sessionStorage.setItem(alertKey, 'true');
+            markNotificationAlerted(newest.id);
             try {
               soundEngine.playChime(659.25, 1.0, 0.08);
             } catch {

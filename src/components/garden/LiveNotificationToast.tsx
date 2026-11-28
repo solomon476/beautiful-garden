@@ -54,12 +54,19 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({ on
     window.addEventListener('garden-toast-notification' as any, handleToastEvent);
     window.addEventListener('garden-toast-dismiss', handleDismissEvent);
 
-    // 2. On mount / sync, check if there is a recent unread notification from partner that hasn't been toasted this session
+    // 2. On mount / sync, check if there is an unseen partner notification within 48h that hasn't been alerted yet
     const checkUnread = () => {
       const currentUser = authService.getCurrentUser();
+      const nowMs = Date.now();
+      const maxWindowMs = 48 * 60 * 60 * 1000;
       const unreadList = notificationService
         .getNotificationsForUser(currentUser.id)
-        .filter((n) => !n.isRead && n.senderId !== currentUser.id);
+        .filter((n) => {
+          if (n.isRead || n.senderId === currentUser.id || n.senderId === 'garden') return false;
+          if (notificationService.hasBeenAlerted(n.id)) return false;
+          const ageMs = nowMs - new Date(n.createdAt).getTime();
+          return Number.isFinite(ageMs) && ageMs >= -60000 && ageMs < maxWindowMs;
+        });
 
       if (unreadList.length > 0) {
         const latest = unreadList[0];

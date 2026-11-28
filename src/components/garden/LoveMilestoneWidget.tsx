@@ -37,8 +37,8 @@ export const LoveMilestoneWidget: React.FC<LoveMilestoneWidgetProps> = ({ onSele
   const [hangouts, setHangouts] = useState<HangoutEntry[]>([]);
   const [now, setNow] = useState<Date>(new Date());
 
-  // Countdown mode: 'celebrations' (Birthdays / Holidays) vs 'date' (Hangout)
-  const [countdownMode, setCountdownMode] = useState<'date' | 'celebrations'>('celebrations');
+  // Countdown mode auto-prioritizes whichever upcoming event arrives soonest (unless manually toggled)
+  const [manualMode, setManualMode] = useState<'date' | 'celebrations' | null>(null);
   const [selectedCelebrationId, setSelectedCelebrationId] = useState<string | null>(null);
 
   // Tick every second for live countdown
@@ -61,7 +61,10 @@ export const LoveMilestoneWidget: React.FC<LoveMilestoneWidgetProps> = ({ onSele
 
   useEffect(() => {
     loadHangouts();
-    const handleUpdate = () => loadHangouts();
+    const handleUpdate = () => {
+      setManualMode(null);
+      loadHangouts();
+    };
     window.addEventListener('garden-hangouts-updated', handleUpdate);
     return () => window.removeEventListener('garden-hangouts-updated', handleUpdate);
   }, [loadHangouts]);
@@ -204,11 +207,31 @@ export const LoveMilestoneWidget: React.FC<LoveMilestoneWidgetProps> = ({ onSele
     };
   }, [nextHangoutData]);
 
+  // Auto-select whichever happens soonest: an arrived/closer Hangout Date vs the nearest Special Day
+  const autoPreferredMode: 'date' | 'celebrations' = useMemo(() => {
+    if (!nextHangoutData) return 'celebrations';
+    if (nextHangoutData.phase === 'happening_now') return 'date';
+
+    const soonestCelebration = celebrations[0];
+    if (soonestCelebration?.isToday) return 'celebrations';
+
+    if (
+      nextHangoutData.phase === 'upcoming' &&
+      nextHangoutData.parsedDate &&
+      (!soonestCelebration || nextHangoutData.parsedDate.getTime() <= soonestCelebration.targetDate.getTime())
+    ) {
+      return 'date';
+    }
+    return 'celebrations';
+  }, [nextHangoutData, celebrations]);
+
+  const countdownMode: 'date' | 'celebrations' = manualMode ?? autoPreferredMode;
+
   // Switch to a celebration when tapping its chip
   const handleSelectCelebration = (id: string) => {
     soundEngine.playSparkle();
     setSelectedCelebrationId(id);
-    setCountdownMode('celebrations');
+    setManualMode('celebrations');
     const celebration = celebrations.find((c) => c.id === id);
     if (celebration && celebration.isToday) {
       try {
@@ -274,7 +297,7 @@ export const LoveMilestoneWidget: React.FC<LoveMilestoneWidgetProps> = ({ onSele
                 type="button"
                 onClick={() => {
                   soundEngine.playSparkle();
-                  setCountdownMode('celebrations');
+                  setManualMode('celebrations');
                 }}
                 className={`${styles.modeBtn} ${countdownMode === 'celebrations' ? styles.modeBtnActive : ''}`}
               >
@@ -285,7 +308,7 @@ export const LoveMilestoneWidget: React.FC<LoveMilestoneWidgetProps> = ({ onSele
                 type="button"
                 onClick={() => {
                   soundEngine.playSparkle();
-                  setCountdownMode('date');
+                  setManualMode('date');
                 }}
                 className={`${styles.modeBtn} ${countdownMode === 'date' ? styles.modeBtnActive : ''}`}
               >
