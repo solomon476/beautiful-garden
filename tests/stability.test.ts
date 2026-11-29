@@ -25,7 +25,12 @@ import {
   isRelevantNotification,
   curateNotifications,
   CURATED_NOTIF_WINDOW_MS,
+  TESTING_NOTIF_CUTOFF_MS,
 } from '../src/utils/notificationHelpers.ts';
+import {
+  getCaptionDictionaryStats,
+  generateRomanticMetadata,
+} from '../src/services/aiCaptionService.ts';
 import {
   KEEPSAKE_EDIT_WINDOW_MS,
   getKeepsakeLockStatus,
@@ -215,28 +220,52 @@ test('keepsakeLock enforces 30-minute window for shared entries and preserves pr
   clearSharedTransitionForTest();
 });
 
-test('notificationHelpers filters out like spam, test rows, and stale historical notifications', () => {
-  const now = new Date('2026-11-29T05:45:00.000Z').getTime();
+test('notificationHelpers clears pre-cleanup testing likes while delivering new mutual likes and updates', () => {
+  const now = TESTING_NOTIF_CUTOFF_MS + 60 * 60 * 1000;
   const sample = [
-    { id: 'notif-like-memory-123', title: 'Loved Your Photo', createdAt: new Date(now - 60_000).toISOString() },
-    { id: 'notif-song-like-1', title: 'Loved Your Song', createdAt: new Date(now - 60_000).toISOString() },
+    { id: 'notif-like-memory-old', title: 'Loved Your Photo', createdAt: new Date(TESTING_NOTIF_CUTOFF_MS - 120_000).toISOString() },
+    { id: 'notif-like-memory-live', title: 'Loved Your Photo', createdAt: new Date(now - 30_000).toISOString() },
+    { id: 'notif-like-song-live', title: 'Loved Your Song', createdAt: new Date(now - 20_000).toISOString() },
     { id: 'notif-date-hang-verify-1793', title: 'Date Idea', entityId: 'hang-verify-1793', createdAt: new Date(now - 60_000).toISOString() },
     { id: 'notif-memory-old', title: 'New Garden Memory', createdAt: new Date(now - CURATED_NOTIF_WINDOW_MS - 3_600_000).toISOString() },
-    { id: 'notif-memory-fresh', title: 'New Garden Memory', createdAt: new Date(now - 36 * 3_600_000).toISOString() },
-    { id: 'notif-letter-fresh', title: 'New Love Letter', createdAt: new Date(now - 48 * 3_600_000).toISOString() },
-    { id: 'notif-song-fresh', title: 'Shared a Song', createdAt: new Date(now - 50 * 3_600_000).toISOString() },
+    { id: 'notif-memory-fresh', title: 'New Garden Memory', createdAt: new Date(now - 24 * 3_600_000).toISOString() },
+    { id: 'notif-letter-fresh', title: 'New Love Letter', createdAt: new Date(now - 36 * 3_600_000).toISOString() },
     { id: 'rem-date-now-hang-1', title: "Today's Date", senderId: 'garden', createdAt: new Date(now - 10 * 24 * 3_600_000).toISOString() },
   ];
 
   assert.equal(isRelevantNotification(sample[0], now), false);
-  assert.equal(isRelevantNotification(sample[1], now), false);
-  assert.equal(isRelevantNotification(sample[2], now), false);
+  assert.equal(isRelevantNotification(sample[1], now), true);
+  assert.equal(isRelevantNotification(sample[2], now), true);
   assert.equal(isRelevantNotification(sample[3], now), false);
-  assert.equal(isRelevantNotification(sample[4], now), true);
+  assert.equal(isRelevantNotification(sample[4], now), false);
+  assert.equal(isRelevantNotification(sample[5], now), true);
 
   const curated = curateNotifications(sample, now);
   assert.deepEqual(
     curated.map((n) => n.id),
-    ['notif-memory-fresh', 'notif-letter-fresh', 'notif-song-fresh', 'rem-date-now-hang-1']
+    [
+      'notif-like-memory-live',
+      'notif-like-song-live',
+      'notif-memory-fresh',
+      'notif-letter-fresh',
+      'rem-date-now-hang-1',
+    ]
   );
+});
+
+test('aiCaptionService offers an expanded dictionary with varied non-repeating suggestions', async () => {
+  const stats = getCaptionDictionaryStats();
+  assert.ok(stats.titleCount >= 90, `Expected at least 90 titles, got ${stats.titleCount}`);
+  assert.ok(stats.captionCount >= 90, `Expected at least 90 captions, got ${stats.captionCount}`);
+
+  const results = await Promise.all([
+    generateRomanticMetadata(undefined, 'IMG_1001'),
+    generateRomanticMetadata(undefined, 'IMG_1002'),
+    generateRomanticMetadata(undefined, 'IMG_1003'),
+    generateRomanticMetadata(undefined, 'IMG_1004'),
+  ]);
+  const uniqueTitles = new Set(results.map((r) => r.title));
+  const uniqueCaptions = new Set(results.map((r) => r.caption));
+  assert.ok(uniqueTitles.size >= 3, 'Expected varied titles across consecutive calls');
+  assert.ok(uniqueCaptions.size >= 3, 'Expected varied captions across consecutive calls');
 });

@@ -57,13 +57,11 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  // Background pre-warm Archive cache & key modal chunks shortly after first paint so tapping tabs opens immediately
+  // Background pre-warm OurGardenModal & Archive cache right after first paint so opening any tab is instant
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const warm = () => {
       import('./components/garden/OurGardenModal').catch(() => {});
-      import('./components/garden/GardenDashboardOverview').catch(() => {});
-      import('./components/garden/LittleArchiveSection').catch(() => {});
       memoryArchiveService.prefetchArchiveCache();
     };
     const w = window as unknown as {
@@ -71,10 +69,10 @@ export const App: React.FC = () => {
       cancelIdleCallback?: (id: number) => void;
     };
     if (typeof w.requestIdleCallback === 'function') {
-      const idleId = w.requestIdleCallback(warm, { timeout: 350 });
+      const idleId = w.requestIdleCallback(warm, { timeout: 200 });
       return () => w.cancelIdleCallback?.(idleId);
     }
-    const timer = window.setTimeout(warm, 250);
+    const timer = window.setTimeout(warm, 120);
     return () => window.clearTimeout(timer);
   }, []);
 
@@ -150,18 +148,9 @@ export const App: React.FC = () => {
         }}
       />
 
-      {/* Our Garden Collaborative Suite Modal (Lazy loaded for fast initial load) */}
+      {/* Our Garden Collaborative Suite Modal (Pre-warmed after paint for instant direct open) */}
       {isOurGardenOpen && (
-        <Suspense
-          fallback={
-            <div
-              className="fixed inset-0 z-[1000] flex items-center justify-center text-pink-200/80 text-xs font-mono"
-              style={{ backgroundColor: '#070311' }}
-            >
-              Opening Our Garden... ✨
-            </div>
-          }
-        >
+        <Suspense fallback={null}>
           <OurGardenModal
             isOpen={isOurGardenOpen}
             onClose={() => {

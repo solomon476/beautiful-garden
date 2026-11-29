@@ -229,7 +229,7 @@ export const MoreGardenSection: React.FC<MoreGardenSectionProps> = ({
           <div>
             <h4 className="text-sm font-bold text-white flex items-center gap-2 flex-wrap">
               <span>App Updates</span>
-              <span className={styles.hubBadge}>v5.50.0</span>
+              <span className={styles.hubBadge}>v5.51.0</span>
             </h4>
             <p className="text-xs text-pink-200/75 mt-0.5">
               Tap refresh anytime if anything feels out of date

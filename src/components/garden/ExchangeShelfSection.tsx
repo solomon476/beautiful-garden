@@ -68,9 +68,9 @@ const CATEGORY_MAP: Record<ShelfCategory, { label: string; icon: any; color: str
 };
 
 export const ExchangeShelfSection: React.FC = () => {
-  const [items, setItems] = useState<ShelfEntry[]>([]);
+  const [items, setItems] = useState<ShelfEntry[]>(() => shelfService.getCachedItems());
   const [selectedCategory, setSelectedCategory] = useState<ShelfCategory | 'all'>('all');
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<UserProfile>(authService.getCurrentUser());
 
   // Form state
@@ -95,7 +95,6 @@ export const ExchangeShelfSection: React.FC = () => {
 
   const loadItems = async () => {
     try {
-      setLoading(true);
       const list = await shelfService.getItems();
       setItems(list);
     } catch (err) {

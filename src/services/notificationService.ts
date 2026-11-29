@@ -966,8 +966,8 @@ export const notificationService = {
     isPrivate?: boolean;
     entityId?: string;
   }): void {
-    // If it's private or like reaction spam, NEVER notify the partner!
-    if (params.isPrivate || /^loved your\b/i.test(params.title || '')) return;
+    // If it's private, NEVER notify the partner!
+    if (params.isPrivate) return;
 
     // Use deterministic entity-based ID for content uploads, and unique ID for Loved/❤️ reactions
     // so liking an existing photo/letter/song always delivers a fresh notification.

@@ -65,10 +65,7 @@ export const LittleArchiveSection: React.FC = () => {
     }
     return [];
   });
-  const [loading, setLoading] = useState<boolean>(() => {
-    const cached = memoryArchiveService.getCachedMemories();
-    return cached.length === 0;
-  });
+  const [loading, setLoading] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<UserProfile>(authService.getCurrentUser());
 
   // Filter state
@@ -211,9 +208,6 @@ export const LittleArchiveSection: React.FC = () => {
         const fastCached = await memoryArchiveService.getFastCachedMemories();
         if (fastCached.length > 0) {
           setMemories(dedupeArchiveList(fastCached));
-          setLoading(false);
-        } else {
-          setLoading(true);
         }
       }
       const list = await memoryArchiveService.getMemories();

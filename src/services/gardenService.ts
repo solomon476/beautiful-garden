@@ -722,6 +722,19 @@ export async function syncLocalDraftsToCloud(): Promise<void> {
 // Feature A: Letters in the Garden (Notes)
 // ==============================================================================
 export const notesService = {
+  getCachedNotes(): NoteEntry[] {
+    const user = authService.getCurrentUser();
+    const isAuthed = authService.isAuthenticated();
+    const deletedNoteIds = getDeletedNoteIds();
+    return loadLocal<NoteEntry[]>(STORAGE_KEYS.NOTES, [])
+      .filter((note) => !deletedNoteIds.has(note.id))
+      .filter((note) => {
+        if (!isAuthed) return note.isShared;
+        if (note.authorId === user.id) return true;
+        return Boolean(note.isShared && (!note.recipientId || note.recipientId === user.id));
+      });
+  },
+
   async getNotes(): Promise<NoteEntry[]> {
     const user = authService.getCurrentUser();
     const isAuthed = authService.isAuthenticated();
@@ -965,6 +978,13 @@ export const notesService = {
 // Feature B: The Sound Garden (Songs)
 // ==============================================================================
 export const soundGardenService = {
+  getCachedSongs(): SongEntry[] {
+    const deletedSongIds = getDeletedSongIds();
+    return loadLocal<SongEntry[]>(STORAGE_KEYS.SONGS, DEFAULT_INITIAL_SONGS).filter(
+      (s) => !deletedSongIds.has(s.id)
+    );
+  },
+
   async getSongs(): Promise<SongEntry[]> {
     const deletedSongIds = getDeletedSongIds();
 
@@ -1264,6 +1284,10 @@ export const soundGardenService = {
 // Feature C: The Exchange Shelf (Recommendations)
 // ==============================================================================
 export const shelfService = {
+  getCachedItems(): ShelfEntry[] {
+    return loadLocal<ShelfEntry[]>(STORAGE_KEYS.SHELF, DEFAULT_INITIAL_SHELF);
+  },
+
   async getItems(): Promise<ShelfEntry[]> {
     const local = loadLocal<ShelfEntry[]>(STORAGE_KEYS.SHELF, DEFAULT_INITIAL_SHELF);
     if (isLiveSupabaseConfigured && supabase) {
@@ -1286,7 +1310,9 @@ export const shelfService = {
         }));
         const cloudIds = new Set(cloudEntries.map((c) => c.id));
         const localOnly = local.filter((l) => !cloudIds.has(l.id));
-        return [...cloudEntries, ...localOnly];
+        const combined = [...cloudEntries, ...localOnly];
+        saveLocal(STORAGE_KEYS.SHELF, combined);
+        return combined;
       }
     }
     return local;
@@ -2697,8 +2723,16 @@ export const petalNotesService = {
 // Feature F: Our Time (Hangout & Activity Planning)
 // ==============================================================================
 export const hangoutService = {
+  getCachedHangouts(): HangoutEntry[] {
+    return loadLocal<HangoutEntry[]>(STORAGE_KEYS.HANGOUTS, DEFAULT_INITIAL_HANGOUTS).filter(
+      (h) => !String(h.id || '').startsWith('hang-verify-')
+    );
+  },
+
   async getHangouts(): Promise<HangoutEntry[]> {
-    const local = loadLocal<HangoutEntry[]>(STORAGE_KEYS.HANGOUTS, DEFAULT_INITIAL_HANGOUTS);
+    const local = loadLocal<HangoutEntry[]>(STORAGE_KEYS.HANGOUTS, DEFAULT_INITIAL_HANGOUTS).filter(
+      (h) => !String(h.id || '').startsWith('hang-verify-')
+    );
     if (isLiveSupabaseConfigured && supabase) {
       syncLocalDraftsToCloud().catch((err) => console.warn('Background sync error:', err));
       const { data, error } = await supabase
@@ -2723,7 +2757,9 @@ export const hangoutService = {
         }));
         const cloudIds = new Set(cloudEntries.map((c) => c.id));
         const localOnly = local.filter((l) => !cloudIds.has(l.id) && !l.id.startsWith('seed-'));
-        return [...cloudEntries, ...localOnly];
+        const combined = [...cloudEntries, ...localOnly];
+        saveLocal(STORAGE_KEYS.HANGOUTS, combined);
+        return combined;
       }
     }
     return local;

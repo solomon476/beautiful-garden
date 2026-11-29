@@ -59,8 +59,8 @@ const STATUS_MAP: Record<HangoutStatus, { label: string; icon: string; badge: st
 };
 
 export const OurTimeSection: React.FC = () => {
-  const [plans, setPlans] = useState<HangoutEntry[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [plans, setPlans] = useState<HangoutEntry[]>(() => hangoutService.getCachedHangouts());
+  const [loading, setLoading] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<UserProfile>(authService.getCurrentUser());
 
   // Filter state
@@ -89,7 +89,6 @@ export const OurTimeSection: React.FC = () => {
 
   const loadPlans = async () => {
     try {
-      setLoading(true);
       const list = await hangoutService.getHangouts();
       setPlans(list);
     } catch (err) {

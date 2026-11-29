@@ -38,6 +38,7 @@ import type { ShelfCategory, SongStatus } from '../../types/garden';
 import { soundEngine } from '../../utils/audio';
 import { mediaStorage } from '../../utils/mediaStorage';
 import { compressImage, extractVideoThumbnail } from '../../utils/imageCompressor';
+import { generateRomanticMetadata, isRawMachineName } from '../../services/aiCaptionService';
 import {
   isSpotifyUrl,
   getCleanSpotifyUrl,
@@ -167,14 +168,24 @@ export const QuickAddStudioModal: React.FC<QuickAddStudioModalProps> = ({
         setPhotoVideoUrl(stored.blobUrl || stored.dataUrl);
         setPhotoVideoMediaId(stored.id);
         setPhotoMediaType('video');
-        if (!photoTitle) setPhotoTitle(file.name.replace(/\.[^/.]+$/, ''));
+        const cleanedBase = file.name.replace(/\.[^/.]+$/, '');
+        if (!photoTitle || isRawMachineName(photoTitle) || isRawMachineName(cleanedBase)) {
+          const suggestion = await generateRomanticMetadata(thumbnailUrl, file.name);
+          setPhotoTitle(suggestion.title);
+          if (!photoCaption) setPhotoCaption(suggestion.caption);
+        }
       } else {
         const compressed = await compressImage(file, 1280, 1280, 0.82);
         setPhotoDataUrl(compressed);
         setPhotoVideoUrl(undefined);
         setPhotoVideoMediaId(undefined);
         setPhotoMediaType('photo');
-        if (!photoTitle) setPhotoTitle(file.name.replace(/\.[^/.]+$/, ''));
+        const cleanedBase = file.name.replace(/\.[^/.]+$/, '');
+        if (!photoTitle || isRawMachineName(photoTitle) || isRawMachineName(cleanedBase)) {
+          const suggestion = await generateRomanticMetadata(compressed, file.name);
+          setPhotoTitle(suggestion.title);
+          if (!photoCaption) setPhotoCaption(suggestion.caption);
+        }
       }
     } catch {
       setErrorMsg('Failed to process image or video file.');
@@ -186,20 +197,25 @@ export const QuickAddStudioModal: React.FC<QuickAddStudioModalProps> = ({
   const handleSavePhoto = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSaving) return; // Prevent double submit
-    if (!photoTitle.trim()) {
-      setErrorMsg('Please specify a title for the moment.');
-      return;
-    }
     if (!photoDataUrl.trim()) {
       setErrorMsg('Please select a photo or video from your device or gallery.');
       return;
     }
 
+    let finalTitle = photoTitle.trim();
+    let finalCaption = photoCaption.trim();
+    if (!finalTitle || isRawMachineName(finalTitle)) {
+      const suggestion = await generateRomanticMetadata(photoDataUrl, finalTitle);
+      finalTitle = suggestion.title;
+      if (!finalCaption) finalCaption = suggestion.caption;
+    }
+
     try {
       setIsSaving(true);
       await memoryArchiveService.addMemory({
-        title: photoTitle,
-        caption: photoCaption,
+        title: finalTitle,
+        caption: finalCaption,
+        description: finalCaption,
         photoUrl: photoDataUrl,
         videoUrl: photoVideoUrl,
         videoMediaId: photoVideoMediaId,

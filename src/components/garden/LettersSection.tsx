@@ -20,8 +20,8 @@ import { getKeepsakeLockStatus } from '../../utils/keepsakeLock';
 import styles from './LettersSection.module.css';
 
 export const LettersSection: React.FC = () => {
-  const [notes, setNotes] = useState<NoteEntry[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [notes, setNotes] = useState<NoteEntry[]>(() => notesService.getCachedNotes());
+  const [loading, setLoading] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<UserProfile>(authService.getCurrentUser());
 
   // Filter state
@@ -40,7 +40,6 @@ export const LettersSection: React.FC = () => {
 
   const loadNotes = async () => {
     try {
-      setLoading(true);
       const list = await notesService.getNotes();
       setNotes(list);
     } catch (err) {

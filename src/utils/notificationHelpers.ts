@@ -51,6 +51,8 @@ export function formatRelativeTime(iso: string): string {
 }
 
 export const CURATED_NOTIF_WINDOW_MS = 72 * 60 * 60 * 1000;
+// Cutoff marking pre-release testing spam ("Loved Your ..." from testing before Nov 29 04:35Z)
+export const TESTING_NOTIF_CUTOFF_MS = new Date('2026-11-29T04:35:00.000Z').getTime();
 
 export function isRelevantNotification(
   notif: {
@@ -66,11 +68,7 @@ export function isRelevantNotification(
   const id = notif.id;
   const title = (notif.title || '').trim();
   const entityId = notif.entityId || '';
-
-  // Drop reaction/like tap spam (e.g. "Loved Your Photo", "Loved Your Song")
-  if (id.startsWith('notif-like-') || /^loved your\b/i.test(title)) {
-    return false;
-  }
+  const createdMs = notif.createdAt ? new Date(notif.createdAt).getTime() : Number.NaN;
 
   // Drop internal verification & seed artifacts
   if (
@@ -82,17 +80,21 @@ export function isRelevantNotification(
     return false;
   }
 
+  // Drop only testing-era like spam from before the cleanup cutoff;
+  // allow all new likes/loves triggered after the cutoff on both phones.
+  const isLikeNotif = id.startsWith('notif-like-') || /^loved your\b/i.test(title);
+  if (isLikeNotif) {
+    return Number.isFinite(createdMs) ? createdMs >= TESTING_NOTIF_CUTOFF_MS : true;
+  }
+
   // Always preserve active special-day & upcoming date reminders
   if (id.startsWith('rem-') || notif.senderId === 'garden') {
     return true;
   }
 
   // Keep only recent partner activity within the curated window (72h)
-  if (notif.createdAt) {
-    const createdMs = new Date(notif.createdAt).getTime();
-    if (Number.isFinite(createdMs) && nowMs - createdMs > CURATED_NOTIF_WINDOW_MS) {
-      return false;
-    }
+  if (Number.isFinite(createdMs) && nowMs - createdMs > CURATED_NOTIF_WINDOW_MS) {
+    return false;
   }
 
   return true;

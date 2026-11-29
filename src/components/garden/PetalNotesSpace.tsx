@@ -46,7 +46,6 @@ export const PetalNotesSpace: React.FC = () => {
 
   const loadPetals = async () => {
     try {
-      if (petals.length === 0) setLoading(true);
       const list = await petalNotesService.getPetals();
       setPetals(list);
     } catch (err) {

@@ -29,6 +29,7 @@ import {
   Edit3,
 } from 'lucide-react';
 import { soundGardenService, authService } from '../../services/gardenService';
+import { notificationService } from '../../services/notificationService';
 import type { SongEntry, SongStatus, UserProfile } from '../../types/garden';
 import { soundEngine } from '../../utils/audio';
 import { mediaStorage } from '../../utils/mediaStorage';
@@ -47,8 +48,8 @@ import { GardenAudioPlayer } from './GardenAudioPlayer';
 import styles from './SoundGardenSection.module.css';
 
 export const SoundGardenSection: React.FC = () => {
-  const [songs, setSongs] = useState<SongEntry[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [songs, setSongs] = useState<SongEntry[]>(() => soundGardenService.getCachedSongs());
+  const [loading, setLoading] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<UserProfile>(authService.getCurrentUser());
 
   // Filter & Sub-Nav state
@@ -107,15 +108,14 @@ export const SoundGardenSection: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const partner = authService.getPartner();
 
-  const loadSongs = async (silent = false) => {
+  const loadSongs = async (_silent = false) => {
     try {
-      if (!silent) setLoading(true);
       const list = await soundGardenService.getSongs();
       setSongs(list);
     } catch (err) {
       console.error(err);
     } finally {
-      if (!silent) setLoading(false);
+      setLoading(false);
     }
   };
 
@@ -426,10 +426,27 @@ export const SoundGardenSection: React.FC = () => {
       setSelectedSong({ ...selectedSong, reaction: nextReaction });
     }
 
-    // 3. Persist reaction to database / service (no notification bar spam on heart taps)
+    // 3. Persist reaction to database / service
     soundGardenService.updateSongReaction(song.id, nextReaction).catch((err) => {
       console.warn('Failed to update song reaction in service:', err);
     });
+
+    // 4. Realtime notification to partner on both phones
+    if (willBeLiked) {
+      const partnerUser = authService.getPartner();
+      const user = authService.getCurrentUser();
+
+      notificationService.sendNotification({
+        type: 'song',
+        title: 'Loved Your Song',
+        message: `${song.title} — ${song.artist}`,
+        targetTab: 'sound',
+        senderId: user.id,
+        senderName: user.displayName,
+        recipientId: partnerUser.id,
+        entityId: song.id,
+      });
+    }
   };
 
 
