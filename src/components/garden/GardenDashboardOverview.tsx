@@ -159,22 +159,100 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
     { key: 'music', emoji: '🎧', label: 'Listening' },
   ];
 
+  const mobilePrimarySpaces = [
+    {
+      tab: 'petals',
+      title: 'Petal Notes',
+      desc: 'Sweet whispers',
+      image: '/assets/garden/card_petals.jpg',
+      tone: styles.tonePink,
+      emoji: '🌸',
+    },
+    {
+      tab: 'letters',
+      title: 'Letters',
+      desc: 'From the heart',
+      image: '/assets/garden/card_letters.jpg',
+      tone: styles.toneViolet,
+      icon: PenLine,
+    },
+    {
+      tab: 'moods',
+      title: 'How We Feel',
+      desc: 'Mood check-ins',
+      image: '/assets/garden/card_mood.jpg',
+      tone: styles.toneAmber,
+      emoji: '😊',
+    },
+    {
+      tab: 'archive',
+      title: 'Our Photos',
+      desc: 'Our memories',
+      image: '/assets/garden/card_archive.jpg',
+      tone: styles.toneRose,
+      icon: Camera,
+    },
+    {
+      tab: 'sound',
+      title: 'Our Music',
+      desc: 'Songs for us',
+      image: '/assets/garden/card_sound.jpg',
+      tone: styles.toneIndigo,
+      icon: Music2,
+    },
+    {
+      tab: 'questions',
+      title: 'Questions',
+      desc: 'Talks & dreams',
+      image: '/assets/garden/card_questions.jpg',
+      tone: styles.toneSky,
+      icon: HelpCircle,
+    },
+  ];
+
+  const mobileTrioSpaces = [
+    {
+      tab: 'shelf',
+      title: 'Our Shelf',
+      desc: 'Shared picks',
+      image: '/assets/garden/card_shelf.jpg',
+      tone: styles.toneAmber,
+      emoji: '📚',
+    },
+    {
+      tab: 'capsule',
+      title: 'Time Capsule',
+      desc: 'Future notes',
+      image: '/assets/garden/card_capsule.jpg',
+      tone: styles.tonePink,
+      emoji: '⏳',
+    },
+    {
+      tab: 'world',
+      title: 'Our World',
+      desc: 'Kindness & care',
+      image: '/assets/garden/card_world.jpg',
+      tone: styles.toneTeal,
+      emoji: '🌍',
+    },
+  ];
+
   return (
     <div className="space-y-5 sm:space-y-8 animate-fade-in pb-12 w-full max-w-7xl mx-auto">
       {/* ============================================================== */}
-      {/* MOBILE EXPERIENCE (Spacious, Warm & Clean Navigation)          */}
+      {/* MOBILE EXPERIENCE (Lush Botanical Art Sanctuary)                */}
       {/* ============================================================== */}
-      <div className="block sm:hidden space-y-5 font-sans select-none pb-8">
+      <div className={`block sm:hidden ${styles.mobileWrap}`}>
         {/* 1. Mobile Hero Rose Card */}
-        <div className="mobile-hero-rose" />
+        <div className={styles.mobileHeroRose} />
 
         {/* 2. Mobile Section Heading */}
-        <div className="space-y-1 pt-1 px-1">
-          <h2 className="font-serif text-2xl font-bold text-white flex items-center gap-1.5 drop-shadow-sm">
+        <div className={styles.mobileHeadingRow}>
+          <h2 className={styles.mobileHeadingTitle}>
             <span>🌸</span>
             <span>Our Garden</span>
           </h2>
-          <p className="font-serif italic text-xs text-purple-200/90 leading-relaxed">
+          <p className={styles.mobileHeadingSub}>
             A calm corner for everything we love and share.
           </p>
         </div>
@@ -182,224 +260,117 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
         {/* 2.5 Love Milestone & Next Date Countdown Widget */}
         <LoveMilestoneWidget onSelectTab={onSelectTab} />
 
-        {/* 3. Spacious Two-Column Feature Card Grid */}
-        <div className="grid grid-cols-2 gap-3">
-          {/* Card 1: Petal Notes */}
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playSparkle();
-              onSelectTab('petals');
-            }}
-            className="mobile-garden-card group"
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="text-xl shrink-0">🌸</span>
-              <div className="min-w-0">
-                <span className="mobile-garden-card-title block truncate">
-                  Petal Notes
-                </span>
-                <span className="mobile-garden-card-desc block">
-                  Sweet whispers
-                </span>
-              </div>
-            </div>
-            <ChevronRight className="w-3.5 h-3.5 text-purple-400 shrink-0 group-hover:translate-x-0.5 transition-transform" />
-          </button>
-
-          {/* Card 2: Letters */}
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playSparkle();
-              onSelectTab('letters');
-            }}
-            className="mobile-garden-card group"
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-xl bg-purple-100 flex items-center justify-center shrink-0 text-purple-700">
-                <PenLine className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <span className="mobile-garden-card-title block truncate">
-                  Letters
-                </span>
-                <span className="mobile-garden-card-desc block">
-                  From the heart
-                </span>
-              </div>
-            </div>
-            <ChevronRight className="w-3.5 h-3.5 text-purple-400 shrink-0 group-hover:translate-x-0.5 transition-transform" />
-          </button>
-
-          {/* Card 3: How We Feel (Moods) */}
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playSparkle();
-              onSelectTab('moods');
-            }}
-            className="mobile-garden-card group"
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="text-xl shrink-0">😊</span>
-              <div className="min-w-0">
-                <span className="mobile-garden-card-title block truncate">
-                  How We Feel
-                </span>
-                <span className="mobile-garden-card-desc block">
-                  Mood check-ins
-                </span>
-              </div>
-            </div>
-            <ChevronRight className="w-3.5 h-3.5 text-purple-400 shrink-0 group-hover:translate-x-0.5 transition-transform" />
-          </button>
-
-          {/* Card 4: Our Photos */}
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playSparkle();
-              onSelectTab('archive');
-            }}
-            className="mobile-garden-card group"
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-xl bg-rose-100 flex items-center justify-center shrink-0 text-rose-700">
-                <Camera className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <span className="mobile-garden-card-title block truncate">
-                  Our Photos
-                </span>
-                <span className="mobile-garden-card-desc block">
-                  Our memories
-                </span>
-              </div>
-            </div>
-            <ChevronRight className="w-3.5 h-3.5 text-purple-400 shrink-0 group-hover:translate-x-0.5 transition-transform" />
-          </button>
-
-          {/* Card 5: Our Music */}
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playSparkle();
-              onSelectTab('sound');
-            }}
-            className="mobile-garden-card group"
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-xl bg-indigo-100 flex items-center justify-center shrink-0 text-indigo-700">
-                <Music2 className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <span className="mobile-garden-card-title block truncate">
-                  Our Music
-                </span>
-                <span className="mobile-garden-card-desc block">
-                  Songs for us
-                </span>
-              </div>
-            </div>
-            <ChevronRight className="w-3.5 h-3.5 text-purple-400 shrink-0 group-hover:translate-x-0.5 transition-transform" />
-          </button>
-
-          {/* Card 6: Questions */}
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playSparkle();
-              onSelectTab('questions');
-            }}
-            className="mobile-garden-card group"
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-xl bg-fuchsia-100 flex items-center justify-center shrink-0 text-fuchsia-700">
-                <HelpCircle className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <span className="mobile-garden-card-title block truncate">
-                  Questions
-                </span>
-                <span className="mobile-garden-card-desc block">
-                  Talks &amp; dreams
-                </span>
-              </div>
-            </div>
-            <ChevronRight className="w-3.5 h-3.5 text-purple-400 shrink-0 group-hover:translate-x-0.5 transition-transform" />
-          </button>
+        {/* 3. Spacious Two-Column Botanical Feature Grid */}
+        <div className={styles.mobilePrimaryGrid}>
+          {mobilePrimarySpaces.map((space) => {
+            const IconComponent = space.icon;
+            return (
+              <button
+                key={space.tab}
+                type="button"
+                onClick={() => {
+                  soundEngine.playSparkle();
+                  onSelectTab(space.tab);
+                }}
+                className={styles.mobileArtCard}
+              >
+                <img
+                  src={space.image}
+                  alt=""
+                  aria-hidden="true"
+                  className={styles.mobileCardBg}
+                  loading="lazy"
+                  decoding="async"
+                />
+                <div className={styles.mobileCardScrim} />
+                <div className={styles.mobileCardTop}>
+                  <div className={`${styles.mobileIconBadge} ${space.tone}`}>
+                    {IconComponent ? <IconComponent className="w-4 h-4" /> : <span>{space.emoji}</span>}
+                  </div>
+                  <span className={styles.mobileChevronCircle} aria-hidden="true">
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </span>
+                </div>
+                <div className={styles.mobileCardBody}>
+                  <span className={styles.mobileCardTitle}>{space.title}</span>
+                  <span className={styles.mobileCardDesc}>{space.desc}</span>
+                </div>
+              </button>
+            );
+          })}
         </div>
 
-        {/* 4. Single-Column Full-Width Card: Our Time */}
+        {/* 4. Featured Wide Card: Our Time */}
         <button
           type="button"
           onClick={() => {
             soundEngine.playSparkle();
             onSelectTab('time');
           }}
-          className="mobile-garden-card group"
+          className={styles.mobileFeaturedBanner}
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-14 h-10 rounded-xl overflow-hidden shrink-0 border border-purple-200/80 shadow-sm bg-purple-950">
+          <img
+            src="/assets/garden/card_time.jpg"
+            alt=""
+            aria-hidden="true"
+            className={styles.mobileCardBg}
+            loading="lazy"
+            decoding="async"
+          />
+          <div className={styles.mobileFeaturedScrim} />
+          <div className={styles.mobileFeaturedLeft}>
+            <div className={styles.mobileFeaturedThumb}>
               <img
                 src="/assets/garden/card_time.jpg"
                 alt="Our Time"
-                className="w-full h-full object-cover"
+                className={styles.mobileFeaturedThumbImg}
                 loading="lazy"
                 decoding="async"
               />
             </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="text-amber-400 text-xs">✨</span>
-                <span className="mobile-garden-card-title text-sm block leading-tight truncate">
-                  Our Time
-                </span>
+            <div className={styles.mobileFeaturedText}>
+              <div className={styles.mobileFeaturedTitle}>
+                <span aria-hidden="true">✨</span>
+                <span>Our Time</span>
               </div>
-              <span className="mobile-garden-card-desc text-xs block leading-tight mt-0.5 truncate">
+              <div className={styles.mobileFeaturedSub}>
                 Date plans &amp; special days
-              </span>
+              </div>
             </div>
           </div>
-          <ChevronRight className="w-4 h-4 text-purple-400 shrink-0 group-hover:translate-x-0.5 transition-transform" />
+          <span className={styles.mobileChevronCircle} aria-hidden="true">
+            <ChevronRight className="w-4 h-4" />
+          </span>
         </button>
 
-        {/* 5. Additional Keepsake Cards: Shelf, Capsule, World */}
-        <div className="grid grid-cols-3 gap-2.5 pt-1">
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playSparkle();
-              onSelectTab('shelf');
-            }}
-            className="py-3.5 px-2 rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-white text-center flex flex-col items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
-          >
-            <span className="text-xl">📚</span>
-            <span className="font-serif font-semibold text-xs leading-tight block">Our Shelf</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playSparkle();
-              onSelectTab('capsule');
-            }}
-            className="py-3.5 px-2 rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-white text-center flex flex-col items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
-          >
-            <span className="text-xl">⏳</span>
-            <span className="font-serif font-semibold text-xs leading-tight block">Time Capsule</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playSparkle();
-              onSelectTab('world');
-            }}
-            className="py-3.5 px-2 rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-white text-center flex flex-col items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
-          >
-            <span className="text-xl">🌍</span>
-            <span className="font-serif font-semibold text-xs leading-tight block">Our World</span>
-          </button>
+        {/* 5. Keepsake Trio Cards: Shelf, Capsule, World */}
+        <div className={styles.mobileTrioGrid}>
+          {mobileTrioSpaces.map((trio) => (
+            <button
+              key={trio.tab}
+              type="button"
+              onClick={() => {
+                soundEngine.playSparkle();
+                onSelectTab(trio.tab);
+              }}
+              className={styles.mobileTrioCard}
+            >
+              <img
+                src={trio.image}
+                alt=""
+                aria-hidden="true"
+                className={styles.mobileTrioBg}
+                loading="lazy"
+                decoding="async"
+              />
+              <div className={styles.mobileTrioScrim} />
+              <div className={`${styles.mobileTrioIcon} ${trio.tone}`}>
+                <span>{trio.emoji}</span>
+              </div>
+              <span className={styles.mobileTrioTitle}>{trio.title}</span>
+              <span className={styles.mobileTrioSub}>{trio.desc}</span>
+            </button>
+          ))}
         </div>
       </div>
 
@@ -697,16 +668,13 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
       {/* ============================================================== */}
       {/* 5. BOTTOM KEEPSAKE QUOTE                                       */}
       {/* ============================================================== */}
-      <div className="pt-6 pb-2 text-center">
-        <div className="flex items-center justify-center gap-3">
-          <span className="h-px w-12 sm:w-24 bg-gradient-to-r from-transparent to-pink-400/40" />
-          <p className="font-serif italic text-xs sm:text-sm text-pink-200/90 tracking-wide flex items-center gap-1.5">
-            <span>Words written from the heart never fade</span>
-            <span className="font-sans text-pink-300">♡</span>
-            <span>🌸</span>
-          </p>
-          <span className="h-px w-12 sm:w-24 bg-gradient-to-l from-transparent to-pink-400/40" />
-        </div>
+      <div className={styles.footerQuoteWrap}>
+        <span className={styles.footerQuoteLineLeft} aria-hidden="true" />
+        <p className={styles.footerQuoteText}>
+          Words written from the heart never fade{' '}
+          <span className="font-sans text-pink-300">♡</span> 🌸
+        </p>
+        <span className={styles.footerQuoteLineRight} aria-hidden="true" />
       </div>
     </div>
   );

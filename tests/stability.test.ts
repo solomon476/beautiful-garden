@@ -22,6 +22,9 @@ import {
   cleanDisplayName,
   formatSenderLabel,
   formatRelativeTime,
+  isRelevantNotification,
+  curateNotifications,
+  CURATED_NOTIF_WINDOW_MS,
 } from '../src/utils/notificationHelpers.ts';
 import {
   KEEPSAKE_EDIT_WINDOW_MS,
@@ -210,4 +213,30 @@ test('keepsakeLock enforces 30-minute window for shared entries and preserves pr
   assert.equal(justSharedStatus.countdownLabel, '25m left');
 
   clearSharedTransitionForTest();
+});
+
+test('notificationHelpers filters out like spam, test rows, and stale historical notifications', () => {
+  const now = new Date('2026-11-29T05:45:00.000Z').getTime();
+  const sample = [
+    { id: 'notif-like-memory-123', title: 'Loved Your Photo', createdAt: new Date(now - 60_000).toISOString() },
+    { id: 'notif-song-like-1', title: 'Loved Your Song', createdAt: new Date(now - 60_000).toISOString() },
+    { id: 'notif-date-hang-verify-1793', title: 'Date Idea', entityId: 'hang-verify-1793', createdAt: new Date(now - 60_000).toISOString() },
+    { id: 'notif-memory-old', title: 'New Garden Memory', createdAt: new Date(now - CURATED_NOTIF_WINDOW_MS - 3_600_000).toISOString() },
+    { id: 'notif-memory-fresh', title: 'New Garden Memory', createdAt: new Date(now - 36 * 3_600_000).toISOString() },
+    { id: 'notif-letter-fresh', title: 'New Love Letter', createdAt: new Date(now - 48 * 3_600_000).toISOString() },
+    { id: 'notif-song-fresh', title: 'Shared a Song', createdAt: new Date(now - 50 * 3_600_000).toISOString() },
+    { id: 'rem-date-now-hang-1', title: "Today's Date", senderId: 'garden', createdAt: new Date(now - 10 * 24 * 3_600_000).toISOString() },
+  ];
+
+  assert.equal(isRelevantNotification(sample[0], now), false);
+  assert.equal(isRelevantNotification(sample[1], now), false);
+  assert.equal(isRelevantNotification(sample[2], now), false);
+  assert.equal(isRelevantNotification(sample[3], now), false);
+  assert.equal(isRelevantNotification(sample[4], now), true);
+
+  const curated = curateNotifications(sample, now);
+  assert.deepEqual(
+    curated.map((n) => n.id),
+    ['notif-memory-fresh', 'notif-letter-fresh', 'notif-song-fresh', 'rem-date-now-hang-1']
+  );
 });

@@ -4,7 +4,7 @@ import { supabase, isLiveSupabaseConfigured } from './supabaseClient';
 import { soundEngine } from '../utils/audio';
 import { getUpcomingCelebrations } from './celebrationService';
 import { getHangoutTimingState } from '../utils/dateParser';
-import { cleanDisplayName } from '../utils/notificationHelpers';
+import { cleanDisplayName, curateNotifications, isRelevantNotification } from '../utils/notificationHelpers';
 
 const STORAGE_KEY = 'perfect_time_notifications_v2';
 const READ_IDS_KEY = 'perfect_time_read_notification_ids_v2';
@@ -13,6 +13,7 @@ const DELETED_IDS_KEY = 'perfect_time_deleted_notif_ids';
 const V2_INIT_KEY = 'perfect_time_notifs_fresh_v2';
 const CLEARED_AT_FIX_KEY = 'pt_cleared_at_fix_v3';
 const ALERTED_IDS_KEY = 'pt_alerted_notif_ids_v1';
+const CURATED_V549_KEY = 'pt_notif_curated_v549';
 
 function getAlertedNotificationIds(): Set<string> {
   if (typeof window === 'undefined') return new Set();
@@ -159,18 +160,32 @@ function loadNotifications(): GardenNotification[] {
     if (!isFreshV2) {
       // Clear out all historical seed notifications for clean slate
       localStorage.setItem(V2_INIT_KEY, 'true');
+      localStorage.setItem(CURATED_V549_KEY, 'true');
       localStorage.setItem(STORAGE_KEY, JSON.stringify([]));
       return [];
     }
 
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
+    if (!raw) {
+      localStorage.setItem(CURATED_V549_KEY, 'true');
+      return [];
+    }
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    const withoutSeeds = parsed.filter(
-      (n: any) => n && typeof n.id === 'string' && !n.id.includes('seed-plan-') && !n.entityId?.startsWith('seed-')
+    const cleaned = curateNotifications(
+      deduplicateNotifications(
+        parsed.filter((n: any) => n && typeof n.id === 'string')
+      ),
+      Date.now(),
+      8
     );
-    return deduplicateNotifications(withoutSeeds);
+
+    if (!localStorage.getItem(CURATED_V549_KEY)) {
+      localStorage.setItem(CURATED_V549_KEY, 'true');
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cleaned));
+    }
+
+    return cleaned;
   } catch {
     return [];
   }
@@ -179,8 +194,8 @@ function loadNotifications(): GardenNotification[] {
 function saveNotifications(data: GardenNotification[]): void {
   if (typeof window === 'undefined') return;
   try {
-    const deduped = deduplicateNotifications(data);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(deduped));
+    const curated = curateNotifications(deduplicateNotifications(data), Date.now(), 12);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(curated));
   } catch (err) {
     console.error('Failed to save notifications', err);
   }
@@ -421,6 +436,7 @@ export const notificationService = {
    * Handles incoming notification received over the wire
    */
   handleIncomingNotification(notif: GardenNotification): void {
+    if (!isRelevantNotification(notif)) return;
     const all = loadNotifications();
     const readIds = getReadNotificationIds(notif.recipientId);
 
@@ -559,19 +575,20 @@ export const notificationService = {
       const clearedAt = getClearedAt(userId);
       const deletedIds = getDeletedNotificationIds(userId);
 
-      const shouldInclude = (id: string, createdAt: string) => {
+      const shouldInclude = (id: string, createdAt: string, entityId?: string, title?: string) => {
         if (deletedIds.has(id)) return false;
         if (clearedAt > 0 && new Date(createdAt).getTime() <= clearedAt) return false;
-        return true;
+        return isRelevantNotification({ id, createdAt, entityId, title });
       };
 
       // 1. Hangouts / Date Proposals & Partner Confirmations
       if (hangouts.data) {
         for (const h of hangouts.data) {
+          if (h.id?.startsWith('hang-verify-') || h.id?.startsWith('seed-')) continue;
           if (h.suggested_by === userId) {
             if (h.status === 'confirmed') {
               const confirmId = `notif-date-confirmed-${h.id}`;
-              if (!deletedIds.has(confirmId)) {
+              if (!deletedIds.has(confirmId) && isRelevantNotification({ id: confirmId, createdAt: h.created_at, entityId: h.id })) {
                 cloudNotifs.push({
                   id: confirmId,
                   type: 'date',
@@ -591,7 +608,7 @@ export const notificationService = {
             continue;
           }
           const id = `notif-date-${h.id}`;
-          if (!shouldInclude(id, h.created_at)) continue;
+          if (!shouldInclude(id, h.created_at, h.id, h.title)) continue;
           cloudNotifs.push({
             id,
             type: 'date',
@@ -676,11 +693,11 @@ export const notificationService = {
         }
       }
 
-      // 5. Memories
+      // 5. Memories (cap cloud backfill to newest 1 relevant photo so batch uploads never flood her bell)
       if (memories.data) {
-        for (const m of memories.data) {
+        for (const m of memories.data.slice(0, 1)) {
           const id = `notif-memory-${m.id}`;
-          if (!shouldInclude(id, m.created_at)) continue;
+          if (!shouldInclude(id, m.created_at, m.id, m.title)) continue;
           cloudNotifs.push({
             id,
             type: 'memory',
@@ -845,11 +862,10 @@ export const notificationService = {
         )
       );
 
-      const merged = deduplicateNotifications([...cloudNotifs, ...existing]);
+      const merged = curateNotifications(deduplicateNotifications([...cloudNotifs, ...existing]), Date.now(), 8);
 
       // Sort newest first
       merged.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-      if (merged.length > 100) merged.length = 100;
 
       saveNotifications(merged);
       this.notifyListeners();
@@ -950,8 +966,8 @@ export const notificationService = {
     isPrivate?: boolean;
     entityId?: string;
   }): void {
-    // If it's private, NEVER notify the partner!
-    if (params.isPrivate) return;
+    // If it's private or like reaction spam, NEVER notify the partner!
+    if (params.isPrivate || /^loved your\b/i.test(params.title || '')) return;
 
     // Use deterministic entity-based ID for content uploads, and unique ID for Loved/❤️ reactions
     // so liking an existing photo/letter/song always delivers a fresh notification.

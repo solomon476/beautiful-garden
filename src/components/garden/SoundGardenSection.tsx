@@ -28,7 +28,6 @@ import {
   Trash2,
 } from 'lucide-react';
 import { soundGardenService, authService } from '../../services/gardenService';
-import { notificationService } from '../../services/notificationService';
 import type { SongEntry, SongStatus, UserProfile } from '../../types/garden';
 import { soundEngine } from '../../utils/audio';
 import { mediaStorage } from '../../utils/mediaStorage';
@@ -379,27 +378,10 @@ export const SoundGardenSection: React.FC = () => {
       setSelectedSong({ ...selectedSong, reaction: nextReaction });
     }
 
-    // 3. Persist reaction to database / service
+    // 3. Persist reaction to database / service (no notification bar spam on heart taps)
     soundGardenService.updateSongReaction(song.id, nextReaction).catch((err) => {
       console.warn('Failed to update song reaction in service:', err);
     });
-
-    // 4. Realtime notification to partner & immediate confirmation toast to self (exact Archive behavior)
-    if (willBeLiked) {
-      const partnerUser = authService.getPartner();
-      const user = authService.getCurrentUser();
-
-      notificationService.sendNotification({
-        type: 'song',
-        title: 'Loved Your Song',
-        message: `${song.title} — ${song.artist}`,
-        targetTab: 'sound',
-        senderId: user.id,
-        senderName: user.displayName,
-        recipientId: partnerUser.id,
-        entityId: song.id,
-      });
-    }
   };
 
 

@@ -2348,7 +2348,9 @@ export const hangoutService = {
         .order('created_at', { ascending: false });
 
       if (!error && Array.isArray(data)) {
-        const cloudEntries: HangoutEntry[] = data.map((d: any) => ({
+        const cloudEntries: HangoutEntry[] = data
+          .filter((d: any) => !String(d.id || '').startsWith('hang-verify-'))
+          .map((d: any) => ({
           id: d.id,
           suggestedBy: d.suggested_by,
           suggestedByName: d.suggested_by === DEFAULT_PROFILES.noella.id ? 'Noella' : 'Solomon',

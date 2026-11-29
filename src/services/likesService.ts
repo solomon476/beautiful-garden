@@ -1,5 +1,3 @@
-import { authService } from './authService';
-import { notificationService } from './notificationService';
 import { soundEngine } from '../utils/audio';
 
 export type LikeKind =
@@ -12,8 +10,6 @@ export type LikeKind =
   | 'mood'
   | 'question'
   | 'capsule';
-
-type NotifType = 'letter' | 'petal' | 'song' | 'shelf' | 'memory' | 'date' | 'mood';
 
 const ALL_LIKES_STORAGE_KEY = 'perfect_time_all_likes_v1';
 const LEGACY_PHOTO_LIKES_KEY = 'garden_photo_liked';
@@ -68,29 +64,6 @@ function writeLikesMap(map: Record<string, boolean>): void {
   }
 }
 
-function getKindMeta(kind: LikeKind): { label: string; notifType: NotifType } {
-  switch (kind) {
-    case 'memory':
-      return { label: 'Photo', notifType: 'memory' };
-    case 'letter':
-      return { label: 'Letter', notifType: 'letter' };
-    case 'petal':
-      return { label: 'Petal Note', notifType: 'petal' };
-    case 'flower':
-      return { label: 'Flower Note', notifType: 'petal' };
-    case 'shelf':
-      return { label: 'Exchange Gem', notifType: 'shelf' };
-    case 'date':
-      return { label: 'Date Idea', notifType: 'date' };
-    case 'mood':
-      return { label: 'Mood', notifType: 'mood' };
-    case 'question':
-      return { label: 'Answer', notifType: 'letter' };
-    case 'capsule':
-      return { label: 'Time Capsule', notifType: 'letter' };
-  }
-}
-
 export const likesService = {
   subscribe(callback: () => void): () => void {
     listeners.add(callback);
@@ -134,25 +107,6 @@ export const likesService = {
         // ignore listener failure
       }
     });
-
-    if (nextLiked && !params.isPrivate) {
-      const user = authService.getCurrentUser();
-      const partner = authService.getPartner();
-      const meta = getKindMeta(params.kind);
-      const cleanTitle = (params.title || meta.label).trim().slice(0, 60);
-
-      notificationService.sendNotification({
-        type: meta.notifType,
-        title: `Loved Your ${meta.label}`,
-        message: cleanTitle,
-        targetTab: params.targetTab,
-        senderId: user.id,
-        senderName: user.displayName,
-        recipientId: partner.id,
-        isPrivate: false,
-        entityId: params.id,
-      });
-    }
 
     return nextLiked;
   },

@@ -49,3 +49,65 @@ export function formatRelativeTime(iso: string): string {
   if (days === 1) return 'Yesterday';
   return `${days}d ago`;
 }
+
+export const CURATED_NOTIF_WINDOW_MS = 72 * 60 * 60 * 1000;
+
+export function isRelevantNotification(
+  notif: {
+    id?: string;
+    title?: string;
+    senderId?: string;
+    entityId?: string;
+    createdAt?: string;
+  } | null | undefined,
+  nowMs: number = Date.now()
+): boolean {
+  if (!notif || !notif.id) return false;
+  const id = notif.id;
+  const title = (notif.title || '').trim();
+  const entityId = notif.entityId || '';
+
+  // Drop reaction/like tap spam (e.g. "Loved Your Photo", "Loved Your Song")
+  if (id.startsWith('notif-like-') || /^loved your\b/i.test(title)) {
+    return false;
+  }
+
+  // Drop internal verification & seed artifacts
+  if (
+    id.includes('hang-verify-') ||
+    id.includes('seed-') ||
+    entityId.startsWith('hang-verify-') ||
+    entityId.startsWith('seed-')
+  ) {
+    return false;
+  }
+
+  // Always preserve active special-day & upcoming date reminders
+  if (id.startsWith('rem-') || notif.senderId === 'garden') {
+    return true;
+  }
+
+  // Keep only recent partner activity within the curated window (72h)
+  if (notif.createdAt) {
+    const createdMs = new Date(notif.createdAt).getTime();
+    if (Number.isFinite(createdMs) && nowMs - createdMs > CURATED_NOTIF_WINDOW_MS) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+export function curateNotifications<
+  T extends {
+    id?: string;
+    title?: string;
+    senderId?: string;
+    entityId?: string;
+    createdAt?: string;
+  },
+>(list: T[], nowMs: number = Date.now(), maxCount: number = 12): T[] {
+  return list
+    .filter((item) => isRelevantNotification(item, nowMs))
+    .slice(0, maxCount);
+}
