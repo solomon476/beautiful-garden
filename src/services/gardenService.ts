@@ -317,6 +317,7 @@ export const DEFAULT_INITIAL_WORLD_ACTIONS: WorldSmallAction[] = [
 const STORAGE_KEYS = {
   CURRENT_USER: 'perfect_time_current_user',
   NOTES: 'perfect_time_notes',
+  DELETED_NOTE_IDS: 'perfect_time_deleted_note_ids_v1',
   SONGS: 'perfect_time_songs',
   SHELF: 'perfect_time_shelf',
   MEMORIES: 'perfect_time_archive_memories',
@@ -437,6 +438,38 @@ function getKnownCloudIds(): Set<string> {
   }
 }
 
+function getDeletedNoteIds(): Set<string> {
+  return new Set(loadLocal<string[]>(STORAGE_KEYS.DELETED_NOTE_IDS, []));
+}
+
+function addDeletedNoteIds(ids: string[]): void {
+  if (!ids.length) return;
+  const merged = getDeletedNoteIds();
+  for (const id of ids) {
+    if (id) merged.add(id);
+  }
+  saveLocal(STORAGE_KEYS.DELETED_NOTE_IDS, Array.from(merged).slice(-400));
+}
+
+function removeDeletedNoteId(id: string): void {
+  const merged = getDeletedNoteIds();
+  if (merged.delete(id)) {
+    saveLocal(STORAGE_KEYS.DELETED_NOTE_IDS, Array.from(merged));
+  }
+}
+
+function removeKnownCloudId(id: string): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    const merged = getKnownCloudIds();
+    if (merged.delete(id)) {
+      localStorage.setItem(CLOUD_KNOWN_IDS_KEY, JSON.stringify(Array.from(merged)));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function addKnownCloudIds(ids: string[]): void {
   if (!ids.length) return;
   try {
@@ -487,8 +520,9 @@ export async function syncLocalDraftsToCloud(): Promise<void> {
       );
     };
 
+    const deletedNoteIds = getDeletedNoteIds();
     const noteRows = loadLocal<NoteEntry[]>(STORAGE_KEYS.NOTES, [])
-      .filter((note) => isUnsyncedOwned(note.id, note.authorId))
+      .filter((note) => isUnsyncedOwned(note.id, note.authorId) && !deletedNoteIds.has(note.id))
       .map((note) => ({
         id: note.id,
         author_id: note.authorId,
@@ -611,6 +645,7 @@ export const notesService = {
   async getNotes(): Promise<NoteEntry[]> {
     const user = authService.getCurrentUser();
     const isAuthed = authService.isAuthenticated();
+    const deletedNoteIds = getDeletedNoteIds();
 
     if (isLiveSupabaseConfigured && supabase) {
       syncLocalDraftsToCloud().catch((err) => console.warn('Background sync error:', err));
@@ -622,18 +657,41 @@ export const notesService = {
       if (error) {
         console.warn('Supabase getNotes error, falling back to local', error);
       } else if (data) {
-        const mapped: NoteEntry[] = data.map((d: any) => ({
-          id: d.id,
-          authorId: d.author_id,
-          recipientId: d.recipient_id,
-          title: d.title || '',
-          body: d.body,
-          isShared: d.is_shared,
-          createdAt: d.created_at,
-          updatedAt: d.updated_at,
-          authorName: d.author_id === DEFAULT_PROFILES.noella.id ? 'Noella' : 'Solomon',
-        }));
+        const cloudIds = new Set<string>();
+        const mapped: NoteEntry[] = data.map((d: any) => {
+          cloudIds.add(d.id);
+          return {
+            id: d.id,
+            authorId: d.author_id,
+            recipientId: d.recipient_id,
+            title: d.title || '',
+            body: d.body,
+            isShared: d.is_shared,
+            createdAt: d.created_at,
+            updatedAt: d.updated_at,
+            authorName: d.author_id === DEFAULT_PROFILES.noella.id ? 'Noella' : 'Solomon',
+          };
+        });
+
+        // Reconcile local cache with authoritative cloud list so deleted letters never resurrect
+        const knownIds = getKnownCloudIds();
+        const localNotes = loadLocal<NoteEntry[]>(STORAGE_KEYS.NOTES, []);
+        const missingSyncedIds = localNotes
+          .filter((n) => knownIds.has(n.id) && !cloudIds.has(n.id))
+          .map((n) => n.id);
+        if (missingSyncedIds.length > 0) {
+          addDeletedNoteIds(missingSyncedIds);
+          missingSyncedIds.forEach((id) => deletedNoteIds.add(id));
+        }
+
+        const unsyncedLocal = localNotes.filter(
+          (n) => !cloudIds.has(n.id) && !knownIds.has(n.id) && !deletedNoteIds.has(n.id)
+        );
+        addKnownCloudIds(Array.from(cloudIds));
+        saveLocal(STORAGE_KEYS.NOTES, [...mapped, ...unsyncedLocal]);
+
         return mapped.filter((note) => {
+          if (deletedNoteIds.has(note.id)) return false;
           if (!isAuthed) return note.isShared;
           if (note.authorId === user.id) return true;
           return note.isShared && (!note.recipientId || note.recipientId === user.id);
@@ -642,7 +700,9 @@ export const notesService = {
     }
 
     // Local simulated RLS
-    const all = loadLocal<NoteEntry[]>(STORAGE_KEYS.NOTES, []);
+    const all = loadLocal<NoteEntry[]>(STORAGE_KEYS.NOTES, []).filter(
+      (note) => !deletedNoteIds.has(note.id)
+    );
     return all.filter((note) => {
       if (!isAuthed) {
         return note.isShared;
@@ -672,8 +732,10 @@ export const notesService = {
       updatedAt: now,
     };
 
+    removeDeletedNoteId(noteEntry.id);
+
     if (isLiveSupabaseConfigured && supabase) {
-      await supabase.from('notes').upsert({
+      const { error } = await supabase.from('notes').upsert({
         id: noteEntry.id,
         author_id: user.id,
         recipient_id: partner.id,
@@ -682,6 +744,11 @@ export const notesService = {
         is_shared: noteEntry.isShared,
         updated_at: now,
       });
+      if (error) {
+        console.warn('Supabase saveNote error, preserved in local draft cache:', error);
+      } else {
+        addKnownCloudIds([noteEntry.id]);
+      }
     }
 
     const all = loadLocal<NoteEntry[]>(STORAGE_KEYS.NOTES, []);
@@ -696,6 +763,10 @@ export const notesService = {
       all.unshift(noteEntry);
     }
     saveLocal(STORAGE_KEYS.NOTES, all);
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('garden-notes-updated'));
+    }
 
     if (noteEntry.isShared) {
       notificationService.sendNotification({
@@ -716,17 +787,37 @@ export const notesService = {
 
   async deleteNote(id: string): Promise<void> {
     const user = authService.getCurrentUser();
-
-    if (isLiveSupabaseConfigured && supabase) {
-      await supabase.from('notes').delete().eq('id', id).eq('author_id', user.id);
-    }
-
     const all = loadLocal<NoteEntry[]>(STORAGE_KEYS.NOTES, []);
     const target = all.find((n) => n.id === id);
     if (target && target.authorId !== user.id) {
       throw new Error('Unauthorized: You can only delete your own letters.');
     }
+
+    if (isLiveSupabaseConfigured && supabase) {
+      const { data: remoteRow } = await supabase
+        .from('notes')
+        .select('id, author_id')
+        .eq('id', id)
+        .maybeSingle();
+
+      if (remoteRow && remoteRow.author_id !== user.id) {
+        throw new Error('Unauthorized: You can only delete your own letters.');
+      }
+
+      const { error } = await supabase.from('notes').delete().eq('id', id).eq('author_id', user.id);
+      if (error) {
+        console.warn('Supabase deleteNote error:', error);
+      }
+    }
+
+    addDeletedNoteIds([id]);
+    removeKnownCloudId(id);
     saveLocal(STORAGE_KEYS.NOTES, all.filter((n) => n.id !== id));
+    notificationService.removeNotificationsForEntity(id);
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('garden-notes-updated'));
+    }
   },
 };
 

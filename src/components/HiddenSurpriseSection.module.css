@@ -1,0 +1,758 @@
+.section {
+  position: relative;
+  padding: 4rem 1rem;
+  z-index: 10;
+  max-width: 48rem;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* ==========================================================================
+   State 1: Teaser Card (Before Reveal)
+   ========================================================================== */
+.teaserCard {
+  position: relative;
+  padding: 2.25rem 1.35rem;
+  border-radius: 1.75rem;
+  background: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(251, 191, 36, 0.34);
+  text-align: center;
+  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+@media (min-width: 640px) {
+  .teaserCard {
+    padding: 2.75rem 2.25rem;
+  }
+}
+
+.teaserGlow {
+  position: absolute;
+  top: -3rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 12rem;
+  height: 12rem;
+  border-radius: 9999px;
+  background: rgba(251, 191, 36, 0.16);
+  filter: blur(56px);
+  pointer-events: none;
+  transition: background-color 0.5s ease;
+}
+
+.teaserCard:hover .teaserGlow {
+  background: rgba(251, 191, 36, 0.26);
+}
+
+.beaconWrap {
+  position: relative;
+  display: inline-block;
+  margin-bottom: 1.5rem;
+}
+
+.beaconBtn {
+  width: 5rem;
+  height: 5rem;
+  border-radius: 9999px;
+  background: linear-gradient(45deg, #f59e0b, #facc15, #fde68a);
+  padding: 2.5px;
+  box-shadow: 0 14px 28px rgba(245, 158, 11, 0.32);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border: 0;
+  transition: transform 0.25s ease;
+}
+
+.beaconBtn:hover {
+  transform: scale(1.08);
+}
+
+.beaconBtn:active {
+  transform: scale(0.95);
+}
+
+.beaconInner {
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  background: #090714;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.beaconPingDot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.beaconPingRing {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: #fbbf24;
+  opacity: 0.75;
+  animation: surprisePing 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.beaconPingCore {
+  position: relative;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: #f59e0b;
+  border: 2px solid #fef3c7;
+}
+
+@keyframes surprisePing {
+  75%, 100% {
+    transform: scale(2);
+    opacity: 0;
+  }
+}
+
+.teaserTitle {
+  font-family: var(--font-serif);
+  font-size: 1.55rem;
+  line-height: 1.25;
+  font-weight: 700;
+  color: #ffffff;
+  margin-bottom: 0.55rem;
+}
+
+@media (min-width: 640px) {
+  .teaserTitle {
+    font-size: 1.9rem;
+  }
+}
+
+.teaserSubtitle {
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: #cbd5e1;
+  max-width: 28rem;
+  margin: 0 auto 1.5rem;
+  font-weight: 300;
+}
+
+.teaserCtaBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.72rem 1.45rem;
+  border-radius: 9999px;
+  background: rgba(245, 158, 11, 0.2);
+  border: 1px solid rgba(251, 191, 36, 0.48);
+  color: #fde68a;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.teaserCtaBtn:hover {
+  background: rgba(245, 158, 11, 0.32);
+  transform: translateY(-1px);
+}
+
+/* ==========================================================================
+   State 2 & 3: Luminous Gold VIP Perk Pass
+   ========================================================================== */
+.goldenCard {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.625rem;
+  padding: 1.375rem 1.0625rem 1.5rem;
+  background: linear-gradient(
+    148deg,
+    #fef3c7 0%,
+    #fde68a 26%,
+    #fbbf24 62%,
+    #f59e0b 100%
+  );
+  border: 2px solid #fef9c3;
+  box-shadow:
+    0 24px 55px rgba(245, 158, 11, 0.28),
+    0 8px 20px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  color: #451a03;
+}
+
+@media (min-width: 640px) {
+  .goldenCard {
+    padding: 2rem 1.875rem;
+    border-radius: 1.75rem;
+  }
+}
+
+.goldenCard::after {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: linear-gradient(
+    60deg,
+    rgba(255, 255, 255, 0) 35%,
+    rgba(255, 255, 255, 0.32) 50%,
+    rgba(255, 255, 255, 0) 65%
+  );
+  transform: rotate(30deg);
+  animation: surpriseShine 6s infinite;
+  pointer-events: none;
+}
+
+@keyframes surpriseShine {
+  0% { transform: translateX(-150%) rotate(30deg); }
+  32%, 100% { transform: translateX(150%) rotate(30deg); }
+}
+
+.cardHeader {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 0.9rem;
+  margin-bottom: 1.15rem;
+  border-bottom: 1px solid rgba(120, 53, 15, 0.16);
+}
+
+.cardBadgePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 9999px;
+  background: rgba(255, 251, 235, 0.65);
+  border: 1px solid rgba(120, 53, 15, 0.16);
+  color: #451a03;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.serialBadge {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 0.35rem 0.7rem;
+  border-radius: 0.55rem;
+  background: rgba(120, 53, 15, 0.12);
+  border: 1px solid rgba(120, 53, 15, 0.2);
+  color: #451a03;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.heroBlock {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  margin-bottom: 1.25rem;
+  padding: 0 0.25rem;
+}
+
+.heroTitle {
+  font-family: var(--font-serif);
+  font-size: 1.7rem;
+  line-height: 1.18;
+  font-weight: 900;
+  color: #3b1502;
+  letter-spacing: -0.02em;
+  margin-bottom: 0.45rem;
+}
+
+@media (min-width: 640px) {
+  .heroTitle {
+    font-size: 2.15rem;
+  }
+}
+
+.heroSubtitle {
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: #6b2d0a;
+  font-weight: 500;
+  max-width: 27rem;
+  margin: 0 auto;
+}
+
+/* ==========================================================================
+   Picker Panel
+   ========================================================================== */
+.pickerPanel {
+  position: relative;
+  z-index: 1;
+  background: rgba(255, 251, 235, 0.92);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-radius: 1.25rem;
+  padding: 1rem;
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 12px 26px rgba(120, 53, 15, 0.14);
+  margin-bottom: 1.25rem;
+}
+
+@media (min-width: 640px) {
+  .pickerPanel {
+    padding: 1.35rem;
+  }
+}
+
+.pickerHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.85rem;
+}
+
+.pickerHeading {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #78350f;
+}
+
+.pickerHint {
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0.22rem 0.55rem;
+  border-radius: 9999px;
+  background: rgba(245, 158, 11, 0.16);
+  color: #92400e;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.perkList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6875rem;
+}
+
+.perkCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.85rem 0.875rem;
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1.5px solid rgba(245, 158, 11, 0.28);
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.perkCard:hover {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(217, 119, 6, 0.48);
+}
+
+.perkCardSelected {
+  background: #ffffff;
+  border: 2px solid #92400e;
+  box-shadow:
+    0 8px 20px rgba(146, 64, 14, 0.16),
+    0 0 0 3px rgba(245, 158, 11, 0.24);
+}
+
+.perkEmojiTile {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.75rem;
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+  flex-shrink: 0;
+  margin-top: 0.05rem;
+}
+
+.perkContent {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.perkMetaRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.3rem;
+}
+
+.perkCategoryPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.55rem;
+  border-radius: 9999px;
+  background: rgba(251, 191, 36, 0.28);
+  border: 1px solid rgba(217, 119, 6, 0.22);
+  color: #78350f;
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.perkRadio {
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 9999px;
+  border: 2px solid #d97706;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  flex-shrink: 0;
+  transition: all 0.18s ease;
+}
+
+.perkRadioSelected {
+  border-color: #78350f;
+  background: #78350f;
+  box-shadow: 0 2px 8px rgba(120, 53, 15, 0.28);
+}
+
+.perkTitle {
+  font-size: 0.9375rem;
+  font-weight: 750;
+  color: #3b1502;
+  line-height: 1.3;
+}
+
+.perkDesc {
+  font-size: 0.785rem;
+  color: #78350f;
+  line-height: 1.5;
+  margin-top: 0.25rem;
+}
+
+/* ==========================================================================
+   Custom Note Input
+   ========================================================================== */
+.noteSection {
+  margin-top: 1rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid rgba(217, 119, 6, 0.22);
+  text-align: left;
+}
+
+.noteLabel {
+  display: block;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #78350f;
+  margin-bottom: 0.45rem;
+}
+
+.noteInput {
+  width: 100%;
+  padding: 0.6875rem 0.875rem;
+  border-radius: 0.75rem;
+  background: #ffffff;
+  border: 1.5px solid rgba(217, 119, 6, 0.35);
+  color: #3b1502;
+  font-size: 0.8125rem;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.noteInput::placeholder {
+  color: rgba(146, 64, 14, 0.52);
+}
+
+.noteInput:focus {
+  border-color: #b45309;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.24);
+}
+
+/* ==========================================================================
+   Voucher Footer & Redeem CTA
+   ========================================================================== */
+.voucherFooter {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.95rem;
+  padding-top: 0.25rem;
+}
+
+@media (min-width: 640px) {
+  .voucherFooter {
+    flex-direction: row;
+    text-align: left;
+  }
+}
+
+.codeBlock {
+  text-align: center;
+}
+
+@media (min-width: 640px) {
+  .codeBlock {
+    text-align: left;
+  }
+}
+
+.codeCaption {
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #78350f;
+  font-weight: 700;
+}
+
+.codeValue {
+  font-family: var(--font-mono);
+  font-weight: 900;
+  font-size: 1rem;
+  letter-spacing: 0.12em;
+  color: #3b1502;
+  margin-top: 0.1rem;
+}
+
+.codeValidity {
+  font-size: 0.7rem;
+  font-style: italic;
+  color: #78350f;
+  margin-top: 0.1rem;
+}
+
+.redeemBtn {
+  width: 100%;
+  padding: 0.9rem 1.75rem;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #451a03 0%, #290e02 100%);
+  color: #fef3c7;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  border: 1px solid rgba(254, 243, 199, 0.3);
+  box-shadow: 0 12px 24px rgba(69, 26, 3, 0.34);
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+@media (min-width: 640px) {
+  .redeemBtn {
+    width: auto;
+  }
+}
+
+.redeemBtn:hover {
+  transform: translateY(-1px) scale(1.02);
+  box-shadow: 0 16px 30px rgba(69, 26, 3, 0.42);
+}
+
+.redeemBtn:active {
+  transform: scale(0.97);
+}
+
+/* ==========================================================================
+   Step 2: Officially Redeemed Voucher State
+   ========================================================================== */
+.redeemedBox {
+  position: relative;
+  z-index: 1;
+  background: rgba(255, 251, 235, 0.93);
+  border: 2px solid rgba(5, 150, 105, 0.45);
+  border-radius: 1.25rem;
+  padding: 1.35rem 1.1rem;
+  margin-bottom: 1.2rem;
+  text-align: center;
+  box-shadow: 0 12px 26px rgba(69, 26, 3, 0.12);
+}
+
+.redeemedIconCircle {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 9999px;
+  background: #059669;
+  color: #ffffff;
+  margin: 0 auto 0.65rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 18px rgba(5, 150, 105, 0.3);
+}
+
+.redeemedKicker {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: #047857;
+}
+
+.redeemedTitle {
+  font-family: var(--font-serif);
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: #3b1502;
+  margin: 0.35rem 0 0.35rem;
+}
+
+.redeemedDesc {
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: #78350f;
+  max-width: 26rem;
+  margin: 0 auto;
+}
+
+.redeemedNote {
+  margin-top: 0.85rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 0.75rem;
+  background: rgba(254, 243, 199, 0.85);
+  border: 1px solid rgba(217, 119, 6, 0.35);
+  font-size: 0.8rem;
+  font-style: italic;
+  color: #451a03;
+}
+
+.certMeta {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(120, 53, 15, 0.16);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  color: #78350f;
+}
+
+.actionsRow {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+}
+
+@media (min-width: 640px) {
+  .actionsRow {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+
+.whatsappBtn {
+  width: 100%;
+  padding: 0.82rem 1.35rem;
+  border-radius: 9999px;
+  background: #047857;
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 0;
+  box-shadow: 0 8px 18px rgba(4, 120, 87, 0.28);
+  cursor: pointer;
+}
+
+.copyBtn {
+  width: 100%;
+  padding: 0.82rem 1.35rem;
+  border-radius: 9999px;
+  background: #451a03;
+  color: #fef3c7;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 0;
+  box-shadow: 0 8px 18px rgba(69, 26, 3, 0.26);
+  cursor: pointer;
+}
+
+.resetBtn {
+  width: 100%;
+  padding: 0.75rem 1.15rem;
+  border-radius: 9999px;
+  background: rgba(255, 251, 235, 0.6);
+  border: 1px solid rgba(120, 53, 15, 0.2);
+  color: #451a03;
+  font-size: 0.75rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  cursor: pointer;
+}
+
+@media (min-width: 640px) {
+  .whatsappBtn,
+  .copyBtn,
+  .resetBtn {
+    width: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .goldenCard::after {
+    display: none;
+  }
+}

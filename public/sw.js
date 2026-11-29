@@ -1,4 +1,4 @@
-const CACHE_NAME = 'perfect-time-v65';
+const CACHE_NAME = 'perfect-time-v66';
 
 // Core shell assets for instant load (DO NOT precache HTML so navigation is always fresh)
 const STATIC_ASSETS = [

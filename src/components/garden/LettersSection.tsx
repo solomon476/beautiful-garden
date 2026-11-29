@@ -54,7 +54,18 @@ export const LettersSection: React.FC = () => {
       setCurrentUser(u);
       loadNotes();
     });
-    return unsubscribe;
+    const onNotesUpdated = () => {
+      loadNotes();
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('garden-notes-updated', onNotesUpdated);
+    }
+    return () => {
+      unsubscribe();
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('garden-notes-updated', onNotesUpdated);
+      }
+    };
   }, []);
 
   const handleStartCompose = () => {

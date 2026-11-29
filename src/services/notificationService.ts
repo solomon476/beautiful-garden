@@ -356,18 +356,21 @@ export const notificationService = {
         }
       });
 
-      // 2. Listen for Postgres INSERT / UPDATE changes across all shared garden tables
+      // 2. Listen for Postgres INSERT / UPDATE / DELETE changes across all shared garden tables
       const handleDbChange = (table: string, row: any, eventType?: string) => {
+        if (table === 'notes' && typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('garden-notes-updated'));
+        }
         if (!row) return;
         const targetUserId = activeRealtimeUserId || currentUserId;
         const authorId = row.suggested_by || row.author_id || row.added_by || row.contributor_id || row.user_id;
         // For date confirmations or song reactions, partner updates YOUR own row — never drop those UPDATEs
         const isPartnerUpdateOnOwnItem =
           eventType === 'UPDATE' && (table === 'hangout_suggestions' || table === 'songs');
-        if (authorId === targetUserId && !isPartnerUpdateOnOwnItem) return;
+        if (eventType !== 'DELETE' && authorId === targetUserId && !isPartnerUpdateOnOwnItem) return;
 
-        // Sync cloud notifications and alert immediately for genuine new/shared partner rows
-        this.syncCloudNotifications(targetUserId, true);
+        // Sync cloud notifications and alert immediately for genuine new/shared partner rows (or prune deletions)
+        this.syncCloudNotifications(targetUserId, eventType !== 'DELETE');
       };
 
       realtimeChannel
@@ -785,8 +788,29 @@ export const notificationService = {
         }
       }
 
+      // Prune stale partner letter notifications if that source row was deleted in Supabase
+      const liveLetterEntityIds = new Set<string>([
+        ...(notes.data || []).map((n: any) => n.id),
+        ...(capsules.data || []).map((c: any) => c.id),
+        ...(questions.data || []).map((q: any) => q.id),
+      ]);
+      const canPruneDeletedLetters = !notes.error && !capsules.error && !questions.error;
+
       // Merge cloud notifications with local ones and deduplicate
-      const existing = loadNotifications();
+      const existing = loadNotifications().filter((n) => {
+        if (
+          canPruneDeletedLetters &&
+          n.recipientId === userId &&
+          n.senderId !== userId &&
+          n.type === 'letter' &&
+          n.entityId &&
+          n.id.startsWith('notif-letter-') &&
+          !liveLetterEntityIds.has(n.entityId)
+        ) {
+          return false;
+        }
+        return true;
+      });
       const existingIds = new Set(existing.map((n) => n.id));
       const existingFingerprints = new Set(
         existing.map(
@@ -1060,6 +1084,16 @@ export const notificationService = {
     const remaining = all.filter((n) => !(n.id === id && n.recipientId === userId));
     saveNotifications(remaining);
     this.notifyListeners();
+  },
+
+  removeNotificationsForEntity(entityId: string): void {
+    if (!entityId) return;
+    const all = loadNotifications();
+    const remaining = all.filter((n) => n.entityId !== entityId);
+    if (remaining.length !== all.length) {
+      saveNotifications(remaining);
+      this.notifyListeners();
+    }
   },
 
   clearAll(userId: string): void {
