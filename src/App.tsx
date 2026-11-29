@@ -57,14 +57,24 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  // Background pre-warm Archive cache & modal chunks shortly after boot so tapping Archive opens immediately
+  // Background pre-warm Archive cache & key modal chunks shortly after first paint so tapping tabs opens immediately
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const timer = window.setTimeout(() => {
-      memoryArchiveService.prefetchArchiveCache();
+    const warm = () => {
       import('./components/garden/OurGardenModal').catch(() => {});
+      import('./components/garden/GardenDashboardOverview').catch(() => {});
       import('./components/garden/LittleArchiveSection').catch(() => {});
-    }, 900);
+      memoryArchiveService.prefetchArchiveCache();
+    };
+    const w = window as unknown as {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const idleId = w.requestIdleCallback(warm, { timeout: 350 });
+      return () => w.cancelIdleCallback?.(idleId);
+    }
+    const timer = window.setTimeout(warm, 250);
     return () => window.clearTimeout(timer);
   }, []);
 

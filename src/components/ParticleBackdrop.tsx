@@ -33,9 +33,30 @@ export const ParticleBackdrop: React.FC = () => {
 
     window.addEventListener('resize', handleResize);
 
-    // Generate floating firefly and star particles
-    const particleCount = Math.min(45, Math.floor((width * height) / 22000));
+    // Generate floating firefly and star particles (pre-bake radial glow stamps once for zero per-frame allocations)
+    const particleCount = Math.min(34, Math.floor((width * height) / 26000));
     const particles: Particle[] = [];
+
+    const createStamp = (hue: number) => {
+      const size = 28;
+      const off = document.createElement('canvas');
+      off.width = size;
+      off.height = size;
+      const octx = off.getContext('2d');
+      if (octx) {
+        const half = size / 2;
+        const glow = octx.createRadialGradient(half, half, 0, half, half, half);
+        glow.addColorStop(0, `hsla(${hue}, 95%, 78%, 1)`);
+        glow.addColorStop(0.35, `hsla(${hue}, 90%, 66%, 0.42)`);
+        glow.addColorStop(1, `hsla(${hue}, 90%, 60%, 0)`);
+        octx.fillStyle = glow;
+        octx.fillRect(0, 0, size, size);
+      }
+      return off;
+    };
+
+    const goldStamp = createStamp(48);
+    const roseStamp = createStamp(330);
 
     for (let i = 0; i < particleCount; i++) {
       particles.push({
@@ -55,8 +76,9 @@ export const ParticleBackdrop: React.FC = () => {
     const render = () => {
       ctx.clearRect(0, 0, width, height);
 
-      // Draw and update each particle
-      particles.forEach((p) => {
+      // Draw and update each particle using cached offscreen radial stamps
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
         if (!prefersReducedMotion) {
           p.x += p.speedX;
           p.y += p.speedY;
@@ -66,29 +88,23 @@ export const ParticleBackdrop: React.FC = () => {
             p.alphaSpeed = -p.alphaSpeed;
           }
 
-          // Loop boundaries smoothly
           if (p.y < -10) p.y = height + 10;
           if (p.x < -10) p.x = width + 10;
           if (p.x > width + 10) p.x = -10;
         }
 
-        // Glow halo
-        const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * 3.5);
-        glow.addColorStop(0, `hsla(${p.hue}, 95%, 75%, ${p.alpha})`);
-        glow.addColorStop(0.5, `hsla(${p.hue}, 90%, 65%, ${p.alpha * 0.4})`);
-        glow.addColorStop(1, `hsla(${p.hue}, 90%, 60%, 0)`);
+        const stamp = p.hue === 48 ? goldStamp : roseStamp;
+        const radius = p.size * 3.5;
+        ctx.globalAlpha = p.alpha;
+        ctx.drawImage(stamp, p.x - radius, p.y - radius, radius * 2, radius * 2);
 
-        ctx.fillStyle = glow;
+        ctx.globalAlpha = Math.min(1, p.alpha + 0.2);
+        ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size * 3.5, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, p.size * 0.65, 0, Math.PI * 2);
         ctx.fill();
-
-        // Core bright point
-        ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(1, p.alpha + 0.2)})`;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size * 0.7, 0, Math.PI * 2);
-        ctx.fill();
-      });
+      }
+      ctx.globalAlpha = 1;
 
       if (!prefersReducedMotion) {
         animationFrameId = requestAnimationFrame(render);
@@ -110,6 +126,8 @@ export const ParticleBackdrop: React.FC = () => {
         src="/assets/dreamy_night_garden.jpg"
         alt="Romantic Dreamy Night Garden"
         className="garden-backdrop-image"
+        decoding="async"
+        fetchPriority="high"
       />
       {/* Twilight atmospheric overlay */}
       <div className="garden-overlay-gradient" />

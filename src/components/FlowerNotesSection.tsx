@@ -4,6 +4,7 @@ import confetti from 'canvas-confetti';
 import { giftContent, type FlowerNoteItem } from '../data/giftContent';
 import { soundEngine } from '../utils/audio';
 import { GardenHeartButton } from './garden/GardenHeartButton';
+import styles from './FlowerNotesSection.module.css';
 
 export const FlowerNotesSection: React.FC = () => {
   const [unlockedIds, setUnlockedIds] = useState<string[]>([]);
@@ -36,28 +37,28 @@ export const FlowerNotesSection: React.FC = () => {
   const totalCount = giftContent.flowerNotes.length;
 
   return (
-    <section id="notes" className="relative py-16 px-4 z-10 max-w-4xl mx-auto">
+    <section id="notes" className={styles.section}>
       {/* Header */}
-      <div className="text-center mb-10">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-500/10 border border-rose-400/20 text-rose-300 text-xs font-medium uppercase tracking-wider mb-3">
+      <div className={styles.header}>
+        <div className={styles.topBadge}>
           <Sparkles className="w-3.5 h-3.5" />
           <span>Little Whispers</span>
         </div>
-        <h2 className="font-serif text-3xl sm:text-4xl md:text-5xl font-bold text-white mb-3">
+        <h2 className={styles.title}>
           The Flower Notes
         </h2>
-        <p className="text-slate-300 text-sm sm:text-base max-w-md mx-auto font-light">
+        <p className={styles.subtitle}>
           Tap each blossom along the path to unfurl a gentle reason why you are cherished.
         </p>
 
         {/* Discovery Tracker */}
-        <div className="inline-flex items-center gap-2 mt-4 px-4 py-1.5 rounded-full bg-slate-900/60 border border-white/10 backdrop-blur-md">
-          <span className="text-xs text-slate-300">Blossoms opened:</span>
-          <span className="text-xs font-bold text-pink-300">
+        <div className={styles.trackerPill}>
+          <span className={styles.trackerLabel}>Blossoms opened:</span>
+          <span className={styles.trackerCount}>
             {unlockedCount} / {totalCount}
           </span>
           {unlockedCount === totalCount && (
-            <span className="text-xs text-amber-300 font-medium flex items-center gap-1 animate-pulse">
+            <span className={`${styles.trackerAllDone} animate-pulse`}>
               <CheckCircle2 className="w-3.5 h-3.5" /> All Bloomed!
             </span>
           )}
@@ -65,7 +66,7 @@ export const FlowerNotesSection: React.FC = () => {
       </div>
 
       {/* Interactive Flowers Trail */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+      <div className={styles.grid}>
         {giftContent.flowerNotes.map((flower) => {
           const isUnlocked = unlockedIds.includes(flower.id);
 
@@ -73,11 +74,7 @@ export const FlowerNotesSection: React.FC = () => {
             <div
               key={flower.id}
               onClick={() => handleFlowerClick(flower)}
-              className={`flower-button relative p-6 rounded-2xl cursor-pointer backdrop-blur-md border transition-all duration-300 text-left ${
-                isUnlocked
-                  ? 'bg-slate-900/70 border-pink-400/40 shadow-lg shadow-pink-500/10 hover:border-pink-300'
-                  : 'bg-slate-900/40 border-white/10 hover:border-pink-400/30 hover:bg-slate-900/60'
-              }`}
+              className={`${styles.card} ${isUnlocked ? styles.cardUnlocked : ''}`}
               role="button"
               tabIndex={0}
               onKeyDown={(e) => {
@@ -90,37 +87,37 @@ export const FlowerNotesSection: React.FC = () => {
             >
               {/* Glow Aura */}
               <div
-                className="absolute -top-3 -right-3 w-16 h-16 rounded-full opacity-30 blur-xl pointer-events-none"
+                className={styles.cardAura}
                 style={{ backgroundColor: flower.color }}
               />
 
-              <div className="flex items-start justify-between mb-4">
-                <div className="w-14 h-14 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-3xl shadow-inner group-hover:scale-110 transition-transform">
+              <div className={styles.cardTop}>
+                <div className={styles.emojiTile}>
                   <span className={isUnlocked ? 'animate-bounce' : 'flower-pulse'}>
                     {flower.emoji}
                   </span>
                 </div>
                 {isUnlocked ? (
-                  <span className="px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-300 text-[10px] font-semibold tracking-wider uppercase border border-pink-500/30">
+                  <span className={styles.statusPillBloomed}>
                     Bloomed
                   </span>
                 ) : (
-                  <span className="px-2 py-0.5 rounded-full bg-white/10 text-slate-400 text-[10px] tracking-wider uppercase">
+                  <span className={styles.statusPillSealed}>
                     Tap to open
                   </span>
                 )}
               </div>
 
-              <h3 className="font-serif text-lg sm:text-xl font-semibold text-white mb-1">
+              <h3 className={styles.cardTitle}>
                 {flower.title}
               </h3>
-              <p className="text-xs text-pink-200/80 mb-2 font-mono">
+              <p className={styles.cardFlowerName}>
                 {flower.name}
               </p>
-              <p className="text-xs sm:text-sm text-slate-300 line-clamp-3 font-light leading-relaxed mb-3">
+              <p className={styles.cardExcerpt}>
                 {isUnlocked ? flower.note : 'A hidden note waiting to be read...'}
               </p>
-              <div className="flex items-center justify-end">
+              <div className={styles.cardFooter}>
                 <GardenHeartButton
                   kind="flower"
                   itemId={flower.id}
@@ -136,42 +133,48 @@ export const FlowerNotesSection: React.FC = () => {
       {/* Flower Note Modal Dialog */}
       {activeNote && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/80 backdrop-blur-md animate-fade-in"
+          className={styles.modalBackdrop}
           onClick={handleClose}
         >
           <div
-            className="relative max-w-lg w-full bg-gradient-to-b from-slate-900 via-slate-900 to-indigo-950/95 rounded-3xl p-7 sm:p-10 border border-pink-400/40 shadow-2xl text-center animate-scale-up"
+            className={`${styles.modalCard} animate-scale-up`}
             onClick={(e) => e.stopPropagation()}
           >
+            <div
+              className={styles.modalTopGlow}
+              style={{ backgroundColor: activeNote.color }}
+            />
+
             {/* Close Button */}
             <button
+              type="button"
               onClick={handleClose}
-              className="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white flex items-center justify-center transition-colors"
+              className={styles.modalCloseBtn}
               aria-label="Close note"
             >
               <X className="w-4 h-4" />
             </button>
 
             {/* Blossom Emoji Icon */}
-            <div className="mx-auto w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-pink-500/10 border border-pink-400/30 flex items-center justify-center text-4xl sm:text-5xl mb-4 shadow-lg shadow-pink-500/20">
+            <div className={styles.modalEmojiHalo}>
               <span className="animate-pulse">{activeNote.emoji}</span>
             </div>
 
-            <span className="text-xs sm:text-sm font-mono text-pink-300 uppercase tracking-widest">
+            <span className={styles.modalKicker}>
               {activeNote.name}
             </span>
 
-            <h3 className="font-serif text-2xl sm:text-3xl font-bold text-white mt-1.5 mb-5 tracking-tight">
+            <h3 className={styles.modalTitle}>
               {activeNote.title}
             </h3>
 
-            <div className="p-5 sm:p-6 rounded-2xl bg-white/[0.04] border border-pink-300/20 mb-6 text-left shadow-inner">
-              <p className="text-pink-100/95 font-serif text-base sm:text-lg leading-relaxed sm:leading-loose">
+            <div className={styles.quoteFrame}>
+              <p className={styles.quoteText}>
                 “{activeNote.note}”
               </p>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className={styles.modalActions}>
               <GardenHeartButton
                 kind="flower"
                 itemId={activeNote.id}
@@ -181,11 +184,11 @@ export const FlowerNotesSection: React.FC = () => {
                 likedLabel="Loved"
               />
               <button
+                type="button"
                 onClick={handleClose}
-                className="flex-1 py-3 rounded-full text-pink-200 text-xs sm:text-sm font-semibold uppercase tracking-wider border border-pink-400/40 transition-all shadow-md active:scale-95"
-                style={{ background: 'linear-gradient(90deg, rgba(236,72,153,0.28), rgba(168,85,247,0.28))' }}
+                className={styles.modalKeepBtn}
               >
-                Close & Keep in Heart 🌸
+                <span>Keep in Heart 🌸</span>
               </button>
             </div>
           </div>

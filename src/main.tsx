@@ -11,7 +11,7 @@ import {
 } from './utils/appSync'
 import { triggerSafeChunkRecovery } from './utils/lazyRecovery'
 
-const APP_VERSION = '5.47.0';
+const APP_VERSION = '5.48.0';
 
 if (typeof window !== 'undefined') {
   stripSyncQueryParam();
@@ -24,17 +24,19 @@ if (typeof window !== 'undefined') {
 }
 
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
-  // Automatically purge stale service worker caches when a newer version is live on the server (with localStorage cooldown)
-  fetch('/version.json?t=' + Date.now(), { cache: 'no-store' })
-    .then((res) => (res.ok ? res.json() : null))
-    .then((meta) => {
-      const serverVersion = meta?.version;
-      if (serverVersion && serverVersion !== APP_VERSION && !hasRecentAutoSync(serverVersion)) {
-        markAutoSyncedVersion(serverVersion);
-        forceAppSync();
-      }
-    })
-    .catch(() => {});
+  // Check server version quietly after initial paint so network/startup stays snappy
+  window.setTimeout(() => {
+    fetch('/version.json?t=' + Date.now(), { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((meta) => {
+        const serverVersion = meta?.version;
+        if (serverVersion && serverVersion !== APP_VERSION && !hasRecentAutoSync(serverVersion)) {
+          markAutoSyncedVersion(serverVersion);
+          forceAppSync();
+        }
+      })
+      .catch(() => {});
+  }, 850);
 
   // Only reload on controllerchange when upgrading an existing controller (never interrupt first install)
   const hadController = Boolean(navigator.serviceWorker.controller);

@@ -1352,6 +1352,8 @@ function purgeStaleBrokenMemories(entries: MemoryEntry[]): MemoryEntry[] {
 const ARCHIVE_META_COLUMNS = 'id, contributor_id, title, caption, description, date_taken, is_shared, created_at';
 let inMemoryMemoriesCache: MemoryEntry[] | null = null;
 let prefetchMemoriesPromise: Promise<MemoryEntry[]> | null = null;
+let inFlightGetMemoriesPromise: Promise<MemoryEntry[]> | null = null;
+let lastMemoriesFetchAt = 0;
 
 function dedupeAndFilterVisibleMemories(list: MemoryEntry[]): MemoryEntry[] {
   const user = authService.getCurrentUser();
@@ -1372,6 +1374,7 @@ function toLightLocalMemories(entries: MemoryEntry[]): MemoryEntry[] {
 
 async function persistArchiveCache(entries: MemoryEntry[]): Promise<void> {
   inMemoryMemoriesCache = entries;
+  lastMemoriesFetchAt = Date.now();
   mediaStorage.saveCachedMemories(entries).catch(() => { });
   saveLocal(STORAGE_KEYS.MEMORIES, toLightLocalMemories(entries));
 }
@@ -1536,128 +1539,145 @@ export const memoryArchiveService = {
   },
 
   async getMemories(): Promise<MemoryEntry[]> {
-    const user = authService.getCurrentUser();
-    const deletedIds = new Set(this.getDeletedMemoryIds());
-    const isAuthed = authService.isAuthenticated();
-
-    if (typeof window !== 'undefined' && !localStorage.getItem(CLEANUP_KEY_V525)) {
-      try {
-        const raw = loadLocal<MemoryEntry[]>(STORAGE_KEYS.MEMORIES, []);
-        const cleaned = purgeStaleBrokenMemories(raw);
-        saveLocal(STORAGE_KEYS.MEMORIES, toLightLocalMemories(cleaned));
-        localStorage.setItem(CLEANUP_KEY_V525, 'true');
-      } catch { }
+    if (inFlightGetMemoriesPromise) {
+      return inFlightGetMemoriesPromise;
     }
 
-    // Seed fast lookup map from in-memory cache + IndexedDB + localStorage (never drop existing photoUrl blobs)
-    const idbCached = inMemoryMemoriesCache || (await mediaStorage.getCachedMemories<MemoryEntry>()) || [];
-    if (!inMemoryMemoriesCache && idbCached.length > 0) {
-      inMemoryMemoriesCache = idbCached;
+    // Serve recent in-memory hydration immediately to keep tab switches & prefetches instant
+    if (inMemoryMemoriesCache && inMemoryMemoriesCache.length > 0 && Date.now() - lastMemoriesFetchAt < 15000) {
+      return dedupeAndFilterVisibleMemories(inMemoryMemoriesCache);
     }
-    const localAll = loadLocal<MemoryEntry[]>(STORAGE_KEYS.MEMORIES, []);
-    const cachedById = new Map<string, MemoryEntry>();
-    for (const item of [...localAll, ...idbCached]) {
-      if (!item || !item.id || deletedIds.has(item.id)) continue;
-      const existing = cachedById.get(item.id);
-      if (!existing || (!existing.photoUrl && item.photoUrl)) {
-        cachedById.set(item.id, item);
+
+    inFlightGetMemoriesPromise = (async () => {
+      const user = authService.getCurrentUser();
+      const deletedIds = new Set(this.getDeletedMemoryIds());
+      const isAuthed = authService.isAuthenticated();
+
+      if (typeof window !== 'undefined' && !localStorage.getItem(CLEANUP_KEY_V525)) {
+        try {
+          const raw = loadLocal<MemoryEntry[]>(STORAGE_KEYS.MEMORIES, []);
+          const cleaned = purgeStaleBrokenMemories(raw);
+          saveLocal(STORAGE_KEYS.MEMORIES, toLightLocalMemories(cleaned));
+          localStorage.setItem(CLEANUP_KEY_V525, 'true');
+        } catch { }
       }
-    }
-    const localVisible = Array.from(cachedById.values()).filter((m) =>
-      isAuthed ? m.contributorId === user.id || m.isShared : m.isShared
-    );
 
-    if (isLiveSupabaseConfigured && supabase) {
-      syncLocalDraftsToCloud().catch((err) => console.warn('Background sync error:', err));
-      // Fetch lightweight metadata (~4KB) first instead of downloading 2MB+ base64 blobs on every open
-      const { data: metaData, error } = await supabase
-        .from('garden_memories')
-        .select(ARCHIVE_META_COLUMNS)
-        .order('created_at', { ascending: false });
-
-      if (!error && Array.isArray(metaData) && metaData.length > 0) {
-        const visibleMeta = metaData.filter((d: any) => {
-          if (deletedIds.has(d.id)) return false;
-          return isAuthed ? d.contributor_id === user.id || d.is_shared : d.is_shared;
-        });
-
-        // Only fetch photo_url for rows that are not already cached with a full image URL
-        const missingPhotoIds = visibleMeta
-          .filter((d: any) => !d.photo_url && !cachedById.get(d.id)?.photoUrl)
-          .map((d: any) => d.id as string);
-
-        const photoMap = new Map<string, string>();
-        if (missingPhotoIds.length > 0) {
-          const firstChunk = missingPhotoIds.slice(0, 6);
-          const { data: firstPhotos } = await supabase
-            .from('garden_memories')
-            .select('id, photo_url')
-            .in('id', firstChunk);
-          for (const p of firstPhotos || []) {
-            if (p?.id && p.photo_url) photoMap.set(p.id, p.photo_url);
-          }
-
-          // Stream any older missing photos quietly in batches of 6 in the background
-          const remainingIds = missingPhotoIds.slice(6);
-          if (remainingIds.length > 0 && supabase) {
-            const client = supabase;
-            (async () => {
-              let updatedAny = false;
-              for (let i = 0; i < remainingIds.length; i += 6) {
-                const batch = remainingIds.slice(i, i + 6);
-                const { data: batchPhotos } = await client
-                  .from('garden_memories')
-                  .select('id, photo_url')
-                  .in('id', batch);
-                if (batchPhotos && batchPhotos.length > 0 && inMemoryMemoriesCache) {
-                  const batchMap = new Map<string, string>();
-                  for (const bp of batchPhotos) {
-                    if (bp?.id && bp.photo_url) batchMap.set(bp.id, bp.photo_url);
-                  }
-                  if (batchMap.size > 0) {
-                    updatedAny = true;
-                    inMemoryMemoriesCache = inMemoryMemoriesCache.map((m) =>
-                      batchMap.has(m.id) ? { ...m, photoUrl: batchMap.get(m.id)! } : m
-                    );
-                  }
-                }
-              }
-              if (updatedAny && inMemoryMemoriesCache) {
-                await persistArchiveCache(inMemoryMemoriesCache);
-                if (typeof window !== 'undefined') {
-                  window.dispatchEvent(new Event('garden-memories-updated'));
-                }
-              }
-            })().catch(() => { });
-          }
+      // Seed fast lookup map from in-memory cache + IndexedDB + localStorage (never drop existing photoUrl blobs)
+      const idbCached = inMemoryMemoriesCache || (await mediaStorage.getCachedMemories<MemoryEntry>()) || [];
+      if (!inMemoryMemoriesCache && idbCached.length > 0) {
+        inMemoryMemoriesCache = idbCached;
+      }
+      const localAll = loadLocal<MemoryEntry[]>(STORAGE_KEYS.MEMORIES, []);
+      const cachedById = new Map<string, MemoryEntry>();
+      for (const item of [...localAll, ...idbCached]) {
+        if (!item || !item.id || deletedIds.has(item.id)) continue;
+        const existing = cachedById.get(item.id);
+        if (!existing || (!existing.photoUrl && item.photoUrl)) {
+          cachedById.set(item.id, item);
         }
-
-        const cloudEntries = visibleMeta.map((d: any) =>
-          parseCloudMemoryRow(d, photoMap.get(d.id) || cachedById.get(d.id)?.photoUrl)
-        );
-        const cleanCloud = purgeStaleBrokenMemories(cloudEntries);
-        const localMap = new Map<string, MemoryEntry>(localVisible.map((l) => [l.id, l]));
-        const mergedCloudEntries = await resolvePlayableVideos(cleanCloud, localMap);
-
-        const cloudIds = new Set(mergedCloudEntries.map((e) => e.id));
-        const recentLocalOnly = await resolvePlayableVideos(
-          localVisible.filter((m) => {
-            if (cloudIds.has(m.id)) return false;
-            const age = m.createdAt ? Date.now() - new Date(m.createdAt).getTime() : 0;
-            return age > 0 && age < 5 * 60 * 1000;
-          })
-        );
-
-        const fullEntries = purgeStaleBrokenMemories([...recentLocalOnly, ...mergedCloudEntries]);
-        addKnownCloudIds(mergedCloudEntries.map((e) => e.id));
-        await persistArchiveCache(fullEntries);
-        return fullEntries;
       }
-    }
+      const localVisible = Array.from(cachedById.values()).filter((m) =>
+        isAuthed ? m.contributorId === user.id || m.isShared : m.isShared
+      );
 
-    const fallback = await resolvePlayableVideos(localVisible);
-    if (fallback.length > 0) inMemoryMemoriesCache = fallback;
-    return fallback;
+      if (isLiveSupabaseConfigured && supabase) {
+        syncLocalDraftsToCloud().catch((err) => console.warn('Background sync error:', err));
+        // Fetch lightweight metadata (~4KB) first instead of downloading 2MB+ base64 blobs on every open
+        const { data: metaData, error } = await supabase
+          .from('garden_memories')
+          .select(ARCHIVE_META_COLUMNS)
+          .order('created_at', { ascending: false });
+
+        if (!error && Array.isArray(metaData) && metaData.length > 0) {
+          const visibleMeta = metaData.filter((d: any) => {
+            if (deletedIds.has(d.id)) return false;
+            return isAuthed ? d.contributor_id === user.id || d.is_shared : d.is_shared;
+          });
+
+          // Only fetch photo_url for rows that are not already cached with a full image URL
+          const missingPhotoIds = visibleMeta
+            .filter((d: any) => !d.photo_url && !cachedById.get(d.id)?.photoUrl)
+            .map((d: any) => d.id as string);
+
+          const photoMap = new Map<string, string>();
+          if (missingPhotoIds.length > 0) {
+            const firstChunk = missingPhotoIds.slice(0, 6);
+            const { data: firstPhotos } = await supabase
+              .from('garden_memories')
+              .select('id, photo_url')
+              .in('id', firstChunk);
+            for (const p of firstPhotos || []) {
+              if (p?.id && p.photo_url) photoMap.set(p.id, p.photo_url);
+            }
+
+            // Stream remaining missing photos concurrently (2 batches at a time) so albums populate fast
+            const remainingIds = missingPhotoIds.slice(6);
+            if (remainingIds.length > 0 && supabase) {
+              const client = supabase;
+              (async () => {
+                const chunks: string[][] = [];
+                for (let i = 0; i < remainingIds.length; i += 6) {
+                  chunks.push(remainingIds.slice(i, i + 6));
+                }
+                const batchMap = new Map<string, string>();
+                for (let i = 0; i < chunks.length; i += 2) {
+                  const pair = chunks.slice(i, i + 2);
+                  const pairResults = await Promise.all(
+                    pair.map((batch) =>
+                      client.from('garden_memories').select('id, photo_url').in('id', batch)
+                    )
+                  );
+                  for (const res of pairResults) {
+                    for (const bp of res.data || []) {
+                      if (bp?.id && bp.photo_url) batchMap.set(bp.id, bp.photo_url);
+                    }
+                  }
+                }
+                if (batchMap.size > 0 && inMemoryMemoriesCache) {
+                  inMemoryMemoriesCache = inMemoryMemoriesCache.map((m) =>
+                    batchMap.has(m.id) ? { ...m, photoUrl: batchMap.get(m.id)! } : m
+                  );
+                  void persistArchiveCache(inMemoryMemoriesCache);
+                  if (typeof window !== 'undefined') {
+                    window.dispatchEvent(new Event('garden-memories-updated'));
+                  }
+                }
+              })().catch(() => { });
+            }
+          }
+
+          const cloudEntries = visibleMeta.map((d: any) =>
+            parseCloudMemoryRow(d, photoMap.get(d.id) || cachedById.get(d.id)?.photoUrl)
+          );
+          const cleanCloud = purgeStaleBrokenMemories(cloudEntries);
+          const localMap = new Map<string, MemoryEntry>(localVisible.map((l) => [l.id, l]));
+          const mergedCloudEntries = await resolvePlayableVideos(cleanCloud, localMap);
+
+          const cloudIds = new Set(mergedCloudEntries.map((e) => e.id));
+          const recentLocalOnly = await resolvePlayableVideos(
+            localVisible.filter((m) => {
+              if (cloudIds.has(m.id)) return false;
+              const age = m.createdAt ? Date.now() - new Date(m.createdAt).getTime() : 0;
+              return age > 0 && age < 5 * 60 * 1000;
+            })
+          );
+
+          const fullEntries = purgeStaleBrokenMemories([...recentLocalOnly, ...mergedCloudEntries]);
+          lastMemoriesFetchAt = Date.now();
+          addKnownCloudIds(mergedCloudEntries.map((e) => e.id));
+          void persistArchiveCache(fullEntries);
+          return fullEntries;
+        }
+      }
+
+      const fallback = await resolvePlayableVideos(localVisible);
+      if (fallback.length > 0) inMemoryMemoriesCache = fallback;
+      return fallback;
+    })().finally(() => {
+      inFlightGetMemoriesPromise = null;
+    });
+
+    return inFlightGetMemoriesPromise;
   },
 
   async addMemory(memory: {
@@ -2030,6 +2050,8 @@ export const memoryArchiveService = {
       active.unshift(item.originalMemory);
       saveLocal(STORAGE_KEYS.MEMORIES, active);
     }
+    inMemoryMemoriesCache = null;
+    lastMemoriesFetchAt = 0;
 
     // Cloud re-add if available
     if (isLiveSupabaseConfigured && supabase) {
