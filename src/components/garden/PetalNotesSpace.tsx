@@ -5,12 +5,15 @@ import {
   Lock,
   Globe2,
   X,
+  Trash2,
 } from 'lucide-react';
 import { petalNotesService, authService } from '../../services/gardenService';
 import type { PetalNoteEntry, UserProfile } from '../../types/garden';
 import { soundEngine } from '../../utils/audio';
 import { DecoratedPrivacyToggle } from './DecoratedPrivacyToggle';
 import { GardenHeartButton } from './GardenHeartButton';
+import { KeepsakeLockBadge } from './KeepsakeLockBadge';
+import { getKeepsakeLockStatus } from '../../utils/keepsakeLock';
 import styles from './PetalNotesSpace.module.css';
 
 const PALETTE = [
@@ -99,6 +102,14 @@ export const PetalNotesSpace: React.FC = () => {
 
   const handleTogglePrivacy = async (petal: PetalNoteEntry, e: React.MouseEvent) => {
     e.stopPropagation();
+    const lock = getKeepsakeLockStatus({
+      id: petal.id,
+      createdAt: petal.createdAt,
+      isShared: petal.isShared,
+    });
+    if (petal.authorId !== currentUser.id || (petal.isShared && lock.isLocked)) {
+      return;
+    }
     soundEngine.playSparkle();
     const updatedShared = !petal.isShared;
     setPetals((prev) =>
@@ -106,11 +117,25 @@ export const PetalNotesSpace: React.FC = () => {
     );
     try {
       await petalNotesService.togglePetalPrivacy(petal.id);
-    } catch (err) {
+    } catch (err: any) {
       console.warn('Could not toggle petal privacy:', err);
       setPetals((prev) =>
         prev.map((p) => (p.id === petal.id ? { ...p, isShared: petal.isShared } : p))
       );
+      if (err?.message) window.alert(err.message);
+    }
+  };
+
+  const handleDeletePetal = async (petal: PetalNoteEntry) => {
+    if (petal.authorId !== currentUser.id) return;
+    if (window.confirm('Remove this petal note?')) {
+      try {
+        await petalNotesService.deletePetal(petal.id);
+        setActivePetal(null);
+        await loadPetals();
+      } catch (err: any) {
+        window.alert(err?.message || 'Could not remove petal note.');
+      }
     }
   };
 
@@ -403,17 +428,37 @@ export const PetalNotesSpace: React.FC = () => {
                       >
                         <span>{petal.emoji}</span>
                       </div>
-                      <button
-                        type="button"
-                        onClick={(e) => handleTogglePrivacy(petal, e)}
-                        className={`${styles.privacyBadge} ${
-                          petal.isShared ? styles.privacyBadgeShared : styles.privacyBadgePrivate
-                        }`}
-                        title={petal.isShared ? 'Tap to make private' : 'Tap to share with your love'}
-                      >
-                        {petal.isShared ? <Globe2 className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
-                        <span>{petal.isShared ? 'Shared 💌' : 'Private 🔒'}</span>
-                      </button>
+                      {(() => {
+                        const petalLock = getKeepsakeLockStatus({
+                          id: petal.id,
+                          createdAt: petal.createdAt,
+                          isShared: petal.isShared,
+                        });
+                        const canToggle = isMine && (!petal.isShared || !petalLock.isLocked);
+                        return canToggle ? (
+                          <button
+                            type="button"
+                            onClick={(e) => handleTogglePrivacy(petal, e)}
+                            className={`${styles.privacyBadge} ${
+                              petal.isShared ? styles.privacyBadgeShared : styles.privacyBadgePrivate
+                            }`}
+                            title={petal.isShared ? 'Tap to make private' : 'Tap to share with your love'}
+                          >
+                            {petal.isShared ? <Globe2 className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
+                            <span>{petal.isShared ? 'Shared 💌' : 'Private 🔒'}</span>
+                          </button>
+                        ) : (
+                          <span
+                            className={`${styles.privacyBadge} ${
+                              petal.isShared ? styles.privacyBadgeShared : styles.privacyBadgePrivate
+                            }`}
+                            title={petal.isShared ? 'Shared & established in Our Garden' : 'Private'}
+                          >
+                            {petal.isShared ? <Globe2 className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
+                            <span>{petal.isShared ? 'Shared 🔒' : 'Private 🔒'}</span>
+                          </span>
+                        );
+                      })()}
                     </div>
 
                     <p className={styles.petalBody}>
@@ -521,14 +566,52 @@ export const PetalNotesSpace: React.FC = () => {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '8px',
               fontSize: '11px',
               fontFamily: 'ui-monospace, monospace',
               color: 'var(--pet-muted)',
               paddingTop: '10px',
               borderTop: '1px solid rgba(244, 114, 182, 0.2)',
             }}>
-              <span>From: {activePetal.authorId === currentUser.id ? 'You' : activePetal.authorName || partner.displayName}</span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <span>From: {activePetal.authorId === currentUser.id ? 'You' : activePetal.authorName || partner.displayName}</span>
+                <KeepsakeLockBadge
+                  id={activePetal.id}
+                  createdAt={activePetal.createdAt}
+                  isShared={activePetal.isShared}
+                  isAuthor={activePetal.authorId === currentUser.id}
+                  compact
+                />
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                {activePetal.authorId === currentUser.id &&
+                  !getKeepsakeLockStatus({
+                    id: activePetal.id,
+                    createdAt: activePetal.createdAt,
+                    isShared: activePetal.isShared,
+                  }).isLocked && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeletePetal(activePetal)}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        padding: '4px 10px',
+                        borderRadius: '9999px',
+                        background: 'rgba(244, 63, 94, 0.18)',
+                        border: '1px solid rgba(244, 63, 94, 0.38)',
+                        color: '#fda4af',
+                        fontSize: '11px',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>Remove</span>
+                    </button>
+                  )}
                 <GardenHeartButton
                   kind="petal"
                   itemId={activePetal.id}

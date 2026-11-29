@@ -4,6 +4,7 @@ import { authService, AUTHORIZED_PROFILES } from './authService';
 import { mediaStorage } from '../utils/mediaStorage';
 import { isSpotifyUrl, getCleanSpotifyUrl, fetchSpotifyOEmbed } from '../utils/spotify';
 import { parseCapsuleReleaseDate } from '../utils/dateParser';
+import { assertKeepsakeEditable, recordSharedTransition } from '../utils/keepsakeLock';
 export { authService };
 export const DEFAULT_PROFILES = AUTHORIZED_PROFILES;
 export type { UserProfile } from '../types/garden';
@@ -319,6 +320,7 @@ const STORAGE_KEYS = {
   NOTES: 'perfect_time_notes',
   DELETED_NOTE_IDS: 'perfect_time_deleted_note_ids_v1',
   SONGS: 'perfect_time_songs',
+  DELETED_SONG_IDS: 'perfect_time_deleted_song_ids_v1',
   SHELF: 'perfect_time_shelf',
   MEMORIES: 'perfect_time_archive_memories',
   DELETED_MEMORIES: 'perfect_time_deleted_memories_v1',
@@ -436,6 +438,22 @@ function getKnownCloudIds(): Set<string> {
   } catch {
     return new Set();
   }
+}
+
+const PERMANENTLY_REMOVED_SONG_IDS = new Set(['song-1795782819402-i73b']);
+
+function getDeletedSongIds(): Set<string> {
+  const stored = loadLocal<string[]>(STORAGE_KEYS.DELETED_SONG_IDS, []);
+  return new Set([...PERMANENTLY_REMOVED_SONG_IDS, ...stored]);
+}
+
+function addDeletedSongIds(ids: string[]): void {
+  if (!ids.length) return;
+  const merged = new Set(loadLocal<string[]>(STORAGE_KEYS.DELETED_SONG_IDS, []));
+  for (const id of ids) {
+    if (id) merged.add(id);
+  }
+  saveLocal(STORAGE_KEYS.DELETED_SONG_IDS, Array.from(merged).slice(-400));
 }
 
 function getDeletedNoteIds(): Set<string> {
@@ -562,9 +580,16 @@ export async function syncLocalDraftsToCloud(): Promise<void> {
       }));
     queueBatchUpsert('mood_entries', moodRows);
 
+    const deletedMemoryIds = new Set(loadLocal<string[]>(STORAGE_KEYS.DELETED_MEMORY_IDS, []));
     const cachedMems = (await mediaStorage.getCachedMemories<MemoryEntry>()) || loadLocal<MemoryEntry[]>(STORAGE_KEYS.MEMORIES, []);
     const memoryRows = cachedMems
-      .filter((mem) => isUnsyncedOwned(mem.id, mem.contributorId) && Boolean(mem.photoUrl))
+      .filter(
+        (mem) =>
+          isUnsyncedOwned(mem.id, mem.contributorId) &&
+          Boolean(mem.photoUrl) &&
+          !deletedMemoryIds.has(mem.id) &&
+          !isGeneratedOrDuplicateArchiveMemory(mem)
+      )
       .map((mem) => ({
         id: mem.id,
         contributor_id: mem.contributorId,
@@ -593,8 +618,9 @@ export async function syncLocalDraftsToCloud(): Promise<void> {
       }));
     queueBatchUpsert('recommendations', shelfRows);
 
+    const deletedSongIds = getDeletedSongIds();
     const songRows = loadLocal<SongEntry[]>(STORAGE_KEYS.SONGS, [])
-      .filter((song) => isUnsyncedOwned(song.id, song.addedBy))
+      .filter((song) => isUnsyncedOwned(song.id, song.addedBy) && !deletedSongIds.has(song.id))
       .map((song) => ({
         id: song.id,
         added_by: song.addedBy,
@@ -720,6 +746,48 @@ export const notesService = {
     const partner = authService.getPartner();
     const now = new Date().toISOString();
 
+    const all = loadLocal<NoteEntry[]>(STORAGE_KEYS.NOTES, []);
+    const existingIndex = note.id ? all.findIndex((n) => n.id === note.id) : -1;
+    let existingTarget: { authorId: string; isShared: boolean; createdAt: string } | null =
+      existingIndex >= 0
+        ? {
+            authorId: all[existingIndex].authorId,
+            isShared: all[existingIndex].isShared,
+            createdAt: all[existingIndex].createdAt,
+          }
+        : null;
+
+    if (note.id && !existingTarget && isLiveSupabaseConfigured && supabase) {
+      const { data: remoteRow } = await supabase
+        .from('notes')
+        .select('id, author_id, is_shared, created_at')
+        .eq('id', note.id)
+        .maybeSingle();
+      if (remoteRow) {
+        existingTarget = {
+          authorId: remoteRow.author_id,
+          isShared: remoteRow.is_shared,
+          createdAt: remoteRow.created_at,
+        };
+      }
+    }
+
+    if (existingTarget) {
+      if (existingTarget.authorId !== user.id) {
+        throw new Error('Unauthorized: You cannot edit another person’s letter.');
+      }
+      if (existingTarget.isShared && note.id) {
+        assertKeepsakeEditable({
+          id: note.id,
+          createdAt: existingTarget.createdAt,
+          isShared: true,
+          label: 'letter',
+        });
+      } else if (!existingTarget.isShared && note.isShared && note.id) {
+        recordSharedTransition(note.id, now);
+      }
+    }
+
     const noteEntry: NoteEntry = {
       id: note.id || `note-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       authorId: user.id,
@@ -728,7 +796,7 @@ export const notesService = {
       title: note.title.trim(),
       body: note.body.trim(),
       isShared: note.isShared,
-      createdAt: now,
+      createdAt: existingTarget ? existingTarget.createdAt : now,
       updatedAt: now,
     };
 
@@ -751,13 +819,7 @@ export const notesService = {
       }
     }
 
-    const all = loadLocal<NoteEntry[]>(STORAGE_KEYS.NOTES, []);
-    const existingIndex = all.findIndex((n) => n.id === noteEntry.id);
     if (existingIndex >= 0) {
-      if (all[existingIndex].authorId !== user.id) {
-        throw new Error('Unauthorized: You cannot edit another person’s letter.');
-      }
-      noteEntry.createdAt = all[existingIndex].createdAt;
       all[existingIndex] = noteEntry;
     } else {
       all.unshift(noteEntry);
@@ -793,10 +855,14 @@ export const notesService = {
       throw new Error('Unauthorized: You can only delete your own letters.');
     }
 
+    let lockTarget: { createdAt?: string; isShared?: boolean } | null = target
+      ? { createdAt: target.createdAt, isShared: target.isShared }
+      : null;
+
     if (isLiveSupabaseConfigured && supabase) {
       const { data: remoteRow } = await supabase
         .from('notes')
-        .select('id, author_id')
+        .select('id, author_id, is_shared, created_at')
         .eq('id', id)
         .maybeSingle();
 
@@ -804,10 +870,30 @@ export const notesService = {
         throw new Error('Unauthorized: You can only delete your own letters.');
       }
 
+      if (remoteRow) {
+        lockTarget = { createdAt: remoteRow.created_at, isShared: remoteRow.is_shared };
+      }
+
+      if (lockTarget) {
+        assertKeepsakeEditable({
+          id,
+          createdAt: lockTarget.createdAt,
+          isShared: lockTarget.isShared,
+          label: 'letter',
+        });
+      }
+
       const { error } = await supabase.from('notes').delete().eq('id', id).eq('author_id', user.id);
       if (error) {
         console.warn('Supabase deleteNote error:', error);
       }
+    } else if (lockTarget) {
+      assertKeepsakeEditable({
+        id,
+        createdAt: lockTarget.createdAt,
+        isShared: lockTarget.isShared,
+        label: 'letter',
+      });
     }
 
     addDeletedNoteIds([id]);
@@ -826,6 +912,8 @@ export const notesService = {
 // ==============================================================================
 export const soundGardenService = {
   async getSongs(): Promise<SongEntry[]> {
+    const deletedSongIds = getDeletedSongIds();
+
     if (isLiveSupabaseConfigured && supabase) {
       const { data, error } = await supabase
         .from('songs')
@@ -833,7 +921,9 @@ export const soundGardenService = {
         .order('created_at', { ascending: false });
 
       if (!error && data) {
-        return data.map((d: any) => {
+        const cloudIds = new Set<string>();
+        const mapped: SongEntry[] = data.map((d: any) => {
+          cloudIds.add(d.id);
           const rawUrl = d.music_url || '';
           const isAudioData =
             rawUrl.startsWith('data:audio') ||
@@ -867,17 +957,37 @@ export const soundGardenService = {
               (d.title?.toLowerCase().includes('flying')
                 ? '/assets/garden/cover_flying.jpg'
                 : d.title?.toLowerCase().includes('golden hour')
-                ? '/assets/garden/cover_golden_hour.jpg'
-                : undefined),
+                  ? '/assets/garden/cover_golden_hour.jpg'
+                  : undefined),
             reaction:
               d.reaction ||
               (d.title?.toLowerCase().includes('flying') ? 'Love it!' : 'My Vibe'),
           };
         });
+
+        const knownIds = getKnownCloudIds();
+        const localSongs = loadLocal<SongEntry[]>(STORAGE_KEYS.SONGS, DEFAULT_INITIAL_SONGS);
+        const missingSyncedIds = localSongs
+          .filter((s) => knownIds.has(s.id) && !cloudIds.has(s.id))
+          .map((s) => s.id);
+        if (missingSyncedIds.length > 0) {
+          addDeletedSongIds(missingSyncedIds);
+          missingSyncedIds.forEach((id) => deletedSongIds.add(id));
+        }
+
+        const unsyncedLocal = localSongs.filter(
+          (s) => !cloudIds.has(s.id) && !knownIds.has(s.id) && !deletedSongIds.has(s.id)
+        );
+        addKnownCloudIds(Array.from(cloudIds));
+        const visibleCloud = mapped.filter((s) => !deletedSongIds.has(s.id));
+        saveLocal(STORAGE_KEYS.SONGS, [...visibleCloud, ...unsyncedLocal]);
+        return visibleCloud;
       }
     }
 
-    const local = loadLocal<SongEntry[]>(STORAGE_KEYS.SONGS, DEFAULT_INITIAL_SONGS);
+    const local = loadLocal<SongEntry[]>(STORAGE_KEYS.SONGS, DEFAULT_INITIAL_SONGS).filter(
+      (s) => !deletedSongIds.has(s.id)
+    );
     return local.map((s) => {
       if (s.title.toLowerCase().includes('flying') && !s.coverUrl) {
         return { ...s, coverUrl: '/assets/garden/cover_flying.jpg', reaction: s.reaction || 'Love it!' };
@@ -998,11 +1108,36 @@ export const soundGardenService = {
   },
 
   async deleteSong(id: string): Promise<void> {
+    const user = authService.getCurrentUser();
+    const all = loadLocal<SongEntry[]>(STORAGE_KEYS.SONGS, DEFAULT_INITIAL_SONGS);
+    const localTarget = all.find((s) => s.id === id);
+    if (localTarget && localTarget.addedBy !== user.id) {
+      throw new Error('Unauthorized: You can only remove tracks you added.');
+    }
+
+    let createdAt = localTarget?.createdAt;
+    if (isLiveSupabaseConfigured && supabase) {
+      const { data: remoteRow } = await supabase
+        .from('songs')
+        .select('id, added_by, created_at')
+        .eq('id', id)
+        .maybeSingle();
+
+      if (remoteRow && remoteRow.added_by !== user.id) {
+        throw new Error('Unauthorized: You can only remove tracks you added.');
+      }
+      if (remoteRow) createdAt = remoteRow.created_at;
+    }
+
+    assertKeepsakeEditable({ id, createdAt, isShared: true, label: 'track' });
+
     if (isLiveSupabaseConfigured && supabase) {
       await supabase.from('songs').delete().eq('id', id);
     }
-    const all = loadLocal<SongEntry[]>(STORAGE_KEYS.SONGS, DEFAULT_INITIAL_SONGS);
+    addDeletedSongIds([id]);
+    removeKnownCloudId(id);
     saveLocal(STORAGE_KEYS.SONGS, all.filter((s) => s.id !== id));
+    notificationService.removeNotificationsForEntity(id);
   },
 };
 
@@ -1110,15 +1245,33 @@ export const shelfService = {
 
   async deleteItem(id: string): Promise<void> {
     const user = authService.getCurrentUser();
-    if (isLiveSupabaseConfigured && supabase) {
-      await supabase.from('recommendations').delete().eq('id', id).eq('contributor_id', user.id);
-    }
     const all = loadLocal<ShelfEntry[]>(STORAGE_KEYS.SHELF, []);
     const target = all.find((i) => i.id === id);
     if (target && target.contributorId !== user.id) {
       throw new Error('Unauthorized: You can only remove items you recommended.');
     }
+
+    let createdAt = target?.createdAt;
+    if (isLiveSupabaseConfigured && supabase) {
+      const { data: remoteRow } = await supabase
+        .from('recommendations')
+        .select('id, contributor_id, created_at')
+        .eq('id', id)
+        .maybeSingle();
+
+      if (remoteRow && remoteRow.contributor_id !== user.id) {
+        throw new Error('Unauthorized: You can only remove items you recommended.');
+      }
+      if (remoteRow) createdAt = remoteRow.created_at;
+    }
+
+    assertKeepsakeEditable({ id, createdAt, isShared: true, label: 'shelf item' });
+
+    if (isLiveSupabaseConfigured && supabase) {
+      await supabase.from('recommendations').delete().eq('id', id).eq('contributor_id', user.id);
+    }
     saveLocal(STORAGE_KEYS.SHELF, all.filter((i) => i.id !== id));
+    notificationService.removeNotificationsForEntity(id);
   },
 };
 
@@ -1145,6 +1298,10 @@ function isGeneratedOrDuplicateArchiveMemory(m: MemoryEntry): boolean {
     m.id === 'mem-fresh-private-now' ||
     m.id === 'mem-private-solomon-1' ||
     m.id === 'mem-65392' ||
+    m.id === 'mem-1794420983599-qc3y' ||
+    m.id === 'mem-1794247710085-y0oj' ||
+    m.id === 'mem-1794148113928-hy9o' ||
+    m.id === 'mem-1793791572597-emdc' ||
     (m.caption && m.caption.includes('"mediaType"'))
   ) {
     return true;
@@ -1195,8 +1352,6 @@ function purgeStaleBrokenMemories(entries: MemoryEntry[]): MemoryEntry[] {
 const ARCHIVE_META_COLUMNS = 'id, contributor_id, title, caption, description, date_taken, is_shared, created_at';
 let inMemoryMemoriesCache: MemoryEntry[] | null = null;
 let prefetchMemoriesPromise: Promise<MemoryEntry[]> | null = null;
-let inFlightMemoriesFetch: Promise<MemoryEntry[]> | null = null;
-const attemptedPhotoFetchIds = new Set<string>();
 
 function dedupeAndFilterVisibleMemories(list: MemoryEntry[]): MemoryEntry[] {
   const user = authService.getCurrentUser();
@@ -1217,7 +1372,7 @@ function toLightLocalMemories(entries: MemoryEntry[]): MemoryEntry[] {
 
 async function persistArchiveCache(entries: MemoryEntry[]): Promise<void> {
   inMemoryMemoriesCache = entries;
-  mediaStorage.saveCachedMemories(entries).catch(() => {});
+  mediaStorage.saveCachedMemories(entries).catch(() => { });
   saveLocal(STORAGE_KEYS.MEMORIES, toLightLocalMemories(entries));
 }
 
@@ -1246,7 +1401,7 @@ function parseCloudMemoryRow(d: any, fallbackPhotoUrl = ''): MemoryEntry {
       if (parsed.musicTitle) musicTitle = parsed.musicTitle;
       if (parsed.musicArtist) musicArtist = parsed.musicArtist;
       if (parsed.note !== undefined) description = parsed.note;
-    } catch {}
+    } catch { }
   }
 
   let caption = d.caption || '';
@@ -1254,7 +1409,7 @@ function parseCloudMemoryRow(d: any, fallbackPhotoUrl = ''): MemoryEntry {
     try {
       const parsed = JSON.parse(caption);
       caption = parsed.note || '';
-    } catch {}
+    } catch { }
   }
 
   const isKnownVideo =
@@ -1309,7 +1464,7 @@ async function resolvePlayableVideos(entries: MemoryEntry[], localMap?: Map<stri
             const idbUrl = await mediaStorage.getMediaUrl(entry.id);
             if (idbUrl) videoUrl = idbUrl;
           }
-        } catch {}
+        } catch { }
       }
 
       if (videoUrl && videoUrl.startsWith('data:video/')) {
@@ -1346,7 +1501,7 @@ export const memoryArchiveService = {
         const cleaned = purgeStaleBrokenMemories(raw);
         saveLocal(STORAGE_KEYS.MEMORIES, toLightLocalMemories(cleaned));
         localStorage.setItem(CLEANUP_KEY_V525, 'true');
-      } catch {}
+      } catch { }
     }
 
     if (inMemoryMemoriesCache && inMemoryMemoriesCache.length > 0) {
@@ -1381,16 +1536,6 @@ export const memoryArchiveService = {
   },
 
   async getMemories(): Promise<MemoryEntry[]> {
-    if (inFlightMemoriesFetch) {
-      return inFlightMemoriesFetch;
-    }
-    inFlightMemoriesFetch = this._fetchMemoriesInternal().finally(() => {
-      inFlightMemoriesFetch = null;
-    });
-    return inFlightMemoriesFetch;
-  },
-
-  async _fetchMemoriesInternal(): Promise<MemoryEntry[]> {
     const user = authService.getCurrentUser();
     const deletedIds = new Set(this.getDeletedMemoryIds());
     const isAuthed = authService.isAuthenticated();
@@ -1401,7 +1546,7 @@ export const memoryArchiveService = {
         const cleaned = purgeStaleBrokenMemories(raw);
         saveLocal(STORAGE_KEYS.MEMORIES, toLightLocalMemories(cleaned));
         localStorage.setItem(CLEANUP_KEY_V525, 'true');
-      } catch {}
+      } catch { }
     }
 
     // Seed fast lookup map from in-memory cache + IndexedDB + localStorage (never drop existing photoUrl blobs)
@@ -1436,20 +1581,14 @@ export const memoryArchiveService = {
           return isAuthed ? d.contributor_id === user.id || d.is_shared : d.is_shared;
         });
 
-        // Only fetch photo_url for rows that are not already cached and haven't been queried this session
+        // Only fetch photo_url for rows that are not already cached with a full image URL
         const missingPhotoIds = visibleMeta
-          .filter(
-            (d: any) =>
-              !d.photo_url &&
-              !cachedById.get(d.id)?.photoUrl &&
-              !attemptedPhotoFetchIds.has(d.id)
-          )
+          .filter((d: any) => !d.photo_url && !cachedById.get(d.id)?.photoUrl)
           .map((d: any) => d.id as string);
 
         const photoMap = new Map<string, string>();
         if (missingPhotoIds.length > 0) {
           const firstChunk = missingPhotoIds.slice(0, 6);
-          firstChunk.forEach((id) => attemptedPhotoFetchIds.add(id));
           const { data: firstPhotos } = await supabase
             .from('garden_memories')
             .select('id, photo_url')
@@ -1458,7 +1597,7 @@ export const memoryArchiveService = {
             if (p?.id && p.photo_url) photoMap.set(p.id, p.photo_url);
           }
 
-          // Stream any older missing photos quietly in batches of 6 in the background without triggering re-fetches
+          // Stream any older missing photos quietly in batches of 6 in the background
           const remainingIds = missingPhotoIds.slice(6);
           if (remainingIds.length > 0 && supabase) {
             const client = supabase;
@@ -1466,7 +1605,6 @@ export const memoryArchiveService = {
               let updatedAny = false;
               for (let i = 0; i < remainingIds.length; i += 6) {
                 const batch = remainingIds.slice(i, i + 6);
-                batch.forEach((id) => attemptedPhotoFetchIds.add(id));
                 const { data: batchPhotos } = await client
                   .from('garden_memories')
                   .select('id, photo_url')
@@ -1487,10 +1625,10 @@ export const memoryArchiveService = {
               if (updatedAny && inMemoryMemoriesCache) {
                 await persistArchiveCache(inMemoryMemoriesCache);
                 if (typeof window !== 'undefined') {
-                  window.dispatchEvent(new Event('garden-memories-hydrated'));
+                  window.dispatchEvent(new Event('garden-memories-updated'));
                 }
               }
-            })().catch(() => {});
+            })().catch(() => { });
           }
         }
 
@@ -1697,6 +1835,16 @@ export const memoryArchiveService = {
       return;
     }
 
+    // Enforce 30-minute lock on shared keepsakes
+    if (target) {
+      assertKeepsakeEditable({
+        id,
+        createdAt: target.createdAt,
+        isShared: target.isShared,
+        label: 'photo or video',
+      });
+    }
+
     // 2. Add ID to DELETED_MEMORY_IDS so it immediately disappears everywhere
     const deletedIds = loadLocal<string[]>(STORAGE_KEYS.DELETED_MEMORY_IDS, []);
     if (!deletedIds.includes(id)) {
@@ -1740,6 +1888,7 @@ export const memoryArchiveService = {
     }
 
     // 6. Broadcast event so Archive, Scrapbook and More Tab Bin update instantly
+    notificationService.removeNotificationsForEntity(id);
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new Event('garden-memories-updated'));
       window.dispatchEvent(new Event('garden-memory-deleted'));
@@ -1748,13 +1897,28 @@ export const memoryArchiveService = {
   },
 
   async toggleMemoryPrivacy(id: string): Promise<MemoryEntry> {
+    const user = authService.getCurrentUser();
     const cachedList =
       inMemoryMemoriesCache ||
       (await mediaStorage.getCachedMemories<MemoryEntry>()) ||
       loadLocal<MemoryEntry[]>(STORAGE_KEYS.MEMORIES, []);
     const idx = cachedList.findIndex((m) => m.id === id);
     const target = idx !== -1 ? cachedList[idx] : null;
+    if (target && target.contributorId !== user.id) {
+      throw new Error('Unauthorized: Only the contributor can change keepsake privacy.');
+    }
+    if (target?.isShared) {
+      assertKeepsakeEditable({
+        id,
+        createdAt: target.createdAt,
+        isShared: true,
+        label: 'photo or video',
+      });
+    }
     const newShared = target ? !target.isShared : true;
+    if (target && !target.isShared && newShared) {
+      recordSharedTransition(id);
+    }
 
     if (isLiveSupabaseConfigured && supabase) {
       try {
@@ -2029,6 +2193,40 @@ export const petalNotesService = {
 
   async deletePetal(id: string): Promise<void> {
     const user = authService.getCurrentUser();
+    const all = loadLocal<PetalNoteEntry[]>(STORAGE_KEYS.PETALS, DEFAULT_INITIAL_PETALS);
+    const target = all.find((p) => p.id === id);
+    if (target && target.authorId !== user.id) {
+      throw new Error('Unauthorized: You can only remove your own petal notes.');
+    }
+
+    let lockTarget: { createdAt?: string; isShared?: boolean } | null = target
+      ? { createdAt: target.createdAt, isShared: target.isShared }
+      : null;
+
+    if (isLiveSupabaseConfigured && supabase) {
+      const { data: remoteRow } = await supabase
+        .from('petal_notes')
+        .select('id, author_id, is_shared, created_at')
+        .eq('id', id)
+        .maybeSingle();
+
+      if (remoteRow && remoteRow.author_id !== user.id) {
+        throw new Error('Unauthorized: You can only remove your own petal notes.');
+      }
+      if (remoteRow) {
+        lockTarget = { createdAt: remoteRow.created_at, isShared: remoteRow.is_shared };
+      }
+    }
+
+    if (lockTarget) {
+      assertKeepsakeEditable({
+        id,
+        createdAt: lockTarget.createdAt,
+        isShared: lockTarget.isShared,
+        label: 'petal note',
+      });
+    }
+
     if (isLiveSupabaseConfigured && supabase) {
       try {
         await supabase.from('petal_notes').delete().eq('id', id).eq('author_id', user.id);
@@ -2036,12 +2234,8 @@ export const petalNotesService = {
         console.warn('Supabase delete petal error:', err);
       }
     }
-    const all = loadLocal<PetalNoteEntry[]>(STORAGE_KEYS.PETALS, DEFAULT_INITIAL_PETALS);
-    const target = all.find((p) => p.id === id);
-    if (target && target.authorId !== user.id) {
-      throw new Error('Unauthorized: You can only remove your own petal notes.');
-    }
     saveLocal(STORAGE_KEYS.PETALS, all.filter((p) => p.id !== id));
+    notificationService.removeNotificationsForEntity(id);
   },
 
   async togglePetalPrivacy(id: string): Promise<PetalNoteEntry> {
@@ -2050,8 +2244,22 @@ export const petalNotesService = {
     const all = loadLocal<PetalNoteEntry[]>(STORAGE_KEYS.PETALS, DEFAULT_INITIAL_PETALS);
     const targetIndex = all.findIndex((p) => p.id === id);
     let target = targetIndex !== -1 ? all[targetIndex] : null;
+    if (target && target.authorId !== user.id) {
+      throw new Error('Unauthorized: You can only update your own petal notes.');
+    }
+    if (target?.isShared) {
+      assertKeepsakeEditable({
+        id,
+        createdAt: target.createdAt,
+        isShared: true,
+        label: 'petal note',
+      });
+    }
 
     const newShared = target ? !target.isShared : true;
+    if (target && !target.isShared && newShared) {
+      recordSharedTransition(id);
+    }
 
     if (isLiveSupabaseConfigured && supabase) {
       try {
@@ -2224,15 +2432,33 @@ export const hangoutService = {
 
   async deleteHangout(id: string): Promise<void> {
     const user = authService.getCurrentUser();
-    if (isLiveSupabaseConfigured && supabase) {
-      await supabase.from('hangout_suggestions').delete().eq('id', id).eq('suggested_by', user.id);
-    }
     const all = loadLocal<HangoutEntry[]>(STORAGE_KEYS.HANGOUTS, []);
     const target = all.find((h) => h.id === id);
     if (target && target.suggestedBy !== user.id) {
       throw new Error('Unauthorized: You can only remove plans you suggested.');
     }
+
+    let createdAt = target?.createdAt;
+    if (isLiveSupabaseConfigured && supabase) {
+      const { data: remoteRow } = await supabase
+        .from('hangout_suggestions')
+        .select('id, suggested_by, created_at')
+        .eq('id', id)
+        .maybeSingle();
+
+      if (remoteRow && remoteRow.suggested_by !== user.id) {
+        throw new Error('Unauthorized: You can only remove plans you suggested.');
+      }
+      if (remoteRow) createdAt = remoteRow.created_at;
+    }
+
+    assertKeepsakeEditable({ id, createdAt, isShared: true, label: 'date plan' });
+
+    if (isLiveSupabaseConfigured && supabase) {
+      await supabase.from('hangout_suggestions').delete().eq('id', id).eq('suggested_by', user.id);
+    }
     saveLocal(STORAGE_KEYS.HANGOUTS, all.filter((h) => h.id !== id));
+    notificationService.removeNotificationsForEntity(id);
   },
 };
 
@@ -2449,15 +2675,45 @@ export const timeCapsuleService = {
 
   async deleteCapsule(id: string): Promise<void> {
     const user = authService.getCurrentUser();
-    if (isLiveSupabaseConfigured && supabase) {
-      await supabase.from('time_capsules').delete().eq('id', id).eq('author_id', user.id);
-    }
     const all = loadLocal<TimeCapsuleEntry[]>(STORAGE_KEYS.CAPSULES, []);
     const target = all.find((c) => c.id === id);
     if (target && target.authorId !== user.id) {
       throw new Error('Unauthorized: You can only delete capsules you authored.');
     }
+
+    let lockTarget: { createdAt?: string; isShared?: boolean } | null = target
+      ? { createdAt: target.createdAt, isShared: target.isShared }
+      : null;
+
+    if (isLiveSupabaseConfigured && supabase) {
+      const { data: remoteRow } = await supabase
+        .from('time_capsules')
+        .select('id, author_id, is_shared, created_at')
+        .eq('id', id)
+        .maybeSingle();
+
+      if (remoteRow && remoteRow.author_id !== user.id) {
+        throw new Error('Unauthorized: You can only delete capsules you authored.');
+      }
+      if (remoteRow) {
+        lockTarget = { createdAt: remoteRow.created_at, isShared: remoteRow.is_shared };
+      }
+    }
+
+    if (lockTarget) {
+      assertKeepsakeEditable({
+        id,
+        createdAt: lockTarget.createdAt,
+        isShared: lockTarget.isShared,
+        label: 'time capsule',
+      });
+    }
+
+    if (isLiveSupabaseConfigured && supabase) {
+      await supabase.from('time_capsules').delete().eq('id', id).eq('author_id', user.id);
+    }
     saveLocal(STORAGE_KEYS.CAPSULES, all.filter((c) => c.id !== id));
+    notificationService.removeNotificationsForEntity(id);
   },
 };
 

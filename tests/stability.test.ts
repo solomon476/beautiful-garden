@@ -23,6 +23,13 @@ import {
   formatSenderLabel,
   formatRelativeTime,
 } from '../src/utils/notificationHelpers.ts';
+import {
+  KEEPSAKE_EDIT_WINDOW_MS,
+  getKeepsakeLockStatus,
+  assertKeepsakeEditable,
+  recordSharedTransition,
+  clearSharedTransitionForTest,
+} from '../src/utils/keepsakeLock.ts';
 
 test('dateParser parses flexible hangout date strings and arrival phases', () => {
   const ref = new Date(2026, 10, 27, 15, 0, 0); // Nov 27 2026 15:00
@@ -148,4 +155,59 @@ test('notificationHelpers cleans names, formats sender labels, and relative time
   const sixHoursAgoIso = new Date(Date.now() - 6 * 3600 * 1000).toISOString();
   assert.equal(formatRelativeTime(nowIso), 'Just now');
   assert.equal(formatRelativeTime(sixHoursAgoIso), '6h ago');
+});
+
+test('keepsakeLock enforces 30-minute window for shared entries and preserves private drafts', () => {
+  clearSharedTransitionForTest();
+  const baseNow = new Date('2026-11-29T12:00:00.000Z').getTime();
+
+  // Within 30m of sharing
+  const freshCreatedAt = new Date(baseNow - 20 * 60 * 1000).toISOString();
+  const freshStatus = getKeepsakeLockStatus(
+    { id: 'note-fresh-1', createdAt: freshCreatedAt, isShared: true },
+    baseNow
+  );
+  assert.equal(freshStatus.isLocked, false);
+  assert.equal(freshStatus.countdownLabel, '10m left');
+  assert.doesNotThrow(() =>
+    assertKeepsakeEditable({ id: 'note-fresh-1', createdAt: freshCreatedAt, isShared: true }, baseNow)
+  );
+
+  // At/after 30m -> permanently established
+  const oldCreatedAt = new Date(baseNow - KEEPSAKE_EDIT_WINDOW_MS - 1000).toISOString();
+  const lockedStatus = getKeepsakeLockStatus(
+    { id: 'note-old-1', createdAt: oldCreatedAt, isShared: true },
+    baseNow
+  );
+  assert.equal(lockedStatus.isLocked, true);
+  assert.equal(lockedStatus.countdownLabel, 'Established');
+  assert.throws(
+    () =>
+      assertKeepsakeEditable(
+        { id: 'note-old-1', createdAt: oldCreatedAt, isShared: true, label: 'letter' },
+        baseNow
+      ),
+    /over 30 minutes/
+  );
+
+  // Private draft created days ago stays editable until shared
+  const oldPrivateCreatedAt = new Date(baseNow - 5 * 24 * 60 * 60 * 1000).toISOString();
+  const privateStatus = getKeepsakeLockStatus(
+    { id: 'note-priv-1', createdAt: oldPrivateCreatedAt, isShared: false },
+    baseNow
+  );
+  assert.equal(privateStatus.isLocked, false);
+  assert.equal(privateStatus.isPrivateDraft, true);
+
+  // Sharing that older private draft starts a 30m grace window from shared transition time
+  const sharedAt = new Date(baseNow - 5 * 60 * 1000).toISOString();
+  recordSharedTransition('note-priv-1', sharedAt);
+  const justSharedStatus = getKeepsakeLockStatus(
+    { id: 'note-priv-1', createdAt: oldPrivateCreatedAt, isShared: true },
+    baseNow
+  );
+  assert.equal(justSharedStatus.isLocked, false);
+  assert.equal(justSharedStatus.countdownLabel, '25m left');
+
+  clearSharedTransitionForTest();
 });

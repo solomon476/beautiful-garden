@@ -25,6 +25,8 @@ import {
   formatGoogleCalendarDateRange,
 } from '../../utils/dateParser';
 import { GardenHeartButton } from './GardenHeartButton';
+import { KeepsakeLockBadge } from './KeepsakeLockBadge';
+import { getKeepsakeLockStatus } from '../../utils/keepsakeLock';
 import styles from './OurTimeSection.module.css';
 
 const STATUS_MAP: Record<HangoutStatus, { label: string; icon: string; badge: string }> = {
@@ -166,10 +168,14 @@ export const OurTimeSection: React.FC = () => {
   const handleDelete = async (plan: HangoutEntry) => {
     if (plan.suggestedBy !== currentUser.id) return;
     if (window.confirm(`Delete activity suggestion "${plan.title}"?`)) {
-      await hangoutService.deleteHangout(plan.id);
-      setSelectedPlan(null);
-      await loadPlans();
-      window.dispatchEvent(new Event('garden-hangouts-updated'));
+      try {
+        await hangoutService.deleteHangout(plan.id);
+        setSelectedPlan(null);
+        await loadPlans();
+        window.dispatchEvent(new Event('garden-hangouts-updated'));
+      } catch (err: any) {
+        window.alert(err?.message || 'Could not remove date plan.');
+      }
     }
   };
 
@@ -693,34 +699,55 @@ export const OurTimeSection: React.FC = () => {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
+              flexWrap: 'wrap',
               gap: '12px',
             }}>
-              {selectedPlan.suggestedBy === currentUser.id ? (
-                <button
-                  type="button"
-                  onClick={() => handleDelete(selectedPlan)}
-                  style={{
-                    padding: '8px 16px',
-                    borderRadius: '12px',
-                    background: 'rgba(244, 63, 94, 0.18)',
-                    border: '1px solid rgba(244, 63, 94, 0.4)',
-                    color: '#fda4af',
-                    fontSize: '12px',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                  }}
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Remove Idea</span>
-                </button>
-              ) : (
-                <span style={{ fontSize: '12px', fontFamily: 'ui-monospace, monospace', color: 'var(--tim-muted)' }}>
-                  Suggested by {selectedPlan.suggestedByName || partner.displayName}
-                </span>
-              )}
+              {(() => {
+                const isAuthor = selectedPlan.suggestedBy === currentUser.id;
+                const lock = getKeepsakeLockStatus({
+                  id: selectedPlan.id,
+                  createdAt: selectedPlan.createdAt,
+                  isShared: true,
+                });
+                return (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    {isAuthor && !lock.isLocked ? (
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(selectedPlan)}
+                        style={{
+                          padding: '8px 16px',
+                          borderRadius: '12px',
+                          background: 'rgba(244, 63, 94, 0.18)',
+                          border: '1px solid rgba(244, 63, 94, 0.4)',
+                          color: '#fda4af',
+                          fontSize: '12px',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                        }}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Remove Idea</span>
+                      </button>
+                    ) : !isAuthor ? (
+                      <span style={{ fontSize: '12px', fontFamily: 'ui-monospace, monospace', color: 'var(--tim-muted)' }}>
+                        Suggested by {selectedPlan.suggestedByName || partner.displayName}
+                      </span>
+                    ) : null}
+
+                    <KeepsakeLockBadge
+                      id={selectedPlan.id}
+                      createdAt={selectedPlan.createdAt}
+                      isShared={true}
+                      isAuthor={isAuthor}
+                      compact
+                    />
+                  </div>
+                );
+              })()}
 
               <GardenHeartButton
                 kind="date"

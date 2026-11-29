@@ -788,24 +788,44 @@ export const notificationService = {
         }
       }
 
-      // Prune stale partner letter notifications if that source row was deleted in Supabase
+      // Prune stale partner letter, song, or memory notifications when those source rows are deleted
       const liveLetterEntityIds = new Set<string>([
         ...(notes.data || []).map((n: any) => n.id),
         ...(capsules.data || []).map((c: any) => c.id),
         ...(questions.data || []).map((q: any) => q.id),
       ]);
+      const liveSongEntityIds = new Set<string>((songs.data || []).map((s: any) => s.id));
+      const liveMemoryEntityIds = new Set<string>((memories.data || []).map((m: any) => m.id));
       const canPruneDeletedLetters = !notes.error && !capsules.error && !questions.error;
+      const canPruneDeletedSongs = !songs.error;
+      const canPruneDeletedMemories = !memories.error;
 
       // Merge cloud notifications with local ones and deduplicate
       const existing = loadNotifications().filter((n) => {
         if (
-          canPruneDeletedLetters &&
-          n.recipientId === userId &&
-          n.senderId !== userId &&
-          n.type === 'letter' &&
           n.entityId &&
-          n.id.startsWith('notif-letter-') &&
-          !liveLetterEntityIds.has(n.entityId)
+          n.id &&
+          (
+            (canPruneDeletedLetters &&
+              n.recipientId === userId &&
+              n.senderId !== userId &&
+              n.type === 'letter' &&
+              n.id.startsWith('notif-letter-') &&
+              !liveLetterEntityIds.has(n.entityId)) ||
+            (canPruneDeletedSongs &&
+              n.id.startsWith('notif-song-') &&
+              !liveSongEntityIds.has(n.entityId)) ||
+            (canPruneDeletedMemories &&
+              n.id.startsWith('notif-memory-') &&
+              !liveMemoryEntityIds.has(n.entityId)) ||
+            [
+              'song-1795782819402-i73b',
+              'mem-1794420983599-qc3y',
+              'mem-1794247710085-y0oj',
+              'mem-1794148113928-hy9o',
+              'mem-1793791572597-emdc',
+            ].includes(n.entityId)
+          )
         ) {
           return false;
         }

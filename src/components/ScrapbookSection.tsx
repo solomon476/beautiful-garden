@@ -12,6 +12,9 @@ import {
   Image as ImageIcon,
   Play,
   Film,
+  ChevronDown,
+  ChevronUp,
+  ArrowDown,
 } from 'lucide-react';
 import { giftContent, type MemoryItem } from '../data/giftContent';
 import { PhotoLightbox } from './PhotoLightbox';
@@ -58,6 +61,7 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({ onOpenArchiv
     getVisibleCachedMemoryItems()
   );
   const [viewMode, setViewMode] = useState<'cards' | 'grid'>('grid');
+  const [showAllMoments, setShowAllMoments] = useState<boolean>(false);
   const [likedCards, setLikedCards] = useState<Record<string, boolean>>(() =>
     likesService.getLikedMemoryMap()
   );
@@ -122,6 +126,16 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({ onOpenArchiv
       allMemories.push(m);
     }
   }
+
+  const collapsedLimit = viewMode === 'grid' ? 6 : 4;
+  const visibleMemories = showAllMoments ? allMemories : allMemories.slice(0, collapsedLimit);
+  const hiddenCount = Math.max(0, allMemories.length - visibleMemories.length);
+
+  const handleJumpToLowerHome = () => {
+    soundEngine.playSparkle();
+    const target = document.getElementById('notes') || document.getElementById('surprise');
+    target?.scrollIntoView({ behavior: 'smooth' });
+  };
 
   const handleOpenPhoto = (index: number) => {
     soundEngine.playChime(523.25, 1.2, 0.08);
@@ -239,7 +253,7 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({ onOpenArchiv
       {viewMode === 'grid' ? (
         /* ================= Mini Grid Mode (Horizontal Split Glass Cards) ================= */
         <div className="archive-memory-grid">
-          {allMemories.map((memory, index) => {
+          {visibleMemories.map((memory, index) => {
             const isLiked = Boolean(likedCards[memory.id]);
             const count = likeCounts[memory.id] || getInitialLikes(memory.id);
             const comments = getInitialComments(memory.id);
@@ -391,7 +405,7 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({ onOpenArchiv
       ) : (
         /* ================= Keepsake Cards Mode (Full Notes Luxury View) ================= */
         <div className="space-y-6 max-w-xl mx-auto">
-          {allMemories.map((memory, index) => {
+          {visibleMemories.map((memory, index) => {
             const isLiked = Boolean(likedCards[memory.id]);
             const count = likeCounts[memory.id] || getInitialLikes(memory.id);
 
@@ -490,8 +504,31 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({ onOpenArchiv
         </div>
       )}
 
-      {/* Bottom Button — Matching Mockup */}
-      <div className="mt-8 text-center">
+      {/* Bottom Actions: Expand/Collapse + Quick Jump + Open Archive */}
+      <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3 flex-wrap">
+        {allMemories.length > collapsedLimit && (
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playSparkle();
+              setShowAllMoments((prev) => !prev);
+            }}
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-pink-100 border border-pink-300/35 text-xs font-semibold tracking-wide transition-all cursor-pointer"
+          >
+            {showAllMoments ? (
+              <>
+                <ChevronUp className="w-4 h-4 text-pink-300" />
+                <span>Show Latest {collapsedLimit} Only</span>
+              </>
+            ) : (
+              <>
+                <ChevronDown className="w-4 h-4 text-pink-300" />
+                <span>View All {allMemories.length} Moments (+{hiddenCount} more)</span>
+              </>
+            )}
+          </button>
+        )}
+
         <button
           type="button"
           onClick={() => {
@@ -501,7 +538,17 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({ onOpenArchiv
           className="add-new-moment-btn"
         >
           <Camera className="w-4 h-4 text-white" />
-          <span>Add a New Moment ✨</span>
+          <span>Open Full Archive ({allMemories.length}) ✨</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handleJumpToLowerHome}
+          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-slate-900/70 hover:bg-slate-800 text-slate-200 border border-white/15 text-xs font-medium transition-all cursor-pointer"
+          title="Jump directly to Petal Notes, VIP Pass & Keepsake Letter"
+        >
+          <ArrowDown className="w-3.5 h-3.5 text-amber-300" />
+          <span>Jump to Secret & Letter</span>
         </button>
       </div>
 

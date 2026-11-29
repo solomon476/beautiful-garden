@@ -13,6 +13,8 @@ import type { TimeCapsuleEntry, UserProfile } from '../../types/garden';
 import { soundEngine } from '../../utils/audio';
 import { parseCapsuleReleaseDate } from '../../utils/dateParser';
 import { GardenHeartButton } from './GardenHeartButton';
+import { KeepsakeLockBadge } from './KeepsakeLockBadge';
+import { getKeepsakeLockStatus } from '../../utils/keepsakeLock';
 import styles from './TimeCapsuleSection.module.css';
 
 export const TimeCapsuleSection: React.FC = () => {
@@ -99,9 +101,13 @@ export const TimeCapsuleSection: React.FC = () => {
   const handleDelete = async (cap: TimeCapsuleEntry) => {
     if (cap.authorId !== currentUser.id) return;
     if (window.confirm(`Delete time capsule "${cap.title}"?`)) {
-      await timeCapsuleService.deleteCapsule(cap.id);
-      if (selectedCapsule?.id === cap.id) setSelectedCapsule(null);
-      await loadCapsules();
+      try {
+        await timeCapsuleService.deleteCapsule(cap.id);
+        if (selectedCapsule?.id === cap.id) setSelectedCapsule(null);
+        await loadCapsules();
+      } catch (err: any) {
+        window.alert(err?.message || 'Could not remove time capsule.');
+      }
     }
   };
 
@@ -249,7 +255,20 @@ export const TimeCapsuleSection: React.FC = () => {
                         </button>
                       )}
 
-                      {isAuthor && (
+                      <KeepsakeLockBadge
+                        id={cap.id}
+                        createdAt={cap.createdAt}
+                        isShared={cap.isShared}
+                        isAuthor={isAuthor}
+                        compact
+                      />
+
+                      {isAuthor &&
+                        !getKeepsakeLockStatus({
+                          id: cap.id,
+                          createdAt: cap.createdAt,
+                          isShared: cap.isShared,
+                        }).isLocked && (
                         <button
                           type="button"
                           onClick={(e) => {

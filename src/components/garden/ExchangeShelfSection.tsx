@@ -23,6 +23,8 @@ import { mediaStorage } from '../../utils/mediaStorage';
 import { VoiceNoteRecorder } from './VoiceNoteRecorder';
 import { GardenAudioPlayer } from './GardenAudioPlayer';
 import { GardenHeartButton } from './GardenHeartButton';
+import { KeepsakeLockBadge } from './KeepsakeLockBadge';
+import { getKeepsakeLockStatus } from '../../utils/keepsakeLock';
 import styles from './ExchangeShelfSection.module.css';
 
 const CATEGORY_MAP: Record<ShelfCategory, { label: string; icon: any; color: string; badge: string }> = {
@@ -197,9 +199,13 @@ export const ExchangeShelfSection: React.FC = () => {
   const handleDelete = async (item: ShelfEntry) => {
     if (item.contributorId !== currentUser.id) return;
     if (window.confirm(`Delete recommendation "${item.title}"?`)) {
-      await shelfService.deleteItem(item.id);
-      setSelectedItem(null);
-      await loadItems();
+      try {
+        await shelfService.deleteItem(item.id);
+        setSelectedItem(null);
+        await loadItems();
+      } catch (err: any) {
+        window.alert(err?.message || 'Could not remove item.');
+      }
     }
   };
 
@@ -684,34 +690,55 @@ export const ExchangeShelfSection: React.FC = () => {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
+              flexWrap: 'wrap',
               gap: '12px',
             }}>
-              {selectedItem.contributorId === currentUser.id ? (
-                <button
-                  type="button"
-                  onClick={() => handleDelete(selectedItem)}
-                  style={{
-                    padding: '8px 16px',
-                    borderRadius: '12px',
-                    background: 'rgba(244, 63, 94, 0.18)',
-                    border: '1px solid rgba(244, 63, 94, 0.4)',
-                    color: '#fda4af',
-                    fontSize: '12px',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                  }}
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Remove Item</span>
-                </button>
-              ) : (
-                <span style={{ fontSize: '12px', fontFamily: 'ui-monospace, monospace', color: 'var(--shf-muted)' }}>
-                  Recommended by {selectedItem.contributorName || partner.displayName}
-                </span>
-              )}
+              {(() => {
+                const isAuthor = selectedItem.contributorId === currentUser.id;
+                const lock = getKeepsakeLockStatus({
+                  id: selectedItem.id,
+                  createdAt: selectedItem.createdAt,
+                  isShared: true,
+                });
+                return (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    {isAuthor && !lock.isLocked ? (
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(selectedItem)}
+                        style={{
+                          padding: '8px 16px',
+                          borderRadius: '12px',
+                          background: 'rgba(244, 63, 94, 0.18)',
+                          border: '1px solid rgba(244, 63, 94, 0.4)',
+                          color: '#fda4af',
+                          fontSize: '12px',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                        }}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Remove Item</span>
+                      </button>
+                    ) : !isAuthor ? (
+                      <span style={{ fontSize: '12px', fontFamily: 'ui-monospace, monospace', color: 'var(--shf-muted)' }}>
+                        Recommended by {selectedItem.contributorName || partner.displayName}
+                      </span>
+                    ) : null}
+
+                    <KeepsakeLockBadge
+                      id={selectedItem.id}
+                      createdAt={selectedItem.createdAt}
+                      isShared={true}
+                      isAuthor={isAuthor}
+                      compact
+                    />
+                  </div>
+                );
+              })()}
 
               <button
                 type="button"

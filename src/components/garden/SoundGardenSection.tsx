@@ -25,12 +25,15 @@ import {
   MessageSquare,
   Maximize2,
   ChevronDown,
+  Trash2,
 } from 'lucide-react';
 import { soundGardenService, authService } from '../../services/gardenService';
 import { notificationService } from '../../services/notificationService';
 import type { SongEntry, SongStatus, UserProfile } from '../../types/garden';
 import { soundEngine } from '../../utils/audio';
 import { mediaStorage } from '../../utils/mediaStorage';
+import { KeepsakeLockBadge } from './KeepsakeLockBadge';
+import { getKeepsakeLockStatus } from '../../utils/keepsakeLock';
 import {
   extractMusicUrl,
   isSpotifyUrl,
@@ -323,6 +326,19 @@ export const SoundGardenSection: React.FC = () => {
     await loadSongs(true);
     if (selectedSong && selectedSong.id === id) {
       setSelectedSong({ ...selectedSong, status: newStatus });
+    }
+  };
+
+  const handleDeleteSong = async (song: SongEntry) => {
+    if (song.addedBy !== currentUser.id) return;
+    if (window.confirm(`Remove "${song.title}" from Sound Garden?`)) {
+      try {
+        await soundGardenService.deleteSong(song.id);
+        setSelectedSong(null);
+        await loadSongs(true);
+      } catch (err: any) {
+        window.alert(err?.message || 'Could not remove track.');
+      }
     }
   };
 
@@ -1768,7 +1784,51 @@ export const SoundGardenSection: React.FC = () => {
               </div>
             </div>
 
-            <div className="pt-4 border-t border-purple-400/20 flex items-center justify-end gap-3">
+            <div className="pt-4 border-t border-purple-400/20 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 flex-wrap">
+                {(() => {
+                  const isAuthor = selectedSong.addedBy === currentUser.id;
+                  const lock = getKeepsakeLockStatus({
+                    id: selectedSong.id,
+                    createdAt: selectedSong.createdAt,
+                    isShared: true,
+                  });
+                  return (
+                    <>
+                      {isAuthor && !lock.isLocked && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteSong(selectedSong)}
+                          style={{
+                            padding: '7px 13px',
+                            borderRadius: '12px',
+                            background: 'rgba(244, 63, 94, 0.18)',
+                            border: '1px solid rgba(244, 63, 94, 0.4)',
+                            color: '#fda4af',
+                            fontSize: '12px',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                          }}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Remove</span>
+                        </button>
+                      )}
+                      <KeepsakeLockBadge
+                        id={selectedSong.id}
+                        createdAt={selectedSong.createdAt}
+                        isShared={true}
+                        isAuthor={isAuthor}
+                        compact
+                      />
+                    </>
+                  );
+                })()}
+              </div>
+
               {selectedSong.musicUrl ? (
                 isSpotifyUrl(selectedSong.musicUrl) ? (
                   <a

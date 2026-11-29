@@ -24,6 +24,9 @@ import {
   Play,
   Pause,
   Loader2,
+  Trash2,
+  Globe2,
+  Lock,
 } from 'lucide-react';
 import { memoryArchiveService, soundGardenService, authService } from '../../services/gardenService';
 import { likesService } from '../../services/likesService';
@@ -38,6 +41,8 @@ import { OnThisDayTimeMachine } from './OnThisDayTimeMachine';
 import { getOnThisDayFlashbacks } from '../../services/onThisDayService';
 import { generateRomanticMetadata, isRawMachineName } from '../../services/aiCaptionService';
 import { fetchSpotifyOEmbed, isSpotifyUrl } from '../../utils/spotify';
+import { KeepsakeLockBadge } from './KeepsakeLockBadge';
+import { getKeepsakeLockStatus } from '../../utils/keepsakeLock';
 import styles from './LittleArchiveSection.module.css';
 
 export {
@@ -109,6 +114,37 @@ export const LittleArchiveSection: React.FC = () => {
       ...prev,
       [id]: Math.max(0, (prev[id] ?? getInitialLikes(id)) + (isLiked ? 1 : -1)),
     }));
+  };
+
+  const handleRemoveMemory = async (mem: MemoryEntry, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    if (mem.contributorId !== currentUser.id) return;
+    const displayTitle = formatMemoryDisplayTitle(mem.title, mem.caption, mem.dateTaken);
+    if (!window.confirm(`Remove "${displayTitle}" from Our Little Archive?`)) return;
+    try {
+      await memoryArchiveService.deleteMemory(mem.id, mem);
+      if (lightboxMemory?.id === mem.id) {
+        setLightboxMemory(null);
+      }
+      await loadMemories();
+    } catch (err: any) {
+      window.alert(err?.message || 'Could not remove this memory.');
+    }
+  };
+
+  const handleToggleMemoryPrivacy = async (mem: MemoryEntry, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    if (mem.contributorId !== currentUser.id) return;
+    try {
+      soundEngine.playSparkle();
+      const updated = await memoryArchiveService.toggleMemoryPrivacy(mem.id);
+      if (lightboxMemory?.id === mem.id) {
+        setLightboxMemory(updated);
+      }
+      await loadMemories();
+    } catch (err: any) {
+      window.alert(err?.message || 'Could not change keepsake privacy.');
+    }
   };
 
   const getInitialLikes = (id: string) => {
@@ -968,7 +1004,27 @@ export const LittleArchiveSection: React.FC = () => {
                       </button>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                      {(() => {
+                        const isMine = mem.contributorId === currentUser.id;
+                        const lock = getKeepsakeLockStatus({
+                          id: mem.id,
+                          createdAt: mem.createdAt,
+                          isShared: mem.isShared,
+                        });
+                        const canModify = isMine && (!mem.isShared || !lock.isLocked);
+                        return canModify ? (
+                          <button
+                            type="button"
+                            onClick={(e) => handleRemoveMemory(mem, e)}
+                            className="text-rose-300 hover:text-rose-200 p-1 rounded-full cursor-pointer"
+                            title={`Remove (${lock.countdownLabel})`}
+                            aria-label="Remove memory"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        ) : null;
+                      })()}
                       <button
                         type="button"
                         onClick={(e) => {
@@ -1114,7 +1170,44 @@ export const LittleArchiveSection: React.FC = () => {
                     <span>{count} {count === 1 ? 'Like' : 'Likes'}</span>
                   </button>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap justify-end">
+                    <KeepsakeLockBadge
+                      id={mem.id}
+                      createdAt={mem.createdAt}
+                      isShared={mem.isShared}
+                      isAuthor={mem.contributorId === currentUser.id}
+                      compact
+                    />
+                    {mem.contributorId === currentUser.id &&
+                      (!mem.isShared ||
+                        !getKeepsakeLockStatus({
+                          id: mem.id,
+                          createdAt: mem.createdAt,
+                          isShared: mem.isShared,
+                        }).isLocked) && (
+                        <>
+                          {!mem.isShared && (
+                            <button
+                              type="button"
+                              onClick={(e) => handleToggleMemoryPrivacy(mem, e)}
+                              className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-pink-100 text-xs font-medium flex items-center gap-1 cursor-pointer"
+                              title="Share with partner"
+                            >
+                              <Globe2 className="w-3 h-3" />
+                              <span>Share</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={(e) => handleRemoveMemory(mem, e)}
+                            className="px-2.5 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 border border-rose-400/35 text-xs font-medium flex items-center gap-1 cursor-pointer"
+                            title="Remove upload"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            <span>Remove</span>
+                          </button>
+                        </>
+                      )}
                     <button
                       type="button"
                       onClick={(e) => {
@@ -1480,7 +1573,52 @@ export const LittleArchiveSection: React.FC = () => {
                 </div>
               )}
 
-              <div className="flex items-center justify-end pt-2 border-t border-white/10 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10 text-xs">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <KeepsakeLockBadge
+                    id={lightboxMemory.id}
+                    createdAt={lightboxMemory.createdAt}
+                    isShared={lightboxMemory.isShared}
+                    isAuthor={lightboxMemory.contributorId === currentUser.id}
+                    compact
+                  />
+                  {lightboxMemory.contributorId === currentUser.id &&
+                    (!lightboxMemory.isShared ||
+                      !getKeepsakeLockStatus({
+                        id: lightboxMemory.id,
+                        createdAt: lightboxMemory.createdAt,
+                        isShared: lightboxMemory.isShared,
+                      }).isLocked) && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={(e) => handleToggleMemoryPrivacy(lightboxMemory, e)}
+                          className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-pink-100 font-medium flex items-center gap-1 cursor-pointer"
+                        >
+                          {lightboxMemory.isShared ? (
+                            <>
+                              <Lock className="w-3 h-3" />
+                              <span>Make Private</span>
+                            </>
+                          ) : (
+                            <>
+                              <Globe2 className="w-3 h-3" />
+                              <span>Share with {partner.displayName}</span>
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => handleRemoveMemory(lightboxMemory, e)}
+                          className="px-3 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 border border-rose-400/35 font-medium flex items-center gap-1 cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>Remove</span>
+                        </button>
+                      </>
+                    )}
+                </div>
+
                 <button
                   type="button"
                   onClick={handleCloseLightbox}

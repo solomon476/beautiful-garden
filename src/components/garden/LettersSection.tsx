@@ -15,6 +15,8 @@ import type { NoteEntry, UserProfile } from '../../types/garden';
 import { soundEngine } from '../../utils/audio';
 import { DecoratedPrivacyToggle } from './DecoratedPrivacyToggle';
 import { GardenHeartButton } from './GardenHeartButton';
+import { KeepsakeLockBadge } from './KeepsakeLockBadge';
+import { getKeepsakeLockStatus } from '../../utils/keepsakeLock';
 import styles from './LettersSection.module.css';
 
 export const LettersSection: React.FC = () => {
@@ -118,9 +120,13 @@ export const LettersSection: React.FC = () => {
   const handleDelete = async (note: NoteEntry) => {
     if (note.authorId !== currentUser.id) return;
     if (window.confirm(`Delete letter "${note.title || 'Untitled'}"?`)) {
-      await notesService.deleteNote(note.id);
-      setSelectedNote(null);
-      await loadNotes();
+      try {
+        await notesService.deleteNote(note.id);
+        setSelectedNote(null);
+        await loadNotes();
+      } catch (err: any) {
+        window.alert(err?.message || 'Could not delete letter.');
+      }
     }
   };
 
@@ -508,53 +514,74 @@ export const LettersSection: React.FC = () => {
             </div>
 
             {/* Footer Actions */}
-            <div className={styles.readingFooter}>
-              {selectedNote.authorId === currentUser.id ? (
-                <div className={styles.readingAuthorActions}>
-                  <button
-                    type="button"
-                    onClick={() => handleEditNote(selectedNote)}
-                    className={styles.editActionBtn}
-                  >
-                    <Edit3 className="w-4 h-4" />
-                    <span>Edit Letter</span>
-                  </button>
+            {(() => {
+              const isAuthor = selectedNote.authorId === currentUser.id;
+              const lockStatus = getKeepsakeLockStatus({
+                id: selectedNote.id,
+                createdAt: selectedNote.createdAt,
+                isShared: selectedNote.isShared,
+              });
+              const canModify = isAuthor && !lockStatus.isLocked;
 
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(selectedNote)}
-                    className={styles.deleteActionBtn}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                    <span>Delete</span>
-                  </button>
+              return (
+                <div className={styles.readingFooter}>
+                  <div className={styles.readingAuthorActions}>
+                    {canModify ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleEditNote(selectedNote)}
+                          className={styles.editActionBtn}
+                        >
+                          <Edit3 className="w-4 h-4" />
+                          <span>Edit Letter</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(selectedNote)}
+                          className={styles.deleteActionBtn}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                          <span>Delete</span>
+                        </button>
+                      </>
+                    ) : !isAuthor ? (
+                      <span className="text-xs sm:text-sm font-mono text-pink-300/70">
+                        Written with love by {selectedNote.authorName || partner.displayName}
+                      </span>
+                    ) : null}
+
+                    <KeepsakeLockBadge
+                      id={selectedNote.id}
+                      createdAt={selectedNote.createdAt}
+                      isShared={selectedNote.isShared}
+                      isAuthor={isAuthor}
+                    />
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                    <GardenHeartButton
+                      kind="letter"
+                      itemId={selectedNote.id}
+                      title={selectedNote.title || 'Love Letter'}
+                      targetTab="letters"
+                      isPrivate={!selectedNote.isShared}
+                      label="Like Letter"
+                      likedLabel="Liked Letter"
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => setSelectedNote(null)}
+                      className={styles.foldLetterBtn}
+                    >
+                      <span>Fold Letter ✉️</span>
+                    </button>
+                  </div>
                 </div>
-              ) : (
-                <span className="text-xs sm:text-sm font-mono text-pink-300/70">
-                  Written with love by {selectedNote.authorName || partner.displayName}
-                </span>
-              )}
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                <GardenHeartButton
-                  kind="letter"
-                  itemId={selectedNote.id}
-                  title={selectedNote.title || 'Love Letter'}
-                  targetTab="letters"
-                  isPrivate={!selectedNote.isShared}
-                  label="Like Letter"
-                  likedLabel="Liked Letter"
-                />
-
-                <button
-                  type="button"
-                  onClick={() => setSelectedNote(null)}
-                  className={styles.foldLetterBtn}
-                >
-                  <span>Fold Letter ✉️</span>
-                </button>
-              </div>
-            </div>
+              );
+            })()}
           </div>
         </div>
       )}
