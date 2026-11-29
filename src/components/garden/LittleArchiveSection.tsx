@@ -65,7 +65,7 @@ export const LittleArchiveSection: React.FC = () => {
     }
     return [];
   });
-  const [loading, setLoading] = useState<boolean>(false);
+  const [, setLoading] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<UserProfile>(authService.getCurrentUser());
 
   // Filter state
@@ -439,15 +439,17 @@ export const LittleArchiveSection: React.FC = () => {
       setVideoUrl(undefined);
       setMediaType('photo');
 
-      // AI Romantic title and caption suggestion if user hasn't typed one or name is machine numbers
-      if (!title || isRawMachineName(title) || isRawMachineName(file.name)) {
+      // AI Romantic title and caption suggestion if user hasn't typed a real title or caption yet
+      const needsAiTitle = !title.trim() || isRawMachineName(title);
+      const needsAiCaption = !caption.trim();
+      if (needsAiTitle || needsAiCaption) {
         setIsGeneratingAi(true);
         try {
           const suggestion = await generateRomanticMetadata(comp.dataUrl, file.name);
-          setTitle(suggestion.title);
-          if (!caption) setCaption(suggestion.caption);
+          if (needsAiTitle) setTitle(suggestion.title);
+          if (needsAiCaption) setCaption(suggestion.caption);
         } catch {
-          setTitle('A Stolen Sweet Moment ♡');
+          if (needsAiTitle) setTitle('A Stolen Sweet Moment ♡');
         } finally {
           setIsGeneratingAi(false);
         }
@@ -495,15 +497,17 @@ export const LittleArchiveSection: React.FC = () => {
         setCloudVideoUrl(undefined);
       }
 
-      // AI Romantic title and caption suggestion if user hasn't typed one or name is machine numbers
-      if (!title || isRawMachineName(title) || isRawMachineName(file.name)) {
+      // AI Romantic title and caption suggestion if user hasn't typed a real title or caption yet
+      const needsAiTitle = !title.trim() || isRawMachineName(title);
+      const needsAiCaption = !caption.trim();
+      if (needsAiTitle || needsAiCaption) {
         setIsGeneratingAi(true);
         try {
           const suggestion = await generateRomanticMetadata(thumbnailUrl, file.name);
-          setTitle(suggestion.title);
-          if (!caption) setCaption(suggestion.caption);
+          if (needsAiTitle) setTitle(suggestion.title);
+          if (needsAiCaption) setCaption(suggestion.caption);
         } catch {
-          setTitle('A Stolen Sweet Moment ♡');
+          if (needsAiTitle) setTitle('A Stolen Sweet Moment ♡');
         } finally {
           setIsGeneratingAi(false);
         }
@@ -867,11 +871,7 @@ export const LittleArchiveSection: React.FC = () => {
       </div>
 
       {/* 3. Memories Display */}
-      {loading ? (
-        <div className="py-16 text-center text-pink-300/60 text-xs font-mono animate-pulse">
-          Opening the keepsake photo album...
-        </div>
-      ) : filteredMemories.length === 0 ? (
+      {filteredMemories.length === 0 ? (
         <div className={styles.emptyStateCard}>
           <div className={styles.emptyStateIcon}>
             <Camera className="w-6 h-6 animate-pulse" />

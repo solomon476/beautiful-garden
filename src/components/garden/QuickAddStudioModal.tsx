@@ -168,11 +168,12 @@ export const QuickAddStudioModal: React.FC<QuickAddStudioModalProps> = ({
         setPhotoVideoUrl(stored.blobUrl || stored.dataUrl);
         setPhotoVideoMediaId(stored.id);
         setPhotoMediaType('video');
-        const cleanedBase = file.name.replace(/\.[^/.]+$/, '');
-        if (!photoTitle || isRawMachineName(photoTitle) || isRawMachineName(cleanedBase)) {
+        const needsTitle = !photoTitle.trim() || isRawMachineName(photoTitle);
+        const needsCaption = !photoCaption.trim();
+        if (needsTitle || needsCaption) {
           const suggestion = await generateRomanticMetadata(thumbnailUrl, file.name);
-          setPhotoTitle(suggestion.title);
-          if (!photoCaption) setPhotoCaption(suggestion.caption);
+          if (needsTitle) setPhotoTitle(suggestion.title);
+          if (needsCaption) setPhotoCaption(suggestion.caption);
         }
       } else {
         const compressed = await compressImage(file, 1280, 1280, 0.82);
@@ -180,11 +181,12 @@ export const QuickAddStudioModal: React.FC<QuickAddStudioModalProps> = ({
         setPhotoVideoUrl(undefined);
         setPhotoVideoMediaId(undefined);
         setPhotoMediaType('photo');
-        const cleanedBase = file.name.replace(/\.[^/.]+$/, '');
-        if (!photoTitle || isRawMachineName(photoTitle) || isRawMachineName(cleanedBase)) {
+        const needsTitle = !photoTitle.trim() || isRawMachineName(photoTitle);
+        const needsCaption = !photoCaption.trim();
+        if (needsTitle || needsCaption) {
           const suggestion = await generateRomanticMetadata(compressed, file.name);
-          setPhotoTitle(suggestion.title);
-          if (!photoCaption) setPhotoCaption(suggestion.caption);
+          if (needsTitle) setPhotoTitle(suggestion.title);
+          if (needsCaption) setPhotoCaption(suggestion.caption);
         }
       }
     } catch {

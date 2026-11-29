@@ -539,7 +539,7 @@
 .mobileWrap {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
   padding-bottom: 18px;
   user-select: none;
 }
@@ -548,13 +548,13 @@
   position: relative;
   width: 100%;
   aspect-ratio: 669 / 226;
-  border-radius: 24px;
+  border-radius: 22px;
   overflow: hidden;
-  border: 1px solid rgba(244, 114, 182, 0.4);
+  border: 1px solid rgba(244, 114, 182, 0.3);
   box-shadow:
-    0 18px 44px rgba(10, 4, 24, 0.65),
-    0 0 36px rgba(236, 72, 153, 0.22),
-    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    0 14px 34px rgba(10, 4, 24, 0.55),
+    0 0 24px rgba(236, 72, 153, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
   background-image: url('/assets/garden/mobile_rose_banner.jpg');
   background-size: cover;
   background-position: center;
@@ -565,7 +565,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(16, 7, 32, 0.04) 55%, rgba(16, 7, 32, 0.38) 100%);
+  background: linear-gradient(180deg, rgba(16, 7, 32, 0.04) 55%, rgba(16, 7, 32, 0.32) 100%);
   pointer-events: none;
 }
 
@@ -579,14 +579,14 @@
 .mobileHeadingTitle {
   margin: 0;
   font-family: 'Playfair Display', Georgia, serif;
-  font-size: 1.5rem;
+  font-size: 1.48rem;
   font-weight: 700;
   color: #ffffff;
   display: flex;
   align-items: center;
   gap: 8px;
   letter-spacing: -0.01em;
-  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.6);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.55);
 }
 
 .mobileHeadingSub {
@@ -601,53 +601,33 @@
 .mobilePrimaryGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 11px;
 }
 
-/* ── Gorgeous glass art cards ─────────────────────────── */
 .mobileArtCard {
   position: relative;
   isolation: isolate;
-  min-height: 122px;
-  padding: 13px 13px 13px;
-  border-radius: 22px;
-  border: 1px solid rgba(232, 198, 255, 0.22);
-  background: linear-gradient(
-    145deg,
-    rgba(28, 12, 52, 0.95) 0%,
-    rgba(18, 8, 38, 0.98) 100%
-  );
+  min-height: 114px;
+  padding: 13px 13px 12px;
+  border-radius: 20px;
+  border: 1px solid rgba(232, 198, 255, 0.18);
+  background: rgba(20, 10, 38, 0.92);
   box-shadow:
-    0 14px 32px rgba(4, 1, 14, 0.52),
-    0 0 0 0.5px rgba(255,255,255,0.06),
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.3);
+    0 12px 26px rgba(6, 2, 16, 0.44),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   align-items: stretch;
-  gap: 10px;
+  gap: 12px;
   text-align: left;
   overflow: hidden;
   cursor: pointer;
-  transition: transform 0.18s cubic-bezier(0.34,1.56,0.64,1), border-color 0.22s ease, box-shadow 0.22s ease;
-}
-
-/* Top shimmer line */
-.mobileArtCard::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 12%;
-  right: 12%;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.28), transparent);
-  pointer-events: none;
-  z-index: 3;
+  transition: transform 0.16s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .mobileArtCard:active {
-  transform: scale(0.96);
+  transform: scale(0.97);
 }
 
 .mobileCardBg {
@@ -656,11 +636,10 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.38;
-  transform: scale(1.05);
+  opacity: 0.44;
+  transform: scale(1.03);
   pointer-events: none;
   z-index: 0;
-  transition: transform 0.4s ease;
 }
 
 .mobileCardScrim {
@@ -668,10 +647,10 @@
   inset: 0;
   background:
     linear-gradient(
-      155deg,
-      rgba(22, 8, 46, 0.48) 0%,
-      rgba(14, 6, 32, 0.80) 42%,
-      rgba(10, 4, 24, 0.97) 100%
+      165deg,
+      rgba(22, 10, 44, 0.52) 0%,
+      rgba(16, 7, 34, 0.84) 48%,
+      rgba(12, 5, 26, 0.96) 100%
     );
   pointer-events: none;
   z-index: 1;
@@ -687,82 +666,74 @@
 }
 
 .mobileIconBadge {
-  width: 36px;
-  height: 36px;
-  border-radius: 13px;
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.1rem;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255,255,255,0.15);
+  font-size: 1.08rem;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
   flex-shrink: 0;
 }
 
 .toneRose {
-  background: linear-gradient(135deg, rgba(244, 63, 94, 0.3), rgba(244, 63, 94, 0.15));
-  border: 1px solid rgba(251, 113, 133, 0.5);
+  background: rgba(244, 63, 94, 0.22);
+  border: 1px solid rgba(251, 113, 133, 0.42);
   color: #fecdd3;
-  box-shadow: 0 0 14px rgba(244, 63, 94, 0.25);
 }
 
 .toneViolet {
-  background: linear-gradient(135deg, rgba(168, 85, 247, 0.32), rgba(168, 85, 247, 0.16));
-  border: 1px solid rgba(216, 180, 254, 0.5);
+  background: rgba(168, 85, 247, 0.24);
+  border: 1px solid rgba(216, 180, 254, 0.42);
   color: #f3e8ff;
-  box-shadow: 0 0 14px rgba(168, 85, 247, 0.28);
 }
 
 .toneAmber {
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.3), rgba(245, 158, 11, 0.14));
-  border: 1px solid rgba(252, 211, 77, 0.5);
+  background: rgba(245, 158, 11, 0.22);
+  border: 1px solid rgba(252, 211, 77, 0.42);
   color: #fef3c7;
-  box-shadow: 0 0 14px rgba(245, 158, 11, 0.22);
 }
 
 .tonePink {
-  background: linear-gradient(135deg, rgba(236, 72, 153, 0.3), rgba(236, 72, 153, 0.15));
-  border: 1px solid rgba(249, 168, 212, 0.52);
+  background: rgba(236, 72, 153, 0.22);
+  border: 1px solid rgba(249, 168, 212, 0.45);
   color: #fce7f3;
-  box-shadow: 0 0 14px rgba(236, 72, 153, 0.28);
 }
 
 .toneIndigo {
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.32), rgba(129, 140, 248, 0.16));
-  border: 1px solid rgba(199, 210, 254, 0.5);
+  background: rgba(129, 140, 248, 0.24);
+  border: 1px solid rgba(199, 210, 254, 0.42);
   color: #e0e7ff;
-  box-shadow: 0 0 14px rgba(99, 102, 241, 0.25);
 }
 
 .toneSky {
-  background: linear-gradient(135deg, rgba(56, 189, 248, 0.28), rgba(56, 189, 248, 0.14));
-  border: 1px solid rgba(125, 211, 252, 0.5);
+  background: rgba(56, 189, 248, 0.22);
+  border: 1px solid rgba(125, 211, 252, 0.42);
   color: #e0f2fe;
-  box-shadow: 0 0 14px rgba(56, 189, 248, 0.22);
 }
 
 .toneTeal {
-  background: linear-gradient(135deg, rgba(45, 212, 191, 0.28), rgba(45, 212, 191, 0.13));
-  border: 1px solid rgba(94, 234, 212, 0.5);
+  background: rgba(45, 212, 191, 0.22);
+  border: 1px solid rgba(94, 234, 212, 0.42);
   color: #ccfbf1;
-  box-shadow: 0 0 14px rgba(45, 212, 191, 0.22);
 }
 
 .mobileChevronCircle {
   position: relative;
   z-index: 2;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.11);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  color: rgba(244, 219, 255, 0.9);
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(244, 219, 255, 0.88);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12);
 }
 
 .mobileCardBody {
@@ -774,40 +745,34 @@
 .mobileCardTitle {
   display: block;
   font-family: 'Playfair Display', Georgia, serif;
-  font-size: 0.98rem;
+  font-size: 0.96rem;
   font-weight: 700;
   line-height: 1.22;
   color: #ffffff;
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7);
-  letter-spacing: -0.01em;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
 }
 
 .mobileCardDesc {
   display: block;
   margin-top: 3px;
   font-family: var(--font-body);
-  font-size: 0.73rem;
+  font-size: 0.72rem;
   line-height: 1.3;
-  color: rgba(220, 190, 248, 0.88);
+  color: rgba(235, 210, 248, 0.85);
 }
 
-/* Featured Wide Banner: Our Time ─────────────────────── */
+/* Featured Wide Banner: Our Time */
 .mobileFeaturedBanner {
   position: relative;
   isolation: isolate;
   width: 100%;
-  padding: 14px 16px;
-  border-radius: 22px;
-  border: 1px solid rgba(244, 114, 182, 0.35);
-  background: linear-gradient(
-    110deg,
-    rgba(26, 10, 48, 0.96) 0%,
-    rgba(20, 8, 42, 0.98) 100%
-  );
+  padding: 13px 14px;
+  border-radius: 20px;
+  border: 1px solid rgba(244, 114, 182, 0.28);
+  background: rgba(22, 10, 42, 0.92);
   box-shadow:
-    0 14px 32px rgba(6, 2, 18, 0.5),
-    0 0 20px rgba(236, 72, 153, 0.1),
-    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    0 12px 28px rgba(8, 3, 20, 0.46),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -815,20 +780,7 @@
   text-align: left;
   overflow: hidden;
   cursor: pointer;
-  transition: transform 0.18s ease, border-color 0.22s ease, box-shadow 0.22s ease;
-}
-
-/* Top shimmer */
-.mobileFeaturedBanner::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 10%;
-  right: 10%;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.22), transparent);
-  pointer-events: none;
-  z-index: 3;
+  transition: transform 0.16s ease, border-color 0.2s ease;
 }
 
 .mobileFeaturedBanner:active {
@@ -840,9 +792,9 @@
   inset: 0;
   background: linear-gradient(
     95deg,
-    rgba(24, 10, 46, 0.92) 0%,
-    rgba(30, 12, 54, 0.84) 55%,
-    rgba(18, 8, 36, 0.86) 100%
+    rgba(24, 10, 46, 0.93) 0%,
+    rgba(30, 12, 54, 0.86) 55%,
+    rgba(18, 8, 36, 0.88) 100%
   );
   pointer-events: none;
   z-index: 1;
@@ -899,7 +851,7 @@
   line-height: 1.3;
 }
 
-/* Bottom Trio Row: Our Shelf, Time Capsule, Our World ── */
+/* Bottom Trio Row: Our Shelf, Time Capsule, Our World */
 .mobileTrioGrid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -909,18 +861,13 @@
 .mobileTrioCard {
   position: relative;
   isolation: isolate;
-  padding: 15px 8px 14px;
-  border-radius: 20px;
-  border: 1px solid rgba(226, 184, 255, 0.22);
-  background: linear-gradient(
-    145deg,
-    rgba(28, 12, 52, 0.96) 0%,
-    rgba(16, 8, 36, 0.98) 100%
-  );
+  padding: 13px 8px 12px;
+  border-radius: 18px;
+  border: 1px solid rgba(226, 184, 255, 0.16);
+  background: rgba(20, 10, 38, 0.88);
   box-shadow:
-    0 12px 26px rgba(4, 1, 14, 0.5),
-    0 0 0 0.5px rgba(255,255,255,0.05),
-    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    0 10px 22px rgba(6, 2, 16, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -929,24 +876,11 @@
   text-align: center;
   overflow: hidden;
   cursor: pointer;
-  transition: transform 0.18s cubic-bezier(0.34,1.56,0.64,1), border-color 0.22s ease;
-}
-
-/* Top shimmer line */
-.mobileTrioCard::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 15%;
-  right: 15%;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.22), transparent);
-  pointer-events: none;
-  z-index: 3;
+  transition: transform 0.16s ease, border-color 0.2s ease;
 }
 
 .mobileTrioCard:active {
-  transform: scale(0.95);
+  transform: scale(0.96);
 }
 
 .mobileTrioBg {
@@ -955,16 +889,15 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.32;
+  opacity: 0.34;
   pointer-events: none;
   z-index: 0;
-  transition: transform 0.4s ease;
 }
 
 .mobileTrioScrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(22, 10, 44, 0.6) 0%, rgba(10, 4, 24, 0.95) 100%);
+  background: linear-gradient(180deg, rgba(22, 10, 44, 0.65) 0%, rgba(13, 6, 28, 0.94) 100%);
   pointer-events: none;
   z-index: 1;
 }
@@ -972,35 +905,32 @@
 .mobileTrioIcon {
   position: relative;
   z-index: 2;
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.1rem;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.14);
+  font-size: 1.05rem;
 }
 
 .mobileTrioTitle {
   position: relative;
   z-index: 2;
   font-family: 'Playfair Display', Georgia, serif;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 700;
   line-height: 1.2;
   color: #ffffff;
-  text-shadow: 0 1px 6px rgba(0,0,0,0.65);
-  letter-spacing: -0.01em;
 }
 
 .mobileTrioSub {
   position: relative;
   z-index: 2;
   font-family: var(--font-body);
-  font-size: 0.65rem;
-  line-height: 1.25;
-  color: rgba(216, 190, 245, 0.82);
+  font-size: 0.63rem;
+  line-height: 1.2;
+  color: rgba(226, 200, 245, 0.78);
 }
 
 /* Keepsake Footer Divider Row */

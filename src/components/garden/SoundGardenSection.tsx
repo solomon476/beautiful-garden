@@ -29,7 +29,7 @@ import {
   Edit3,
 } from 'lucide-react';
 import { soundGardenService, authService } from '../../services/gardenService';
-import { notificationService } from '../../services/notificationService';
+import { likesService } from '../../services/likesService';
 import type { SongEntry, SongStatus, UserProfile } from '../../types/garden';
 import { soundEngine } from '../../utils/audio';
 import { mediaStorage } from '../../utils/mediaStorage';
@@ -49,7 +49,7 @@ import styles from './SoundGardenSection.module.css';
 
 export const SoundGardenSection: React.FC = () => {
   const [songs, setSongs] = useState<SongEntry[]>(() => soundGardenService.getCachedSongs());
-  const [loading, setLoading] = useState<boolean>(false);
+  const [, setLoading] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<UserProfile>(authService.getCurrentUser());
 
   // Filter & Sub-Nav state
@@ -426,25 +426,19 @@ export const SoundGardenSection: React.FC = () => {
       setSelectedSong({ ...selectedSong, reaction: nextReaction });
     }
 
-    // 3. Persist reaction to database / service
-    soundGardenService.updateSongReaction(song.id, nextReaction).catch((err) => {
-      console.warn('Failed to update song reaction in service:', err);
-    });
+    // 3. Persist reaction to Supabase + notify partner reliably on both phones
+    const isPartnerSong = song.addedBy !== currentUser.id;
+    if (isPartnerSong) {
+      soundGardenService.updateSongReaction(song.id, nextReaction).catch((err) => {
+        console.warn('Failed to update song reaction in service:', err);
+      });
 
-    // 4. Realtime notification to partner on both phones
-    if (willBeLiked) {
-      const partnerUser = authService.getPartner();
-      const user = authService.getCurrentUser();
-
-      notificationService.sendNotification({
-        type: 'song',
-        title: 'Loved Your Song',
-        message: `${song.title} — ${song.artist}`,
-        targetTab: 'sound',
-        senderId: user.id,
-        senderName: user.displayName,
-        recipientId: partnerUser.id,
-        entityId: song.id,
+      likesService.recordSongReaction({
+        songId: song.id,
+        title: song.title,
+        artist: song.artist,
+        liked: willBeLiked,
+        songAddedBy: song.addedBy,
       });
     }
   };
@@ -816,11 +810,7 @@ export const SoundGardenSection: React.FC = () => {
       </nav>
 
       {/* 3. Main Studio Workspace Layout */}
-      {loading ? (
-        <div className="py-16 text-center text-purple-200/70 text-sm font-serif italic animate-pulse">
-          Loading your playlist...
-        </div>
-      ) : subTab === 'discover' ? (
+      {subTab === 'discover' ? (
         <div className={styles.sgStudioLayout}>
           {/* Left Column: Spotify Connect, Quick Actions & Quote */}
           <aside className={styles.sgLeftCol}>

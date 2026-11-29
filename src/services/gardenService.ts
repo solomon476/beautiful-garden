@@ -2947,6 +2947,15 @@ export const CONVERSATION_PROMPTS: { id: string; question: string; category: str
 ];
 
 export const questionsService = {
+  getCachedResponses(): QuestionResponseEntry[] {
+    const user = authService.getCurrentUser();
+    const isAuthed = authService.isAuthenticated();
+    const all = loadLocal<QuestionResponseEntry[]>(STORAGE_KEYS.QUESTIONS, []);
+    return all
+      .filter((r) => !String(r.questionId || '').startsWith('__garden_'))
+      .filter((r) => (isAuthed ? r.userId === user.id || r.isShared : r.isShared));
+  },
+
   async getResponses(): Promise<QuestionResponseEntry[]> {
     const user = authService.getCurrentUser();
     const isAuthed = authService.isAuthenticated();
@@ -2958,7 +2967,8 @@ export const questionsService = {
         .order('created_at', { ascending: false });
 
       if (!error && data) {
-        return data
+        const allMapped: QuestionResponseEntry[] = data
+          .filter((d: any) => !String(d.question_id || '').startsWith('__garden_'))
           .map((d: any) => ({
             id: d.id,
             questionId: d.question_id,
@@ -2967,12 +2977,12 @@ export const questionsService = {
             answer: d.response || d.answer || '',
             isShared: d.is_shared,
             createdAt: d.created_at,
-          }))
-          .filter((r: QuestionResponseEntry) => (isAuthed ? r.userId === user.id || r.isShared : r.isShared));
+          }));
+        saveLocal(STORAGE_KEYS.QUESTIONS, allMapped);
+        return allMapped.filter((r) => (isAuthed ? r.userId === user.id || r.isShared : r.isShared));
       }
     }
-    const all = loadLocal<QuestionResponseEntry[]>(STORAGE_KEYS.QUESTIONS, []);
-    return all.filter((r) => (isAuthed ? r.userId === user.id || r.isShared : r.isShared));
+    return this.getCachedResponses();
   },
 
   async saveResponse(questionId: string, answer: string, isShared: boolean): Promise<QuestionResponseEntry> {
@@ -3078,6 +3088,30 @@ export const questionsService = {
 // Feature H: Time Capsule (Controlled Server Release Dates)
 // ==============================================================================
 export const timeCapsuleService = {
+  getCachedCapsules(): TimeCapsuleEntry[] {
+    const user = authService.getCurrentUser();
+    const now = new Date();
+    const isAuthed = authService.isAuthenticated();
+    if (!isAuthed) return [];
+    const all = loadLocal<TimeCapsuleEntry[]>(STORAGE_KEYS.CAPSULES, DEFAULT_INITIAL_CAPSULES);
+    return all
+      .filter((c) => {
+        if (c.authorId === user.id) return true;
+        if (c.isShared && (!c.recipientId || c.recipientId === user.id)) return true;
+        return false;
+      })
+      .map((c) => {
+        const isLocked = parseCapsuleReleaseDate(c.releaseAt) > now;
+        if (c.authorId !== user.id && isLocked) {
+          return {
+            ...c,
+            body: '[LOCKED UNTIL RELEASE DATE]',
+          };
+        }
+        return c;
+      });
+  },
+
   async getCapsules(): Promise<TimeCapsuleEntry[]> {
     const user = authService.getCurrentUser();
     const now = new Date();
@@ -3091,7 +3125,7 @@ export const timeCapsuleService = {
 
       if (!error && data) {
         if (!isAuthed) return [];
-        return data
+        const visible = data
           .map((d: any) => ({
             id: d.id,
             authorId: d.author_id,
@@ -3118,6 +3152,8 @@ export const timeCapsuleService = {
             }
             return c;
           });
+        saveLocal(STORAGE_KEYS.CAPSULES, visible);
+        return visible;
       }
     }
 
@@ -3125,25 +3161,7 @@ export const timeCapsuleService = {
     // 1. Author sees all their capsules (including previewing the message).
     // 2. Intended recipient sees capsule ONLY IF isShared is true.
     // 3. If releaseAt > now and viewer is NOT the author, the body is completely locked/redacted!
-    if (!isAuthed) return [];
-    const all = loadLocal<TimeCapsuleEntry[]>(STORAGE_KEYS.CAPSULES, DEFAULT_INITIAL_CAPSULES);
-    return all
-      .filter((c) => {
-        if (c.authorId === user.id) return true;
-        if (c.isShared && (!c.recipientId || c.recipientId === user.id)) return true;
-        return false;
-      })
-      .map((c) => {
-        const isLocked = parseCapsuleReleaseDate(c.releaseAt) > now;
-        if (c.authorId !== user.id && isLocked) {
-          // STRICT SECURITY ENFORCEMENT: Redact body completely!
-          return {
-            ...c,
-            body: '[LOCKED UNTIL RELEASE DATE]',
-          };
-        }
-        return c;
-      });
+    return this.getCachedCapsules();
   },
 
   async createCapsule(capsule: {
@@ -3331,6 +3349,13 @@ export const MOOD_OPTIONS = [
 ];
 
 export const moodGardenService = {
+  getCachedMoods(): MoodEntry[] {
+    const user = authService.getCurrentUser();
+    const isAuthed = authService.isAuthenticated();
+    const all = loadLocal<MoodEntry[]>(STORAGE_KEYS.MOODS, []);
+    return all.filter((m) => (isAuthed ? m.userId === user.id || m.isShared : m.isShared));
+  },
+
   async getMoods(): Promise<MoodEntry[]> {
     const user = authService.getCurrentUser();
     const isAuthed = authService.isAuthenticated();
@@ -3343,26 +3368,25 @@ export const moodGardenService = {
         .order('created_at', { ascending: false });
 
       if (!error && data) {
-        return data
-          .filter((d: any) => (isAuthed ? d.user_id === user.id || d.is_shared : d.is_shared))
-          .map((d: any) => {
-            const opt = MOOD_OPTIONS.find((m) => m.key === d.mood_key);
-            return {
-              id: d.id,
-              userId: d.user_id,
-              userName: d.user_id === DEFAULT_PROFILES.noella.id ? 'Noella' : 'Solomon',
-              moodKey: d.mood_key,
-              moodLabel: d.mood_label,
-              emoji: opt ? opt.emoji : '✨',
-              note: d.note,
-              isShared: d.is_shared,
-              createdAt: d.created_at,
-            };
-          });
+        const mapped: MoodEntry[] = data.map((d: any) => {
+          const opt = MOOD_OPTIONS.find((m) => m.key === d.mood_key);
+          return {
+            id: d.id,
+            userId: d.user_id,
+            userName: d.user_id === DEFAULT_PROFILES.noella.id ? 'Noella' : 'Solomon',
+            moodKey: d.mood_key,
+            moodLabel: d.mood_label,
+            emoji: opt ? opt.emoji : '✨',
+            note: d.note,
+            isShared: d.is_shared,
+            createdAt: d.created_at,
+          };
+        });
+        saveLocal(STORAGE_KEYS.MOODS, mapped);
+        return mapped.filter((m) => (isAuthed ? m.userId === user.id || m.isShared : m.isShared));
       }
     }
-    const all = loadLocal<MoodEntry[]>(STORAGE_KEYS.MOODS, []);
-    return all.filter((m) => (isAuthed ? m.userId === user.id || m.isShared : m.isShared));
+    return this.getCachedMoods();
   },
 
   async setMood(moodKey: string, note?: string, isShared: boolean = false): Promise<MoodEntry> {

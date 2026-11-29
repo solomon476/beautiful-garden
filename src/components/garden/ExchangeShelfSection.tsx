@@ -24,6 +24,7 @@ import { mediaStorage } from '../../utils/mediaStorage';
 import { VoiceNoteRecorder } from './VoiceNoteRecorder';
 import { GardenAudioPlayer } from './GardenAudioPlayer';
 import { GardenHeartButton } from './GardenHeartButton';
+import { likesService } from '../../services/likesService';
 import { KeepsakeLockBadge } from './KeepsakeLockBadge';
 import { getKeepsakeLockStatus } from '../../utils/keepsakeLock';
 import styles from './ExchangeShelfSection.module.css';
@@ -70,7 +71,7 @@ const CATEGORY_MAP: Record<ShelfCategory, { label: string; icon: any; color: str
 export const ExchangeShelfSection: React.FC = () => {
   const [items, setItems] = useState<ShelfEntry[]>(() => shelfService.getCachedItems());
   const [selectedCategory, setSelectedCategory] = useState<ShelfCategory | 'all'>('all');
-  const [loading, setLoading] = useState<boolean>(false);
+  const [, setLoading] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<UserProfile>(authService.getCurrentUser());
 
   // Form state
@@ -249,11 +250,19 @@ export const ExchangeShelfSection: React.FC = () => {
   };
 
   const handleToggleReaction = (item: ShelfEntry) => {
-    soundEngine.playSparkle();
     const reactions = ['Must try! 💖', 'Loved it! ⭐', 'On my list 📌', 'Can’t wait! ✨'];
-    const currentReaction = (item as any).reaction || '';
+    const currentReaction =
+      (item as any).reaction || likesService.getReaction('shelf', item.id) || '';
     const currentIdx = reactions.findIndex((r) => r.includes(currentReaction.replace(/[^\w\s]/gi, '').trim()));
     const nextReaction = reactions[(currentIdx + 1) % reactions.length];
+
+    likesService.setReaction({
+      kind: 'shelf',
+      id: item.id,
+      title: item.title || 'Exchange Gem',
+      targetTab: 'shelf',
+      reaction: nextReaction,
+    });
 
     const updated = items.map((i) => (i.id === item.id ? { ...i, reaction: nextReaction } : i));
     setItems(updated);
@@ -355,11 +364,7 @@ export const ExchangeShelfSection: React.FC = () => {
       </section>
 
       {/* 2. Shelf Recommendations Grid */}
-      {loading ? (
-        <div className="py-16 text-center text-amber-300/60 text-xs font-mono animate-pulse">
-          Opening the exchange cabinet...
-        </div>
-      ) : filteredItems.length === 0 ? (
+      {filteredItems.length === 0 ? (
         <div className={styles.emptyStateCard}>
           <div style={{
             width: '56px',
@@ -497,7 +502,11 @@ export const ExchangeShelfSection: React.FC = () => {
                       className={styles.reactionBtn}
                       title="Click to cycle reaction"
                     >
-                      <span>{(item as any).reaction || 'Must try! 💖'}</span>
+                      <span>
+                        {(item as any).reaction ||
+                          likesService.getReaction('shelf', item.id) ||
+                          'Must try! 💖'}
+                      </span>
                     </button>
 
                     {item.link && (

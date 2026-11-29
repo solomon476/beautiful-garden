@@ -46,7 +46,9 @@ export const LittleQuestionsSection: React.FC = () => {
     })),
   ]);
 
-  const [responses, setResponses] = useState<QuestionResponseEntry[]>([]);
+  const [responses, setResponses] = useState<QuestionResponseEntry[]>(() =>
+    questionsService.getCachedResponses()
+  );
   const [activePromptIndex, setActivePromptIndex] = useState<number>(0);
   const [myAnswer, setMyAnswer] = useState<string>('');
   const [isShared, setIsShared] = useState<boolean>(true);

@@ -15,13 +15,14 @@ import type { NoteEntry, UserProfile } from '../../types/garden';
 import { soundEngine } from '../../utils/audio';
 import { DecoratedPrivacyToggle } from './DecoratedPrivacyToggle';
 import { GardenHeartButton } from './GardenHeartButton';
+import { likesService } from '../../services/likesService';
 import { KeepsakeLockBadge } from './KeepsakeLockBadge';
 import { getKeepsakeLockStatus } from '../../utils/keepsakeLock';
 import styles from './LettersSection.module.css';
 
 export const LettersSection: React.FC = () => {
   const [notes, setNotes] = useState<NoteEntry[]>(() => notesService.getCachedNotes());
-  const [loading, setLoading] = useState<boolean>(false);
+  const [, setLoading] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<UserProfile>(authService.getCurrentUser());
 
   // Filter state
@@ -130,11 +131,20 @@ export const LettersSection: React.FC = () => {
   };
 
   const handleToggleReaction = (note: NoteEntry) => {
-    soundEngine.playSparkle();
     const reactions = ['Kept close 💖', 'In my heart 💌', 'Touched ✨', 'Cherished 🌸'];
-    const currentReaction = (note as any).reaction || '';
+    const currentReaction =
+      (note as any).reaction || likesService.getReaction('letter', note.id) || '';
     const currentIdx = reactions.findIndex((r) => r.includes(currentReaction.replace(/[^\w\s]/gi, '').trim()));
     const nextReaction = reactions[(currentIdx + 1) % reactions.length];
+
+    likesService.setReaction({
+      kind: 'letter',
+      id: note.id,
+      title: note.title || 'Love Letter',
+      targetTab: 'letters',
+      reaction: nextReaction,
+      isPrivate: !note.isShared,
+    });
 
     const updated = notes.map((n) => (n.id === note.id ? { ...n, reaction: nextReaction } : n));
     setNotes(updated);
@@ -219,11 +229,7 @@ export const LettersSection: React.FC = () => {
       </section>
 
       {/* 2. Letters Grid — 2 Column Responsive Glass Cards */}
-      {loading ? (
-        <div className="py-16 text-center text-pink-200/70 text-sm font-serif italic animate-pulse">
-          Opening your letters...
-        </div>
-      ) : filteredNotes.length === 0 ? (
+      {filteredNotes.length === 0 ? (
         <div className={styles.emptyStateCard}>
           <div className={styles.emptyStateIcon}>
             <PenLine className="w-6 h-6 animate-pulse" />
@@ -338,7 +344,11 @@ export const LettersSection: React.FC = () => {
                       className={styles.reactionPill}
                       title="Click to cycle reaction"
                     >
-                      <span>{(note as any).reaction || 'Kept close 💖'}</span>
+                      <span>
+                        {(note as any).reaction ||
+                          likesService.getReaction('letter', note.id) ||
+                          'Kept close 💖'}
+                      </span>
                     </button>
 
                     <button

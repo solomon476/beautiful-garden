@@ -10,11 +10,8 @@ import { FinalLetterSection } from './components/FinalLetterSection';
 import { MobileBottomNav } from './components/garden/MobileBottomNav';
 import { LiveNotificationToast } from './components/garden/LiveNotificationToast';
 import { lazyNamedWithRetry } from './utils/lazyRecovery';
+import { OurGardenModal } from './components/garden/OurGardenModal';
 
-const OurGardenModal = lazyNamedWithRetry<any>(
-  () => import('./components/garden/OurGardenModal'),
-  'OurGardenModal'
-);
 const AuthModal = lazyNamedWithRetry<any>(
   () => import('./components/garden/AuthModal'),
   'AuthModal'
@@ -57,11 +54,10 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  // Background pre-warm OurGardenModal & Archive cache right after first paint so opening any tab is instant
+  // Background pre-warm Archive cache right after first paint so opening any tab is instant
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const warm = () => {
-      import('./components/garden/OurGardenModal').catch(() => {});
       memoryArchiveService.prefetchArchiveCache();
     };
     const w = window as unknown as {
@@ -148,9 +144,8 @@ export const App: React.FC = () => {
         }}
       />
 
-      {/* Our Garden Collaborative Suite Modal (Pre-warmed after paint for instant direct open) */}
+      {/* Our Garden Collaborative Suite Modal (Static import for synchronous direct open) */}
       {isOurGardenOpen && (
-        <Suspense fallback={null}>
           <OurGardenModal
             isOpen={isOurGardenOpen}
             onClose={() => {
@@ -167,7 +162,6 @@ export const App: React.FC = () => {
             }}
             initialTab={gardenInitialTab}
           />
-        </Suspense>
       )}
 
       {/* Main Experience Stream */}

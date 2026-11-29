@@ -19,8 +19,8 @@ import { getKeepsakeLockStatus } from '../../utils/keepsakeLock';
 import styles from './TimeCapsuleSection.module.css';
 
 export const TimeCapsuleSection: React.FC = () => {
-  const [capsules, setCapsules] = useState<TimeCapsuleEntry[]>([]);
-  const [, setLoading] = useState<boolean>(true);
+  const [capsules, setCapsules] = useState<TimeCapsuleEntry[]>(() => timeCapsuleService.getCachedCapsules());
+  const [, setLoading] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<UserProfile>(authService.getCurrentUser());
 
   // Form State
@@ -45,7 +45,6 @@ export const TimeCapsuleSection: React.FC = () => {
 
   const loadCapsules = async () => {
     try {
-      setLoading(true);
       const list = await timeCapsuleService.getCapsules();
       setCapsules(list);
     } catch (err) {

@@ -28,7 +28,7 @@ const PALETTE = [
 
 export const PetalNotesSpace: React.FC = () => {
   const [petals, setPetals] = useState<PetalNoteEntry[]>(() => petalNotesService.getCachedPetals());
-  const [loading, setLoading] = useState<boolean>(false);
+  const [, setLoading] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<UserProfile>(authService.getCurrentUser());
 
   // Form state
@@ -402,11 +402,7 @@ export const PetalNotesSpace: React.FC = () => {
       )}
 
       {/* Grid of Petals */}
-      {loading ? (
-        <div className="py-12 text-center text-purple-300/60 text-xs font-mono animate-pulse">
-          Gathering flower blossoms...
-        </div>
-      ) : petals.length === 0 ? (
+      {petals.length === 0 ? (
         <div className={styles.invitationCard} style={{ maxWidth: '440px', margin: '40px auto' }}>
           <div style={{
             width: '48px',

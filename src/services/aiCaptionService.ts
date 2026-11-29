@@ -280,9 +280,12 @@ export const isRawMachineName = (name: string): boolean => {
   if (!name) return true;
   const trimmed = name.trim();
   if (!trimmed) return true;
-  if (/^\d+$/.test(trimmed)) return true;
-  if (/^(img|pxl|dsc|vid|whatsapp[ _-]?image|screenshot|photo|video)[_-]?\d*/i.test(trimmed)) return true;
-  if (/^(treasured keepsake|special day|pinned)/i.test(trimmed)) return true;
+  const base = trimmed.replace(/\.[a-z0-9]{2,5}$/i, '').trim();
+  if (!base) return true;
+  if (/^\d[\d_-]*$/.test(base)) return true;
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-/i.test(base)) return true;
+  if (/^(img|pxl|dsc|vid|mvimg|fb_img|snapchat|signal|received|whatsapp[ _-]?image|whatsapp[ _-]?video|screenshot|screen[ _-]?recording|photo|video|camera)[_-]?\d*/i.test(base)) return true;
+  if (/^(treasured keepsake|special day|pinned)/i.test(base)) return true;
   return false;
 };
 

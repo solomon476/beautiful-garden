@@ -283,23 +283,6 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
                   decoding="async"
                 />
                 <div className={styles.mobileCardScrim} />
-                {/* Per-card bottom glow orb */}
-                <div
-                  aria-hidden="true"
-                  style={{
-                    position: 'absolute',
-                    bottom: -18,
-                    left: '50%',
-                    transform: 'translateX(-50%)',
-                    width: 90,
-                    height: 60,
-                    borderRadius: '50%',
-                    background: 'rgba(236,72,153,0.18)',
-                    filter: 'blur(18px)',
-                    pointerEvents: 'none',
-                    zIndex: 1,
-                  }}
-                />
                 <div className={styles.mobileCardTop}>
                   <div className={`${styles.mobileIconBadge} ${space.tone}`}>
                     {IconComponent ? <IconComponent className="w-4 h-4" /> : <span>{space.emoji}</span>}

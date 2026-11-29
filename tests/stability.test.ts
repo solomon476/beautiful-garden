@@ -30,6 +30,7 @@ import {
 import {
   getCaptionDictionaryStats,
   generateRomanticMetadata,
+  isRawMachineName,
 } from '../src/services/aiCaptionService.ts';
 import {
   KEEPSAKE_EDIT_WINDOW_MS,
@@ -268,4 +269,9 @@ test('aiCaptionService offers an expanded dictionary with varied non-repeating s
   const uniqueCaptions = new Set(results.map((r) => r.caption));
   assert.ok(uniqueTitles.size >= 3, 'Expected varied titles across consecutive calls');
   assert.ok(uniqueCaptions.size >= 3, 'Expected varied captions across consecutive calls');
+
+  assert.equal(isRawMachineName('107752.jpg'), true);
+  assert.equal(isRawMachineName('IMG_20261129.jpg'), true);
+  assert.equal(isRawMachineName('Snapchat-123456.mp4'), true);
+  assert.equal(isRawMachineName('Our Evening Stroll'), false);
 });

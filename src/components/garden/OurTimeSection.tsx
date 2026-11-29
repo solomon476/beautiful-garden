@@ -60,7 +60,7 @@ const STATUS_MAP: Record<HangoutStatus, { label: string; icon: string; badge: st
 
 export const OurTimeSection: React.FC = () => {
   const [plans, setPlans] = useState<HangoutEntry[]>(() => hangoutService.getCachedHangouts());
-  const [loading, setLoading] = useState<boolean>(false);
+  const [, setLoading] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<UserProfile>(authService.getCurrentUser());
 
   // Filter state
@@ -492,11 +492,7 @@ export const OurTimeSection: React.FC = () => {
       </div>
 
       {/* 2. Hangout Ideas Grid */}
-      {loading ? (
-        <div className="py-16 text-center text-teal-300/60 text-xs font-mono animate-pulse">
-          Loading scheduled garden adventures...
-        </div>
-      ) : filteredPlans.length === 0 ? (
+      {filteredPlans.length === 0 ? (
         <div className={styles.emptyStateCard}>
           <div style={{
             width: '56px',

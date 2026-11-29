@@ -110,8 +110,8 @@ const formatHistoryDate = (dateStr: string) => {
 };
 
 export const MoodGardenSection: React.FC = () => {
-  const [moods, setMoods] = useState<MoodEntry[]>([]);
-  const [, setLoading] = useState<boolean>(true);
+  const [moods, setMoods] = useState<MoodEntry[]>(() => moodGardenService.getCachedMoods());
+  const [, setLoading] = useState<boolean>(false);
   const [selectedMoodKey, setSelectedMoodKey] = useState<string>('happy');
   const [note, setNote] = useState<string>('');
   const [isShared, setIsShared] = useState<boolean>(true);
@@ -126,7 +126,6 @@ export const MoodGardenSection: React.FC = () => {
 
   const loadMoods = async () => {
     try {
-      setLoading(true);
       const list = await moodGardenService.getMoods();
       setMoods(list);
     } catch (err) {

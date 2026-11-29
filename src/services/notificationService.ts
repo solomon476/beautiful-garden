@@ -15,10 +15,11 @@ const CLEARED_AT_FIX_KEY = 'pt_cleared_at_fix_v3';
 const ALERTED_IDS_KEY = 'pt_alerted_notif_ids_v1';
 const CURATED_V549_KEY = 'pt_notif_curated_v549';
 
-function getAlertedNotificationIds(): Set<string> {
+function getAlertedNotificationIds(userId?: string): Set<string> {
   if (typeof window === 'undefined') return new Set();
   try {
-    const raw = localStorage.getItem(ALERTED_IDS_KEY);
+    const key = userId ? `${ALERTED_IDS_KEY}_${userId}` : ALERTED_IDS_KEY;
+    const raw = localStorage.getItem(key) || (userId ? localStorage.getItem(ALERTED_IDS_KEY) : null);
     if (!raw) return new Set();
     const parsed = JSON.parse(raw);
     return new Set(Array.isArray(parsed) ? parsed : []);
@@ -27,12 +28,15 @@ function getAlertedNotificationIds(): Set<string> {
   }
 }
 
-function markNotificationAlerted(id: string): void {
+function markNotificationAlerted(id: string, userId?: string): void {
   if (typeof window === 'undefined' || !id) return;
   try {
-    const ids = getAlertedNotificationIds();
+    const ids = getAlertedNotificationIds(userId);
     ids.add(id);
     const trimmed = Array.from(ids).slice(-250);
+    if (userId) {
+      localStorage.setItem(`${ALERTED_IDS_KEY}_${userId}`, JSON.stringify(trimmed));
+    }
     localStorage.setItem(ALERTED_IDS_KEY, JSON.stringify(trimmed));
   } catch {
     // ignore quota issues
@@ -291,8 +295,8 @@ export const notificationService = {
     return this.getNotificationsForUser(userId).filter((n) => !n.isRead).length;
   },
 
-  hasBeenAlerted(id: string): boolean {
-    return getAlertedNotificationIds().has(id);
+  hasBeenAlerted(id: string, userId?: string): boolean {
+    return getAlertedNotificationIds(userId).has(id);
   },
 
   /**
@@ -462,6 +466,14 @@ export const notificationService = {
       const deduped = deduplicateNotifications(all);
       if (deduped.length > 100) deduped.length = 100;
       saveNotifications(deduped);
+      markNotificationAlerted(entry.id, entry.recipientId);
+      if (typeof window !== 'undefined' && entry.recipientId) {
+        try {
+          sessionStorage.setItem(`pt_sys_alerted_${entry.recipientId}_${entry.id}`, 'true');
+        } catch {
+          // ignore session storage limits
+        }
+      }
 
       // Play crisp incoming chime & trigger live toast + OS banner
       try {
@@ -506,7 +518,7 @@ export const notificationService = {
         const partnerName = cleanDisplayName(partner.displayName);
 
         // Query lightweight partner activity metadata across all shared tables (never pull image/audio/file blobs here)
-        const [hangouts, notes, petals, songs, memories, moods, shelf, capsules, questions] = await Promise.all([
+        const [hangouts, notes, petals, songs, ownSongsWithReaction, memories, moods, shelf, capsules, questions] = await Promise.all([
           client
             .from('hangout_suggestions')
             .select('id, created_at, title, date, status, suggested_by')
@@ -531,6 +543,14 @@ export const notificationService = {
             .select('id, created_at, title, artist, added_by')
             .neq('added_by', userId)
             .eq('is_shared', true)
+            .order('created_at', { ascending: false })
+            .limit(15),
+          client
+            .from('songs')
+            .select('id, created_at, title, artist, added_by, reaction')
+            .eq('added_by', userId)
+            .eq('is_shared', true)
+            .not('reaction', 'is', null)
             .order('created_at', { ascending: false })
             .limit(15),
           client
@@ -567,13 +587,15 @@ export const notificationService = {
             .neq('user_id', userId)
             .eq('is_shared', true)
             .order('created_at', { ascending: false })
-            .limit(15),
+            .limit(30),
         ]);
 
       const cloudNotifs: GardenNotification[] = [];
       const readIds = getReadNotificationIds(userId);
       const clearedAt = getClearedAt(userId);
       const deletedIds = getDeletedNotificationIds(userId);
+      const preExisting = loadNotifications();
+      const preExistingById = new Map(preExisting.map((n) => [n.id, n]));
 
       const shouldInclude = (id: string, createdAt: string, entityId?: string, title?: string) => {
         if (deletedIds.has(id)) return false;
@@ -588,7 +610,9 @@ export const notificationService = {
           if (h.suggested_by === userId) {
             if (h.status === 'confirmed') {
               const confirmId = `notif-date-confirmed-${h.id}`;
-              if (!deletedIds.has(confirmId) && isRelevantNotification({ id: confirmId, createdAt: h.created_at, entityId: h.id })) {
+              const confirmCreatedAt =
+                preExistingById.get(confirmId)?.createdAt || new Date().toISOString();
+              if (shouldInclude(confirmId, confirmCreatedAt, h.id, 'Date Confirmed')) {
                 cloudNotifs.push({
                   id: confirmId,
                   type: 'date',
@@ -599,9 +623,9 @@ export const notificationService = {
                   senderName: partnerName,
                   recipientId: userId,
                   isRead: readIds.has(confirmId),
-                  createdAt: h.created_at,
+                  createdAt: confirmCreatedAt,
                   isPrivate: false,
-                  entityId: confirmId.replace('notif-date-', ''),
+                  entityId: h.id,
                 });
               }
             }
@@ -671,7 +695,7 @@ export const notificationService = {
         }
       }
 
-      // 4. Songs / Music
+      // 4. Songs / Music (partner additions + partner love reactions on user's songs)
       if (songs.data) {
         for (const s of songs.data) {
           const id = `notif-song-${s.id}`;
@@ -693,9 +717,38 @@ export const notificationService = {
         }
       }
 
-      // 5. Memories (cap cloud backfill to newest 1 relevant photo so batch uploads never flood her bell)
+      if (ownSongsWithReaction.data) {
+        const nowSongMs = Date.now();
+        for (const s of ownSongsWithReaction.data) {
+          const reactionText = String(s.reaction || '');
+          if (!reactionText || !/(love|💖|❤️|heartfelt)/i.test(reactionText)) continue;
+          const songCreatedMs = new Date(s.created_at).getTime();
+          if (Number.isFinite(songCreatedMs) && nowSongMs - songCreatedMs > 72 * 60 * 60 * 1000) continue;
+          const reactionSlug = reactionText.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16) || 'loved';
+          const reactionId = `notif-like-song-reaction-${s.id}-${reactionSlug}`;
+          const reactionCreatedAt =
+            preExistingById.get(reactionId)?.createdAt || new Date().toISOString();
+          if (!shouldInclude(reactionId, reactionCreatedAt, s.id, 'Loved Your Song')) continue;
+          cloudNotifs.push({
+            id: reactionId,
+            type: 'song',
+            title: 'Loved Your Song',
+            message: `${s.title}${s.artist ? ` — ${s.artist}` : ''}`,
+            targetTab: 'sound',
+            senderId: partner.id,
+            senderName: partnerName,
+            recipientId: userId,
+            isRead: readIds.has(reactionId),
+            createdAt: reactionCreatedAt,
+            isPrivate: false,
+            entityId: s.id,
+          });
+        }
+      }
+
+      // 5. Memories (cap cloud backfill to newest 5 relevant items so multi-photo uploads sync reliably without historical floods)
       if (memories.data) {
-        for (const m of memories.data.slice(0, 1)) {
+        for (const m of memories.data.slice(0, 5)) {
           const id = `notif-memory-${m.id}`;
           if (!shouldInclude(id, m.created_at, m.id, m.title)) continue;
           cloudNotifs.push({
@@ -782,9 +835,73 @@ export const notificationService = {
         }
       }
 
-      // 9. Little Questions Answers
+      // 9. Little Questions Answers & Cloud-Persisted Likes/Reactions
       if (questions.data) {
+        const kindToType: Record<string, GardenNotification['type']> = {
+          memory: 'memory',
+          letter: 'letter',
+          petal: 'petal',
+          flower: 'petal',
+          shelf: 'shelf',
+          date: 'date',
+          mood: 'mood',
+          question: 'letter',
+          capsule: 'letter',
+          song: 'song',
+        };
+        const kindToLabel: Record<string, string> = {
+          memory: 'Photo',
+          letter: 'Letter',
+          petal: 'Petal Note',
+          flower: 'Flower Note',
+          shelf: 'Exchange Gem',
+          date: 'Date Idea',
+          mood: 'Mood',
+          question: 'Answer',
+          capsule: 'Time Capsule',
+          song: 'Song',
+        };
+
         for (const q of questions.data) {
+          if (q.question_id === '__garden_like__' || q.question_id === '__garden_react__') {
+            try {
+              const payload = JSON.parse(q.response || '{}');
+              if (payload.recipientId && payload.recipientId !== userId) continue;
+              const kind = String(payload.kind || 'memory');
+              const entityId = String(payload.entityId || q.id);
+              const label = kindToLabel[kind] || 'Memory';
+              const notifType = kindToType[kind] || 'memory';
+              const title = payload.reaction ? `Reacted to Your ${label}` : `Loved Your ${label}`;
+              const cleanTitle = String(payload.title || label);
+              const message = payload.reaction ? `${cleanTitle} · ${payload.reaction}` : cleanTitle;
+              const likeId =
+                typeof payload.notifId === 'string' && payload.notifId.length > 0
+                  ? payload.notifId
+                  : `notif-like-${notifType}-${entityId}`;
+              const createdAt = String(payload.updatedAt || q.created_at);
+              if (!shouldInclude(likeId, createdAt, entityId, title)) continue;
+              cloudNotifs.push({
+                id: likeId,
+                type: notifType,
+                title,
+                message,
+                targetTab: String(payload.targetTab || 'archive'),
+                senderId: q.user_id,
+                senderName: cleanDisplayName(String(payload.senderName || partnerName)),
+                recipientId: userId,
+                isRead: readIds.has(likeId),
+                createdAt,
+                isPrivate: false,
+                entityId,
+              });
+            } catch {
+              // Ignore malformed cloud like payload
+            }
+            continue;
+          }
+
+          if (q.question_id?.startsWith('__garden_')) continue;
+
           const id = `notif-letter-${q.id}`;
           if (!shouldInclude(id, q.created_at)) continue;
           const ans = q.response || '';
@@ -809,16 +926,21 @@ export const notificationService = {
       const liveLetterEntityIds = new Set<string>([
         ...(notes.data || []).map((n: any) => n.id),
         ...(capsules.data || []).map((c: any) => c.id),
-        ...(questions.data || []).map((q: any) => q.id),
+        ...(questions.data || [])
+          .filter((q: any) => !String(q.question_id || '').startsWith('__garden_'))
+          .map((q: any) => q.id),
       ]);
-      const liveSongEntityIds = new Set<string>((songs.data || []).map((s: any) => s.id));
+      const liveSongEntityIds = new Set<string>([
+        ...(songs.data || []).map((s: any) => s.id),
+        ...(ownSongsWithReaction.data || []).map((s: any) => s.id),
+      ]);
       const liveMemoryEntityIds = new Set<string>((memories.data || []).map((m: any) => m.id));
       const canPruneDeletedLetters = !notes.error && !capsules.error && !questions.error;
-      const canPruneDeletedSongs = !songs.error;
+      const canPruneDeletedSongs = !songs.error && !ownSongsWithReaction.error;
       const canPruneDeletedMemories = !memories.error;
 
       // Merge cloud notifications with local ones and deduplicate
-      const existing = loadNotifications().filter((n) => {
+      const existing = preExisting.filter((n) => {
         if (
           n.entityId &&
           n.id &&
@@ -903,7 +1025,7 @@ export const notificationService = {
       // Surface toast + OS banner for genuine unseen partner items (including items sent hours earlier while phone was closed)
       if (typeof window !== 'undefined' && cloudNotifs.length > 0) {
         const nowMs = Date.now();
-        const alertedIds = getAlertedNotificationIds();
+        const alertedIds = getAlertedNotificationIds(userId);
         const unseenRecentWindowMs = 48 * 60 * 60 * 1000;
 
         const freshPartnerNotifs = cloudNotifs
@@ -911,28 +1033,30 @@ export const notificationService = {
             if (n.isRead || n.senderId === userId) return false;
             if (alertedIds.has(n.id)) return false;
 
+            const fp = `${n.type || ''}-${n.senderId || ''}-${n.recipientId || ''}-${(n.title || '')
+              .toLowerCase()
+              .replace(/[^a-z0-9]/g, '')
+              .slice(0, 25)}-${(n.message || '')
+              .toLowerCase()
+              .replace(/[^a-z0-9]/g, '')
+              .slice(0, 45)}`;
+            if (existingIds.has(n.id) || existingFingerprints.has(fp)) {
+              return false;
+            }
+
             const ageMs = nowMs - new Date(n.createdAt).getTime();
             const isWithin48Hours = Number.isFinite(ageMs) && ageMs >= -60000 && ageMs < unseenRecentWindowMs;
-            if (triggerAlertsForFresh && !existingIds.has(n.id)) {
-              const fp = `${n.type || ''}-${n.senderId || ''}-${n.recipientId || ''}-${(n.title || '')
-                .toLowerCase()
-                .replace(/[^a-z0-9]/g, '')
-                .slice(0, 25)}-${(n.message || '')
-                .toLowerCase()
-                .replace(/[^a-z0-9]/g, '')
-                .slice(0, 45)}`;
-              if (!existingFingerprints.has(fp)) return true;
-            }
+            if (triggerAlertsForFresh) return true;
             return isWithin48Hours;
           })
           .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
         if (freshPartnerNotifs.length > 0) {
           const newest = freshPartnerNotifs[0];
-          const alertKey = `pt_sys_alerted_${newest.id}`;
+          const alertKey = `pt_sys_alerted_${userId}_${newest.id}`;
           if (!sessionStorage.getItem(alertKey)) {
             sessionStorage.setItem(alertKey, 'true');
-            markNotificationAlerted(newest.id);
+            markNotificationAlerted(newest.id, userId);
             try {
               soundEngine.playMessagePop();
             } catch {
@@ -965,13 +1089,18 @@ export const notificationService = {
     recipientId: string;
     isPrivate?: boolean;
     entityId?: string;
-  }): void {
+    isLike?: boolean;
+  }): string {
     // If it's private, NEVER notify the partner!
-    if (params.isPrivate) return;
+    if (params.isPrivate) return '';
 
-    // Use deterministic entity-based ID for content uploads, and unique ID for Loved/❤️ reactions
-    // so liking an existing photo/letter/song always delivers a fresh notification.
-    const isLikeNotif = params.title.includes('❤️') || params.title.startsWith('Loved');
+    // Use deterministic entity-based ID for content uploads, and unique ID for Loved/Reacted notifications
+    // so liking or reacting to an existing photo/letter/song always delivers a fresh notification.
+    const isLikeNotif =
+      Boolean(params.isLike) ||
+      params.title.includes('❤️') ||
+      params.title.startsWith('Loved') ||
+      params.title.startsWith('Reacted');
     const notifId = isLikeNotif
       ? `notif-like-${params.type}-${params.entityId || 'item'}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
       : params.entityId
@@ -1047,8 +1176,12 @@ export const notificationService = {
       window.dispatchEvent(new CustomEvent('garden-toast-notification', { detail: notif }));
     }
 
-    // Trigger system notification if supported and granted
-    triggerSystemNotification(params.title, params.message, params.targetTab, notif.id);
+    // Only trigger OS/system notification on the sender's device for local/garden reminders;
+    // partner recipients trigger their own OS banner on delivery in handleIncomingNotification / syncCloudNotifications.
+    if (notif.recipientId === notif.senderId || notif.senderId === 'garden') {
+      triggerSystemNotification(params.title, params.message, params.targetTab, notif.id);
+    }
+    return notifId;
   },
 
   enableAutoNotifications(): () => void {
