@@ -3,6 +3,7 @@ import {
   CalendarDays,
   Plus,
   Trash2,
+  Edit3,
   X,
   Sparkles,
   MapPin,
@@ -67,6 +68,7 @@ export const OurTimeSection: React.FC = () => {
 
   // Modal states
   const [isAdding, setIsAdding] = useState<boolean>(false);
+  const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
   const [selectedPlan, setSelectedPlan] = useState<HangoutEntry | null>(null);
 
   // Form
@@ -108,6 +110,7 @@ export const OurTimeSection: React.FC = () => {
 
   const handleOpenAdd = () => {
     soundEngine.playSparkle();
+    setEditingPlanId(null);
     setTitle('');
     setDescription('');
     setProposedDate('');
@@ -121,12 +124,37 @@ export const OurTimeSection: React.FC = () => {
 
   const handlePlanCelebration = (c: UpcomingCelebration) => {
     soundEngine.playSparkle();
+    setEditingPlanId(null);
     setTitle(`${c.title} Date 🌹`);
     setDescription(`Special celebration for ${c.title}! ${c.subtitle}`);
     setProposedDate(`${c.formattedDate}, ${c.targetDate.getFullYear()} 6:00 PM`);
     setLocation('');
     setReminderEnabled(true);
     setErrorMsg(null);
+    setIsAdding(true);
+  };
+
+  const handleEditPlan = (plan: HangoutEntry) => {
+    if (plan.suggestedBy !== currentUser.id) return;
+    const lock = getKeepsakeLockStatus({
+      id: plan.id,
+      createdAt: plan.createdAt,
+      isShared: true,
+    });
+    if (lock.isLocked) {
+      window.alert('This date plan has been established for over 30 minutes and is permanently kept.');
+      return;
+    }
+
+    soundEngine.playSparkle();
+    setEditingPlanId(plan.id);
+    setTitle(plan.title || '');
+    setDescription(plan.description || '');
+    setProposedDate(plan.proposedDate || '');
+    setLocation(plan.location || '');
+    setReminderEnabled(plan.reminderEnabled !== false);
+    setErrorMsg(null);
+    setSelectedPlan(null);
     setIsAdding(true);
   };
 
@@ -138,6 +166,21 @@ export const OurTimeSection: React.FC = () => {
     }
 
     try {
+      if (editingPlanId) {
+        await hangoutService.updateHangout(editingPlanId, {
+          title,
+          description,
+          proposedDate,
+          location,
+        });
+        soundEngine.playChime(587.33, 1.2, 0.08);
+        setEditingPlanId(null);
+        setIsAdding(false);
+        await loadPlans();
+        window.dispatchEvent(new Event('garden-hangouts-updated'));
+        return;
+      }
+
       await hangoutService.addHangout({
         title,
         description,
@@ -712,26 +755,48 @@ export const OurTimeSection: React.FC = () => {
                 return (
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                     {isAuthor && !lock.isLocked ? (
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(selectedPlan)}
-                        style={{
-                          padding: '8px 16px',
-                          borderRadius: '12px',
-                          background: 'rgba(244, 63, 94, 0.18)',
-                          border: '1px solid rgba(244, 63, 94, 0.4)',
-                          color: '#fda4af',
-                          fontSize: '12px',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                        }}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Remove Idea</span>
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleEditPlan(selectedPlan)}
+                          style={{
+                            padding: '8px 14px',
+                            borderRadius: '12px',
+                            background: 'rgba(245, 158, 11, 0.18)',
+                            border: '1px solid rgba(251, 191, 36, 0.42)',
+                            color: '#fde68a',
+                            fontSize: '12px',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                          }}
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                          <span>Edit</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(selectedPlan)}
+                          style={{
+                            padding: '8px 16px',
+                            borderRadius: '12px',
+                            background: 'rgba(244, 63, 94, 0.18)',
+                            border: '1px solid rgba(244, 63, 94, 0.4)',
+                            color: '#fda4af',
+                            fontSize: '12px',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                          }}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Remove Idea</span>
+                        </button>
+                      </>
                     ) : !isAuthor ? (
                       <span style={{ fontSize: '12px', fontFamily: 'ui-monospace, monospace', color: 'var(--tim-muted)' }}>
                         Suggested by {selectedPlan.suggestedByName || partner.displayName}
@@ -794,10 +859,10 @@ export const OurTimeSection: React.FC = () => {
                 </span>
                 <div>
                   <h4 style={{ fontFamily: '"Playfair Display", Georgia, serif', fontSize: '1.25rem', fontWeight: 700, color: '#ffffff', margin: 0 }}>
-                    Plan an Adventure or Date
+                    {editingPlanId ? 'Edit Date Idea' : 'Plan an Adventure or Date'}
                   </h4>
                   <p style={{ fontSize: '11px', fontFamily: 'ui-monospace, monospace', textTransform: 'uppercase', color: 'var(--tim-teal-light)', opacity: 0.8, margin: '2px 0 0 0' }}>
-                    Suggest a cozy date, dinner, or road trip
+                    {editingPlanId ? 'Editable within your 30-minute window' : 'Suggest a cozy date, dinner, or road trip'}
                   </p>
                 </div>
               </div>
@@ -936,7 +1001,7 @@ export const OurTimeSection: React.FC = () => {
                 </button>
                 <button type="submit" className={styles.submitBtn}>
                   <Sparkles className="w-4 h-4" />
-                  <span>Propose Date ✨</span>
+                  <span>{editingPlanId ? 'Save Date Changes ✨' : 'Propose Date ✨'}</span>
                 </button>
               </div>
             </form>

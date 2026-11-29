@@ -6,6 +6,7 @@ import {
   Globe2,
   X,
   Trash2,
+  Edit3,
 } from 'lucide-react';
 import { petalNotesService, authService } from '../../services/gardenService';
 import type { PetalNoteEntry, UserProfile } from '../../types/garden';
@@ -32,6 +33,7 @@ export const PetalNotesSpace: React.FC = () => {
 
   // Form state
   const [isComposing, setIsComposing] = useState<boolean>(false);
+  const [editingPetalId, setEditingPetalId] = useState<string | null>(null);
   const [body, setBody] = useState<string>('');
   const [selectedTheme, setSelectedTheme] = useState(PALETTE[0]);
   const [isShared, setIsShared] = useState<boolean>(true); // Shared with partner by default
@@ -65,6 +67,7 @@ export const PetalNotesSpace: React.FC = () => {
 
   const handleOpenCompose = () => {
     soundEngine.playSparkle();
+    setEditingPetalId(null);
     setBody('');
     setSelectedTheme(PALETTE[0]);
     setIsShared(true);
@@ -76,23 +79,58 @@ export const PetalNotesSpace: React.FC = () => {
     }, 120);
   };
 
+  const handleEditPetal = (petal: PetalNoteEntry) => {
+    if (petal.authorId !== currentUser.id) return;
+    const lock = getKeepsakeLockStatus({
+      id: petal.id,
+      createdAt: petal.createdAt,
+      isShared: petal.isShared,
+    });
+    if (petal.isShared && lock.isLocked) {
+      window.alert('This keepsake petal note has been established for over 30 minutes and is permanently kept.');
+      return;
+    }
+
+    soundEngine.playSparkle();
+    setEditingPetalId(petal.id);
+    setBody(petal.body || '');
+    const matchedTheme =
+      PALETTE.find((p) => p.color === petal.color || p.emoji === petal.emoji) || PALETTE[0];
+    setSelectedTheme(matchedTheme);
+    setIsShared(petal.isShared);
+    setActivePetal(null);
+    setIsComposing(true);
+    setTimeout(() => {
+      composePanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      textareaRef.current?.focus();
+    }, 120);
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!body.trim()) return;
 
     try {
-      const newEntry = await petalNotesService.addPetal({
-        body,
-        color: selectedTheme.color,
-        emoji: selectedTheme.emoji,
-        isShared,
-      });
+      const savedEntry = editingPetalId
+        ? await petalNotesService.updatePetal(editingPetalId, {
+            body,
+            color: selectedTheme.color,
+            emoji: selectedTheme.emoji,
+            isShared,
+          })
+        : await petalNotesService.addPetal({
+            body,
+            color: selectedTheme.color,
+            emoji: selectedTheme.emoji,
+            isShared,
+          });
 
       soundEngine.playChime(659.25, 1.0, 0.08);
+      setEditingPetalId(null);
       setIsComposing(false);
       setBody('');
       // Instantly bloom on screen
-      setPetals((prev) => [newEntry, ...prev.filter((p) => p.id !== newEntry.id)]);
+      setPetals((prev) => [savedEntry, ...prev.filter((p) => p.id !== savedEntry.id)]);
       await loadPetals();
     } catch (err: any) {
       console.error('Failed to bloom petal note:', err);
@@ -231,10 +269,10 @@ export const PetalNotesSpace: React.FC = () => {
               </div>
               <div>
                 <h4 className={styles.composeHeaderTitle}>
-                  Craft a Flower Petal Note
+                  {editingPetalId ? 'Edit Flower Petal Note' : 'Craft a Flower Petal Note'}
                 </h4>
                 <p className={styles.composeHeaderSubtitle}>
-                  Delicate whispers, encouragement, and smiles
+                  {editingPetalId ? 'Editable within your 30-minute window' : 'Delicate whispers, encouragement, and smiles'}
                 </p>
               </div>
             </div>
@@ -357,7 +395,7 @@ export const PetalNotesSpace: React.FC = () => {
                 className={styles.heroTriggerBtn}
               >
                 <Sparkles className="w-4 h-4 text-white" />
-                <span>Bloom Petal Note 🌸</span>
+                <span>{editingPetalId ? 'Save Petal Changes 🌸' : 'Bloom Petal Note 🌸'}</span>
               </button>
             </div>
           </form>
@@ -591,26 +629,48 @@ export const PetalNotesSpace: React.FC = () => {
                     createdAt: activePetal.createdAt,
                     isShared: activePetal.isShared,
                   }).isLocked && (
-                    <button
-                      type="button"
-                      onClick={() => handleDeletePetal(activePetal)}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        padding: '4px 10px',
-                        borderRadius: '9999px',
-                        background: 'rgba(244, 63, 94, 0.18)',
-                        border: '1px solid rgba(244, 63, 94, 0.38)',
-                        color: '#fda4af',
-                        fontSize: '11px',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <Trash2 className="w-3 h-3" />
-                      <span>Remove</span>
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleEditPetal(activePetal)}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          padding: '4px 10px',
+                          borderRadius: '9999px',
+                          background: 'rgba(245, 158, 11, 0.18)',
+                          border: '1px solid rgba(251, 191, 36, 0.4)',
+                          color: '#fde68a',
+                          fontSize: '11px',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Edit3 className="w-3 h-3" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeletePetal(activePetal)}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          padding: '4px 10px',
+                          borderRadius: '9999px',
+                          background: 'rgba(244, 63, 94, 0.18)',
+                          border: '1px solid rgba(244, 63, 94, 0.38)',
+                          color: '#fda4af',
+                          fontSize: '11px',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        <span>Remove</span>
+                      </button>
+                    </>
                   )}
                 <GardenHeartButton
                   kind="petal"

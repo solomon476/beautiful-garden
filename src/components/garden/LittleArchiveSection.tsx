@@ -25,6 +25,7 @@ import {
   Pause,
   Loader2,
   Trash2,
+  Edit3,
   Globe2,
   Lock,
 } from 'lucide-react';
@@ -161,6 +162,7 @@ export const LittleArchiveSection: React.FC = () => {
 
   // Form state
   const [isAdding, setIsAdding] = useState<boolean>(false);
+  const [editingMemory, setEditingMemory] = useState<MemoryEntry | null>(null);
   const [title, setTitle] = useState<string>('');
   const [caption, setCaption] = useState<string>('');
   const [photoUrl, setPhotoUrl] = useState<string>('');
@@ -406,6 +408,7 @@ export const LittleArchiveSection: React.FC = () => {
 
   const handleOpenAdd = () => {
     soundEngine.playSparkle();
+    setEditingMemory(null);
     setTitle('');
     setCaption('');
     setPhotoUrl('');
@@ -534,6 +537,45 @@ export const LittleArchiveSection: React.FC = () => {
     }
   };
 
+  const handleOpenEditMemory = (mem: MemoryEntry, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    if (mem.contributorId !== currentUser.id) return;
+    const lock = getKeepsakeLockStatus({
+      id: mem.id,
+      createdAt: mem.createdAt,
+      isShared: mem.isShared,
+    });
+    if (mem.isShared && lock.isLocked) {
+      window.alert('This keepsake has been established for over 30 minutes and is permanently set.');
+      return;
+    }
+
+    soundEngine.playSparkle();
+    setEditingMemory(mem);
+    setTitle(mem.title || '');
+    setCaption(mem.caption || mem.description || '');
+    setPhotoUrl(mem.photoUrl || '');
+    setVideoUrl(mem.videoUrl);
+    setCloudVideoUrl(mem.videoUrl);
+    setVideoMediaId(mem.videoMediaId);
+    setMediaType(mem.mediaType || 'photo');
+    setVoiceNoteUrl(mem.voiceNoteUrl);
+    setAudioFileName(mem.audioFileName);
+    setMusicUrl(mem.musicUrl);
+    setMusicTitle(mem.musicTitle);
+    setMusicArtist(mem.musicArtist);
+    setDateTaken(mem.dateTaken || '');
+    setIsShared(mem.isShared !== false);
+    setShowRecorder(false);
+    setShowMusicPicker(false);
+    setCompressionStats(null);
+    setErrorMsg(null);
+    if (lightboxMemory?.id === mem.id) {
+      setLightboxMemory(null);
+    }
+    setIsAdding(true);
+  };
+
   const handleVoiceNoteRecorded = (dataUrl: string, _durationSec: number, name: string) => {
     soundEngine.playSparkle();
     setVoiceNoteUrl(dataUrl);
@@ -562,6 +604,21 @@ export const LittleArchiveSection: React.FC = () => {
     try {
       setIsSaving(true);
       setErrorMsg(null);
+      if (editingMemory) {
+        await memoryArchiveService.updateMemory(editingMemory.id, {
+          title: finalTitle,
+          caption: finalCaption,
+          description: finalCaption,
+          dateTaken: dateTaken || 'Special Day',
+          isShared,
+        });
+        soundEngine.playChime(523.25, 1.2, 0.08);
+        setEditingMemory(null);
+        setIsAdding(false);
+        await loadMemories();
+        return;
+      }
+
       const newEntry = await memoryArchiveService.addMemory({
         title: finalTitle,
         caption: finalCaption,
@@ -1199,6 +1256,15 @@ export const LittleArchiveSection: React.FC = () => {
                           )}
                           <button
                             type="button"
+                            onClick={(e) => handleOpenEditMemory(mem, e)}
+                            className="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-400/35 text-xs font-medium flex items-center gap-1 cursor-pointer"
+                            title="Edit upload"
+                          >
+                            <Edit3 className="w-3 h-3" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            type="button"
                             onClick={(e) => handleRemoveMemory(mem, e)}
                             className="px-2.5 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 border border-rose-400/35 text-xs font-medium flex items-center gap-1 cursor-pointer"
                             title="Remove upload"
@@ -1609,6 +1675,14 @@ export const LittleArchiveSection: React.FC = () => {
                         </button>
                         <button
                           type="button"
+                          onClick={(e) => handleOpenEditMemory(lightboxMemory, e)}
+                          className="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-400/35 font-medium flex items-center gap-1 cursor-pointer"
+                        >
+                          <Edit3 className="w-3 h-3" />
+                          <span>Edit</span>
+                        </button>
+                        <button
+                          type="button"
                           onClick={(e) => handleRemoveMemory(lightboxMemory, e)}
                           className="px-3 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 border border-rose-400/35 font-medium flex items-center gap-1 cursor-pointer"
                         >
@@ -1653,10 +1727,10 @@ export const LittleArchiveSection: React.FC = () => {
                 </span>
                 <div>
                   <h4 className="font-serif text-lg sm:text-xl font-bold text-white tracking-tight">
-                    Add Moment to Little Archive
+                    {editingMemory ? 'Edit Keepsake Moment' : 'Add Moment to Little Archive'}
                   </h4>
                   <p className="text-[11px] text-pink-200/70 font-mono uppercase tracking-wider">
-                    Upload from phone camera or gallery
+                    {editingMemory ? 'Editable within the 30-minute window' : 'Upload from phone camera or gallery'}
                   </p>
                 </div>
               </div>
@@ -1671,6 +1745,7 @@ export const LittleArchiveSection: React.FC = () => {
             </div>
 
             {/* Upload Choice Buttons */}
+            {!editingMemory && (
             <div className={styles.addModalUploadGrid}>
               <button
                 type="button"
@@ -1716,6 +1791,7 @@ export const LittleArchiveSection: React.FC = () => {
                 <span>Soundtrack 🎵</span>
               </button>
             </div>
+            )}
 
             <input
               ref={fileInputRef}
@@ -2046,7 +2122,7 @@ export const LittleArchiveSection: React.FC = () => {
                   ) : (
                     <>
                       <Sparkles className="w-4 h-4" />
-                      <span>Pin into Album ✨</span>
+                      <span>{editingMemory ? 'Save Changes ✨' : 'Pin into Album ✨'}</span>
                     </>
                   )}
                 </button>

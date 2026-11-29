@@ -32,6 +32,60 @@ import type {
 // Default Profiles for Noella & Solomon (re-exported from authService)
 // DEFAULT_PROFILES is aliased to AUTHORIZED_PROFILES above
 
+/**
+ * Shared guard verifying current user ownership, resolving authoritative Supabase timestamps,
+ * and enforcing the 30-minute edit/delete window on shared entries across all garden spaces.
+ */
+async function assertAuthorEditableRecord(params: {
+  id: string;
+  table: string;
+  ownerField: string;
+  localOwnerId?: string;
+  localCreatedAt?: string;
+  localIsShared?: boolean;
+  hasSharedColumn?: boolean;
+  label: string;
+}): Promise<{ createdAt?: string; isShared: boolean }> {
+  const user = authService.getCurrentUser();
+  if (params.localOwnerId && params.localOwnerId !== user.id) {
+    throw new Error(`Unauthorized: You can only modify your own ${params.label}.`);
+  }
+
+  let createdAt = params.localCreatedAt;
+  let isShared = params.localIsShared ?? true;
+
+  if (isLiveSupabaseConfigured && supabase) {
+    const selectCols = params.hasSharedColumn === false
+      ? `id, ${params.ownerField}, created_at`
+      : `id, ${params.ownerField}, is_shared, created_at`;
+    const { data: remoteRow } = await supabase
+      .from(params.table)
+      .select(selectCols)
+      .eq('id', params.id)
+      .maybeSingle();
+
+    const row = remoteRow as Record<string, any> | null;
+    if (row) {
+      if (row[params.ownerField] && row[params.ownerField] !== user.id) {
+        throw new Error(`Unauthorized: You can only modify your own ${params.label}.`);
+      }
+      if (row.created_at) createdAt = row.created_at;
+      if (typeof row.is_shared === 'boolean') isShared = row.is_shared;
+    }
+  }
+
+  if (isShared) {
+    assertKeepsakeEditable({
+      id: params.id,
+      createdAt,
+      isShared: true,
+      label: params.label,
+    });
+  }
+
+  return { createdAt, isShared };
+}
+
 export const DEFAULT_INITIAL_SONGS: SongEntry[] = [
   {
     id: 'seed-song-1',
@@ -1107,6 +1161,71 @@ export const soundGardenService = {
     saveLocal(STORAGE_KEYS.SONGS, updated);
   },
 
+  async updateSong(
+    id: string,
+    updates: { title: string; artist?: string; musicUrl?: string; message?: string; status?: SongStatus }
+  ): Promise<SongEntry> {
+    const user = authService.getCurrentUser();
+    const all = loadLocal<SongEntry[]>(STORAGE_KEYS.SONGS, DEFAULT_INITIAL_SONGS);
+    const localTarget = all.find((s) => s.id === id);
+
+    await assertAuthorEditableRecord({
+      id,
+      table: 'songs',
+      ownerField: 'added_by',
+      localOwnerId: localTarget?.addedBy,
+      localCreatedAt: localTarget?.createdAt,
+      localIsShared: true,
+      label: 'track',
+    });
+
+    const cleanMusicUrl = updates.musicUrl ? getCleanSpotifyUrl(updates.musicUrl) : undefined;
+    let coverUrl = localTarget?.coverUrl;
+    if (cleanMusicUrl && cleanMusicUrl !== localTarget?.musicUrl && isSpotifyUrl(cleanMusicUrl)) {
+      try {
+        const meta = await fetchSpotifyOEmbed(cleanMusicUrl);
+        if (meta?.thumbnailUrl) coverUrl = meta.thumbnailUrl;
+      } catch {}
+    }
+
+    const updatedEntry: SongEntry = {
+      ...(localTarget || {
+        id,
+        addedBy: user.id,
+        addedByName: user.displayName,
+        status: updates.status || 'want_to_listen',
+        createdAt: new Date().toISOString(),
+      }),
+      title: updates.title.trim(),
+      artist: (updates.artist ?? localTarget?.artist ?? '').trim() || user.displayName,
+      musicUrl: localTarget?.isVoiceNote ? localTarget.musicUrl : (cleanMusicUrl ?? localTarget?.musicUrl),
+      message: updates.message?.trim() || '',
+      status: updates.status || localTarget?.status || 'want_to_listen',
+      coverUrl,
+    };
+
+    if (isLiveSupabaseConfigured && supabase) {
+      await supabase
+        .from('songs')
+        .update({
+          title: updatedEntry.title,
+          artist: updatedEntry.artist,
+          music_url: updatedEntry.audioUrl || updatedEntry.musicUrl || '',
+          message: updatedEntry.message,
+          status: updatedEntry.status,
+          cover_url: updatedEntry.coverUrl || null,
+        })
+        .eq('id', id)
+        .eq('added_by', user.id);
+    }
+
+    const next = all.some((s) => s.id === id)
+      ? all.map((s) => (s.id === id ? updatedEntry : s))
+      : [updatedEntry, ...all];
+    saveLocal(STORAGE_KEYS.SONGS, next);
+    return updatedEntry;
+  },
+
   async deleteSong(id: string): Promise<void> {
     const user = authService.getCurrentUser();
     const all = loadLocal<SongEntry[]>(STORAGE_KEYS.SONGS, DEFAULT_INITIAL_SONGS);
@@ -1241,6 +1360,58 @@ export const shelfService = {
     }
     const all = loadLocal<ShelfEntry[]>(STORAGE_KEYS.SHELF, []);
     saveLocal(STORAGE_KEYS.SHELF, all.map((i) => (i.id === id ? { ...i, status } : i)));
+  },
+
+  async updateItem(
+    id: string,
+    updates: { title: string; category: ShelfCategory; description?: string; link?: string }
+  ): Promise<ShelfEntry> {
+    const user = authService.getCurrentUser();
+    const all = loadLocal<ShelfEntry[]>(STORAGE_KEYS.SHELF, []);
+    const target = all.find((i) => i.id === id);
+
+    await assertAuthorEditableRecord({
+      id,
+      table: 'recommendations',
+      ownerField: 'contributor_id',
+      localOwnerId: target?.contributorId,
+      localCreatedAt: target?.createdAt,
+      localIsShared: true,
+      label: 'shelf item',
+    });
+
+    const updatedEntry: ShelfEntry = {
+      ...(target || {
+        id,
+        contributorId: user.id,
+        contributorName: user.displayName,
+        status: 'to_explore',
+        createdAt: new Date().toISOString(),
+      }),
+      title: updates.title.trim(),
+      category: updates.category,
+      description: updates.description?.trim() || '',
+      link: updates.link?.trim() || '',
+    };
+
+    if (isLiveSupabaseConfigured && supabase) {
+      await supabase
+        .from('recommendations')
+        .update({
+          title: updatedEntry.title,
+          category: updatedEntry.category,
+          description: updatedEntry.description,
+          link: updatedEntry.link,
+        })
+        .eq('id', id)
+        .eq('contributor_id', user.id);
+    }
+
+    const next = all.some((i) => i.id === id)
+      ? all.map((i) => (i.id === id ? updatedEntry : i))
+      : [updatedEntry, ...all];
+    saveLocal(STORAGE_KEYS.SHELF, next);
+    return updatedEntry;
   },
 
   async deleteItem(id: string): Promise<void> {
@@ -1819,6 +1990,122 @@ export const memoryArchiveService = {
     return entry;
   },
 
+  async updateMemory(
+    id: string,
+    updates: {
+      title: string;
+      caption?: string;
+      description?: string;
+      dateTaken?: string;
+      isShared?: boolean;
+    }
+  ): Promise<MemoryEntry> {
+    const user = authService.getCurrentUser();
+    const cachedList =
+      inMemoryMemoriesCache ||
+      (await mediaStorage.getCachedMemories<MemoryEntry>()) ||
+      loadLocal<MemoryEntry[]>(STORAGE_KEYS.MEMORIES, []);
+    const target = cachedList.find((m) => m.id === id);
+
+    const { isShared: existingShared } = await assertAuthorEditableRecord({
+      id,
+      table: 'garden_memories',
+      ownerField: 'contributor_id',
+      localOwnerId: target?.contributorId,
+      localCreatedAt: target?.createdAt,
+      localIsShared: target?.isShared,
+      label: 'photo or video',
+    });
+
+    const nextShared = updates.isShared ?? target?.isShared ?? existingShared;
+    if (!existingShared && nextShared) {
+      recordSharedTransition(id);
+    }
+
+    const cleanTitle = updates.title.trim();
+    const cleanCaption = updates.caption?.trim() || '';
+    const cleanDescription = updates.description?.trim() ?? cleanCaption;
+    const cleanDate = updates.dateTaken?.trim() || target?.dateTaken || 'Special Day';
+
+    const updatedEntry: MemoryEntry = {
+      ...(target || {
+        id,
+        contributorId: user.id,
+        contributorName: user.displayName,
+        photoUrl: '/assets/garden/card_archive.jpg',
+        createdAt: new Date().toISOString(),
+      }),
+      title: cleanTitle,
+      caption: cleanCaption,
+      description: cleanDescription,
+      dateTaken: cleanDate,
+      isShared: nextShared,
+    };
+
+    if (isLiveSupabaseConfigured && supabase) {
+      let descriptionToSave = cleanDescription || cleanCaption;
+      if (
+        updatedEntry.mediaType === 'video' ||
+        updatedEntry.videoUrl ||
+        updatedEntry.videoMediaId ||
+        updatedEntry.musicUrl ||
+        updatedEntry.musicTitle
+      ) {
+        const syncableVideoUrl =
+          updatedEntry.videoUrl && !updatedEntry.videoUrl.startsWith('blob:') && updatedEntry.videoUrl.length < 50000
+            ? updatedEntry.videoUrl
+            : undefined;
+        descriptionToSave = JSON.stringify({
+          note: cleanDescription || cleanCaption,
+          videoUrl: syncableVideoUrl,
+          videoMediaId: updatedEntry.videoMediaId,
+          mediaType: updatedEntry.mediaType,
+          musicUrl: updatedEntry.musicUrl,
+          musicTitle: updatedEntry.musicTitle,
+          musicArtist: updatedEntry.musicArtist,
+        });
+      }
+
+      await supabase
+        .from('garden_memories')
+        .update({
+          title: updatedEntry.title,
+          caption: updatedEntry.caption,
+          description: descriptionToSave,
+          date_taken: updatedEntry.dateTaken,
+          is_shared: updatedEntry.isShared,
+        })
+        .eq('id', id)
+        .eq('contributor_id', user.id);
+    }
+
+    const nextList = cachedList.some((m) => m.id === id)
+      ? cachedList.map((m) => (m.id === id ? updatedEntry : m))
+      : [updatedEntry, ...cachedList];
+    await persistArchiveCache(nextList);
+
+    if (!existingShared && nextShared) {
+      const partner = authService.getPartner();
+      notificationService.sendNotification({
+        type: 'memory',
+        title: updatedEntry.mediaType === 'video' ? 'New Video Memory' : 'New Photo Memory',
+        message: updatedEntry.title,
+        targetTab: 'archive',
+        senderId: user.id,
+        senderName: user.displayName,
+        recipientId: partner.id,
+        isPrivate: false,
+        entityId: updatedEntry.id,
+      });
+    }
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('garden-memories-updated'));
+    }
+
+    return updatedEntry;
+  },
+
   async deleteMemory(id: string, memoryFallback?: MemoryEntry): Promise<void> {
     const user = authService.getCurrentUser();
     // 1. Locate the item being deleted from memory cache, local storage, or cloud
@@ -2213,6 +2500,78 @@ export const petalNotesService = {
     return entry;
   },
 
+  async updatePetal(
+    id: string,
+    updates: { body: string; color: string; emoji: string; isShared: boolean }
+  ): Promise<PetalNoteEntry> {
+    const user = authService.getCurrentUser();
+    const partner = authService.getPartner();
+    const all = loadLocal<PetalNoteEntry[]>(STORAGE_KEYS.PETALS, DEFAULT_INITIAL_PETALS);
+    const target = all.find((p) => p.id === id);
+
+    const { isShared: existingShared } = await assertAuthorEditableRecord({
+      id,
+      table: 'petal_notes',
+      ownerField: 'author_id',
+      localOwnerId: target?.authorId,
+      localCreatedAt: target?.createdAt,
+      localIsShared: target?.isShared,
+      label: 'petal note',
+    });
+
+    if (!existingShared && updates.isShared) {
+      recordSharedTransition(id);
+    }
+
+    const updatedEntry: PetalNoteEntry = {
+      ...(target || {
+        id,
+        authorId: user.id,
+        authorName: user.displayName,
+        recipientId: partner.id,
+        createdAt: new Date().toISOString(),
+      }),
+      body: updates.body.trim(),
+      color: updates.color,
+      emoji: updates.emoji,
+      isShared: updates.isShared,
+    };
+
+    if (isLiveSupabaseConfigured && supabase) {
+      await supabase
+        .from('petal_notes')
+        .update({
+          body: updatedEntry.body,
+          color: updatedEntry.color,
+          emoji: updatedEntry.emoji,
+          is_shared: updatedEntry.isShared,
+        })
+        .eq('id', id)
+        .eq('author_id', user.id);
+    }
+
+    const next = all.some((p) => p.id === id)
+      ? all.map((p) => (p.id === id ? updatedEntry : p))
+      : [updatedEntry, ...all];
+    saveLocal(STORAGE_KEYS.PETALS, next);
+
+    if (!existingShared && updatedEntry.isShared) {
+      notificationService.sendNotification({
+        type: 'petal',
+        title: 'New Petal Note',
+        message: `${updatedEntry.body.slice(0, 65)}${updatedEntry.body.length > 65 ? '...' : ''}`,
+        targetTab: 'petals',
+        senderId: user.id,
+        senderName: user.displayName,
+        recipientId: partner.id,
+        isPrivate: false,
+        entityId: updatedEntry.id,
+      });
+    }
+
+    return updatedEntry;
+  },
+
   async deletePetal(id: string): Promise<void> {
     const user = authService.getCurrentUser();
     const all = loadLocal<PetalNoteEntry[]>(STORAGE_KEYS.PETALS, DEFAULT_INITIAL_PETALS);
@@ -2454,6 +2813,59 @@ export const hangoutService = {
     }
   },
 
+  async updateHangout(
+    id: string,
+    updates: { title: string; description?: string; proposedDate?: string; location?: string }
+  ): Promise<HangoutEntry> {
+    const user = authService.getCurrentUser();
+    const all = loadLocal<HangoutEntry[]>(STORAGE_KEYS.HANGOUTS, []);
+    const target = all.find((h) => h.id === id);
+
+    await assertAuthorEditableRecord({
+      id,
+      table: 'hangout_suggestions',
+      ownerField: 'suggested_by',
+      localOwnerId: target?.suggestedBy,
+      localCreatedAt: target?.createdAt,
+      localIsShared: true,
+      label: 'date plan',
+    });
+
+    const updatedEntry: HangoutEntry = {
+      ...(target || {
+        id,
+        suggestedBy: user.id,
+        suggestedByName: user.displayName,
+        status: 'proposed',
+        reminderEnabled: true,
+        createdAt: new Date().toISOString(),
+      }),
+      title: updates.title.trim(),
+      description: updates.description?.trim() || '',
+      proposedDate: updates.proposedDate?.trim() || '',
+      location: updates.location?.trim() || '',
+    };
+
+    if (isLiveSupabaseConfigured && supabase) {
+      await supabase
+        .from('hangout_suggestions')
+        .update({
+          title: updatedEntry.title,
+          idea: updatedEntry.description || updatedEntry.title || 'Hangout plan',
+          date: updatedEntry.proposedDate || null,
+          location: updatedEntry.location || null,
+        })
+        .eq('id', id)
+        .eq('suggested_by', user.id);
+    }
+
+    const next = all.some((h) => h.id === id)
+      ? all.map((h) => (h.id === id ? updatedEntry : h))
+      : [updatedEntry, ...all];
+    saveLocal(STORAGE_KEYS.HANGOUTS, next);
+    return updatedEntry;
+  },
+
   async deleteHangout(id: string): Promise<void> {
     const user = authService.getCurrentUser();
     const all = loadLocal<HangoutEntry[]>(STORAGE_KEYS.HANGOUTS, []);
@@ -2529,14 +2941,47 @@ export const questionsService = {
 
   async saveResponse(questionId: string, answer: string, isShared: boolean): Promise<QuestionResponseEntry> {
     const user = authService.getCurrentUser();
+    const entryId = `ans-${questionId}-${user.id}`;
+    const all = loadLocal<QuestionResponseEntry[]>(STORAGE_KEYS.QUESTIONS, []);
+    const existingLocal = all.find((r) => r.questionId === questionId && r.userId === user.id);
+
+    let existingCreatedAt = existingLocal?.createdAt;
+    let existingShared = existingLocal?.isShared ?? false;
+
+    if (isLiveSupabaseConfigured && supabase) {
+      const { data: remoteRow } = await supabase
+        .from('question_responses')
+        .select('id, user_id, is_shared, created_at')
+        .eq('id', entryId)
+        .maybeSingle();
+      if (remoteRow) {
+        if (remoteRow.user_id && remoteRow.user_id !== user.id) {
+          throw new Error('Unauthorized: You can only edit your own answer.');
+        }
+        existingCreatedAt = remoteRow.created_at;
+        existingShared = Boolean(remoteRow.is_shared);
+      }
+    }
+
+    if (existingCreatedAt && existingShared) {
+      assertKeepsakeEditable({
+        id: entryId,
+        createdAt: existingCreatedAt,
+        isShared: true,
+        label: 'answer',
+      });
+    } else if (existingCreatedAt && !existingShared && isShared) {
+      recordSharedTransition(entryId);
+    }
+
     const entry: QuestionResponseEntry = {
-      id: `ans-${questionId}-${user.id}`,
+      id: entryId,
       questionId,
       userId: user.id,
       userName: user.displayName,
       answer: answer.trim(),
       isShared,
-      createdAt: new Date().toISOString(),
+      createdAt: existingCreatedAt || new Date().toISOString(),
     };
 
     if (isLiveSupabaseConfigured && supabase) {
@@ -2549,12 +2994,11 @@ export const questionsService = {
       });
     }
 
-    const all = loadLocal<QuestionResponseEntry[]>(STORAGE_KEYS.QUESTIONS, []);
     const filtered = all.filter((r) => !(r.questionId === questionId && r.userId === user.id));
     filtered.unshift(entry);
     saveLocal(STORAGE_KEYS.QUESTIONS, filtered);
 
-    if (entry.isShared) {
+    if (entry.isShared && !existingShared) {
       const partner = authService.getPartner();
       notificationService.sendNotification({
         type: 'letter',
@@ -2569,6 +3013,28 @@ export const questionsService = {
       });
     }
     return entry;
+  },
+
+  async deleteResponse(id: string): Promise<void> {
+    const user = authService.getCurrentUser();
+    const all = loadLocal<QuestionResponseEntry[]>(STORAGE_KEYS.QUESTIONS, []);
+    const target = all.find((r) => r.id === id);
+
+    await assertAuthorEditableRecord({
+      id,
+      table: 'question_responses',
+      ownerField: 'user_id',
+      localOwnerId: target?.userId,
+      localCreatedAt: target?.createdAt,
+      localIsShared: target?.isShared,
+      label: 'answer',
+    });
+
+    if (isLiveSupabaseConfigured && supabase) {
+      await supabase.from('question_responses').delete().eq('id', id).eq('user_id', user.id);
+    }
+    saveLocal(STORAGE_KEYS.QUESTIONS, all.filter((r) => r.id !== id));
+    notificationService.removeNotificationsForEntity(id);
   },
 };
 
@@ -2695,6 +3161,78 @@ export const timeCapsuleService = {
     }
 
     return entry;
+  },
+
+  async updateCapsule(
+    id: string,
+    updates: { title: string; body: string; releaseAt: string; isShared: boolean }
+  ): Promise<TimeCapsuleEntry> {
+    const user = authService.getCurrentUser();
+    const partner = authService.getPartner();
+    const all = loadLocal<TimeCapsuleEntry[]>(STORAGE_KEYS.CAPSULES, []);
+    const target = all.find((c) => c.id === id);
+
+    const { isShared: existingShared } = await assertAuthorEditableRecord({
+      id,
+      table: 'time_capsules',
+      ownerField: 'author_id',
+      localOwnerId: target?.authorId,
+      localCreatedAt: target?.createdAt,
+      localIsShared: target?.isShared,
+      label: 'time capsule',
+    });
+
+    if (!existingShared && updates.isShared) {
+      recordSharedTransition(id);
+    }
+
+    const updatedEntry: TimeCapsuleEntry = {
+      ...(target || {
+        id,
+        authorId: user.id,
+        authorName: user.displayName,
+        recipientId: partner.id,
+        createdAt: new Date().toISOString(),
+      }),
+      title: updates.title.trim(),
+      body: updates.body.trim(),
+      releaseAt: updates.releaseAt,
+      isShared: updates.isShared,
+    };
+
+    if (isLiveSupabaseConfigured && supabase) {
+      await supabase
+        .from('time_capsules')
+        .update({
+          title: updatedEntry.title,
+          message: updatedEntry.body,
+          unlock_date: updatedEntry.releaseAt,
+          is_shared: updatedEntry.isShared,
+        })
+        .eq('id', id)
+        .eq('author_id', user.id);
+    }
+
+    const next = all.some((c) => c.id === id)
+      ? all.map((c) => (c.id === id ? updatedEntry : c))
+      : [updatedEntry, ...all];
+    saveLocal(STORAGE_KEYS.CAPSULES, next);
+
+    if (!existingShared && updatedEntry.isShared) {
+      notificationService.sendNotification({
+        type: 'letter',
+        title: 'New Time Capsule',
+        message: `Opens on ${new Date(updatedEntry.releaseAt).toLocaleDateString()}`,
+        targetTab: 'capsule',
+        senderId: user.id,
+        senderName: user.displayName,
+        recipientId: partner.id,
+        isPrivate: false,
+        entityId: updatedEntry.id,
+      });
+    }
+
+    return updatedEntry;
   },
 
   async deleteCapsule(id: string): Promise<void> {
@@ -2837,6 +3375,85 @@ export const moodGardenService = {
     }
 
     return entry;
+  },
+
+  async updateMood(
+    id: string,
+    updates: { moodKey: string; note?: string; isShared: boolean }
+  ): Promise<MoodEntry> {
+    const user = authService.getCurrentUser();
+    const all = loadLocal<MoodEntry[]>(STORAGE_KEYS.MOODS, []);
+    const target = all.find((m) => m.id === id);
+
+    const { isShared: existingShared } = await assertAuthorEditableRecord({
+      id,
+      table: 'mood_entries',
+      ownerField: 'user_id',
+      localOwnerId: target?.userId,
+      localCreatedAt: target?.createdAt,
+      localIsShared: target?.isShared,
+      label: 'mood check-in',
+    });
+
+    if (!existingShared && updates.isShared) {
+      recordSharedTransition(id);
+    }
+
+    const opt = MOOD_OPTIONS.find((m) => m.key === updates.moodKey) || MOOD_OPTIONS[0];
+    const updatedEntry: MoodEntry = {
+      ...(target || {
+        id,
+        userId: user.id,
+        userName: user.displayName,
+        createdAt: new Date().toISOString(),
+      }),
+      moodKey: opt.key,
+      moodLabel: opt.label,
+      emoji: opt.emoji,
+      note: updates.note?.trim() || '',
+      isShared: updates.isShared,
+    };
+
+    if (isLiveSupabaseConfigured && supabase) {
+      await supabase
+        .from('mood_entries')
+        .update({
+          mood_key: updatedEntry.moodKey,
+          mood_label: updatedEntry.moodLabel,
+          note: updatedEntry.note,
+          is_shared: updatedEntry.isShared,
+        })
+        .eq('id', id)
+        .eq('user_id', user.id);
+    }
+
+    const next = all.some((m) => m.id === id)
+      ? all.map((m) => (m.id === id ? updatedEntry : m))
+      : [updatedEntry, ...all];
+    saveLocal(STORAGE_KEYS.MOODS, next);
+    return updatedEntry;
+  },
+
+  async deleteMood(id: string): Promise<void> {
+    const user = authService.getCurrentUser();
+    const all = loadLocal<MoodEntry[]>(STORAGE_KEYS.MOODS, []);
+    const target = all.find((m) => m.id === id);
+
+    await assertAuthorEditableRecord({
+      id,
+      table: 'mood_entries',
+      ownerField: 'user_id',
+      localOwnerId: target?.userId,
+      localCreatedAt: target?.createdAt,
+      localIsShared: target?.isShared,
+      label: 'mood check-in',
+    });
+
+    if (isLiveSupabaseConfigured && supabase) {
+      await supabase.from('mood_entries').delete().eq('id', id).eq('user_id', user.id);
+    }
+    saveLocal(STORAGE_KEYS.MOODS, all.filter((m) => m.id !== id));
+    notificationService.removeNotificationsForEntity(id);
   },
 };
 

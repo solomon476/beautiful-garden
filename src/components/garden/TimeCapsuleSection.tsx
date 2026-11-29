@@ -6,6 +6,7 @@ import {
   Calendar,
   X,
   Trash2,
+  Edit3,
   Globe2,
 } from 'lucide-react';
 import { timeCapsuleService, authService } from '../../services/gardenService';
@@ -24,6 +25,7 @@ export const TimeCapsuleSection: React.FC = () => {
 
   // Form State
   const [isCreating, setIsCreating] = useState<boolean>(false);
+  const [editingCapsuleId, setEditingCapsuleId] = useState<string | null>(null);
   const [title, setTitle] = useState<string>('');
   const [body, setBody] = useState<string>('');
   const [releaseDate, setReleaseDate] = useState<string>('');
@@ -64,12 +66,40 @@ export const TimeCapsuleSection: React.FC = () => {
 
   const handleOpenCreate = () => {
     soundEngine.playSparkle();
+    setEditingCapsuleId(null);
     setTitle('');
     setBody('');
     const nextMonth = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
     setReleaseDate(nextMonth.toISOString().slice(0, 10));
     setIsShared(true);
     setErrorMsg(null);
+    setIsCreating(true);
+  };
+
+  const handleEditCapsule = (cap: TimeCapsuleEntry) => {
+    if (cap.authorId !== currentUser.id) return;
+    const lock = getKeepsakeLockStatus({
+      id: cap.id,
+      createdAt: cap.createdAt,
+      isShared: cap.isShared,
+    });
+    if (cap.isShared && lock.isLocked) {
+      window.alert('This time capsule has been established for over 30 minutes and is permanently sealed.');
+      return;
+    }
+
+    soundEngine.playSparkle();
+    setEditingCapsuleId(cap.id);
+    setTitle(cap.title || '');
+    setBody(cap.body || '');
+    try {
+      setReleaseDate(parseCapsuleReleaseDate(cap.releaseAt).toISOString().slice(0, 10));
+    } catch {
+      setReleaseDate('');
+    }
+    setIsShared(cap.isShared);
+    setErrorMsg(null);
+    setSelectedCapsule(null);
     setIsCreating(true);
   };
 
@@ -83,14 +113,24 @@ export const TimeCapsuleSection: React.FC = () => {
     const releaseTime = parseCapsuleReleaseDate(releaseDate).toISOString();
 
     try {
-      await timeCapsuleService.createCapsule({
-        title,
-        body,
-        releaseAt: releaseTime,
-        isShared,
-      });
+      if (editingCapsuleId) {
+        await timeCapsuleService.updateCapsule(editingCapsuleId, {
+          title,
+          body,
+          releaseAt: releaseTime,
+          isShared,
+        });
+      } else {
+        await timeCapsuleService.createCapsule({
+          title,
+          body,
+          releaseAt: releaseTime,
+          isShared,
+        });
+      }
 
       soundEngine.playHarpStrum();
+      setEditingCapsuleId(null);
       setIsCreating(false);
       await loadCapsules();
     } catch (err: any) {
@@ -269,23 +309,42 @@ export const TimeCapsuleSection: React.FC = () => {
                           createdAt: cap.createdAt,
                           isShared: cap.isShared,
                         }).isLocked && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDelete(cap);
-                          }}
-                          style={{
-                            background: 'transparent',
-                            border: '0',
-                            color: '#fda4af',
-                            cursor: 'pointer',
-                            padding: '4px',
-                          }}
-                          title="Delete capsule"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleEditCapsule(cap);
+                            }}
+                            style={{
+                              background: 'transparent',
+                              border: '0',
+                              color: '#fde68a',
+                              cursor: 'pointer',
+                              padding: '4px',
+                            }}
+                            title="Edit capsule"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDelete(cap);
+                            }}
+                            style={{
+                              background: 'transparent',
+                              border: '0',
+                              color: '#fda4af',
+                              cursor: 'pointer',
+                              padding: '4px',
+                            }}
+                            title="Delete capsule"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       )}
                     </div>
                   </div>
@@ -301,7 +360,9 @@ export const TimeCapsuleSection: React.FC = () => {
         <div className={styles.modalOverlay} onClick={() => setIsCreating(false)}>
           <div className={styles.modalContent} onClick={(e) => e.stopPropagation()}>
             <div className={styles.modalHeader}>
-              <h3 className={styles.modalTitle}>Seal a Future Time Capsule ⏳</h3>
+              <h3 className={styles.modalTitle}>
+                {editingCapsuleId ? 'Edit Time Capsule ⏳' : 'Seal a Future Time Capsule ⏳'}
+              </h3>
               <button
                 type="button"
                 onClick={() => setIsCreating(false)}
@@ -411,7 +472,7 @@ export const TimeCapsuleSection: React.FC = () => {
                 </button>
                 <button type="submit" className={styles.createCapsuleBtn}>
                   <Lock className="w-4 h-4" />
-                  <span>Seal with Golden Wax 🌟</span>
+                  <span>{editingCapsuleId ? 'Save Capsule Changes ✨' : 'Seal with Golden Wax 🌟'}</span>
                 </button>
               </div>
             </form>

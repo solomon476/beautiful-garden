@@ -8,6 +8,7 @@ import {
   Compass,
   Plus,
   Trash2,
+  Edit3,
   ExternalLink,
   X,
   Filter,
@@ -74,6 +75,7 @@ export const ExchangeShelfSection: React.FC = () => {
 
   // Form state
   const [isAdding, setIsAdding] = useState<boolean>(false);
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [selectedItem, setSelectedItem] = useState<ShelfEntry | null>(null);
   const [title, setTitle] = useState<string>('');
   const [category, setCategory] = useState<ShelfCategory>('books');
@@ -114,6 +116,7 @@ export const ExchangeShelfSection: React.FC = () => {
 
   const handleOpenAdd = (defaultCat?: ShelfCategory) => {
     soundEngine.playSparkle();
+    setEditingItemId(null);
     setTitle('');
     setCategory(defaultCat || 'books');
     setDescription('');
@@ -168,6 +171,29 @@ export const ExchangeShelfSection: React.FC = () => {
     setShowRecorder(false);
   };
 
+  const handleEditItem = (item: ShelfEntry) => {
+    if (item.contributorId !== currentUser.id) return;
+    const lock = getKeepsakeLockStatus({
+      id: item.id,
+      createdAt: item.createdAt,
+      isShared: true,
+    });
+    if (lock.isLocked) {
+      window.alert('This shelf item has been established for over 30 minutes and is permanently kept.');
+      return;
+    }
+
+    soundEngine.playSparkle();
+    setEditingItemId(item.id);
+    setTitle(item.title || '');
+    setCategory(item.category || 'books');
+    setDescription(item.description || '');
+    setLink(item.link || '');
+    setErrorMsg(null);
+    setSelectedItem(null);
+    setIsAdding(true);
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) {
@@ -176,6 +202,20 @@ export const ExchangeShelfSection: React.FC = () => {
     }
 
     try {
+      if (editingItemId) {
+        await shelfService.updateItem(editingItemId, {
+          title,
+          category,
+          description,
+          link: link.trim() || undefined,
+        });
+        soundEngine.playChime(523.25, 1.2, 0.08);
+        setEditingItemId(null);
+        setIsAdding(false);
+        await loadItems();
+        return;
+      }
+
       await shelfService.addItem({
         title,
         category,
@@ -703,26 +743,48 @@ export const ExchangeShelfSection: React.FC = () => {
                 return (
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                     {isAuthor && !lock.isLocked ? (
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(selectedItem)}
-                        style={{
-                          padding: '8px 16px',
-                          borderRadius: '12px',
-                          background: 'rgba(244, 63, 94, 0.18)',
-                          border: '1px solid rgba(244, 63, 94, 0.4)',
-                          color: '#fda4af',
-                          fontSize: '12px',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                        }}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Remove Item</span>
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleEditItem(selectedItem)}
+                          style={{
+                            padding: '8px 14px',
+                            borderRadius: '12px',
+                            background: 'rgba(245, 158, 11, 0.18)',
+                            border: '1px solid rgba(251, 191, 36, 0.42)',
+                            color: '#fde68a',
+                            fontSize: '12px',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                          }}
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                          <span>Edit</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(selectedItem)}
+                          style={{
+                            padding: '8px 16px',
+                            borderRadius: '12px',
+                            background: 'rgba(244, 63, 94, 0.18)',
+                            border: '1px solid rgba(244, 63, 94, 0.4)',
+                            color: '#fda4af',
+                            fontSize: '12px',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                          }}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Remove Item</span>
+                        </button>
+                      </>
                     ) : !isAuthor ? (
                       <span style={{ fontSize: '12px', fontFamily: 'ui-monospace, monospace', color: 'var(--shf-muted)' }}>
                         Recommended by {selectedItem.contributorName || partner.displayName}
@@ -776,10 +838,10 @@ export const ExchangeShelfSection: React.FC = () => {
                 </span>
                 <div>
                   <h4 style={{ fontFamily: '"Playfair Display", Georgia, serif', fontSize: '1.25rem', fontWeight: 700, color: '#ffffff', margin: 0 }}>
-                    Add Recommendation to Shelf
+                    {editingItemId ? 'Edit Shelf Recommendation' : 'Add Recommendation to Shelf'}
                   </h4>
                   <p style={{ fontSize: '11px', fontFamily: 'ui-monospace, monospace', textTransform: 'uppercase', color: 'var(--shf-amber-light)', opacity: 0.8, margin: '2px 0 0 0' }}>
-                    Upload book PDF, photo, or share an adventure
+                    {editingItemId ? 'Editable within your 30-minute window' : 'Upload book PDF, photo, or share an adventure'}
                   </p>
                 </div>
               </div>
@@ -1027,7 +1089,7 @@ export const ExchangeShelfSection: React.FC = () => {
                 </button>
                 <button type="submit" className={styles.submitBtn}>
                   <Sparkles className="w-4 h-4" />
-                  <span>Place on Shelf ✨</span>
+                  <span>{editingItemId ? 'Save Changes ✨' : 'Place on Shelf ✨'}</span>
                 </button>
               </div>
             </form>

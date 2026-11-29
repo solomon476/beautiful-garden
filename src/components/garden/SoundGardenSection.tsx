@@ -26,6 +26,7 @@ import {
   Maximize2,
   ChevronDown,
   Trash2,
+  Edit3,
 } from 'lucide-react';
 import { soundGardenService, authService } from '../../services/gardenService';
 import type { SongEntry, SongStatus, UserProfile } from '../../types/garden';
@@ -83,6 +84,7 @@ export const SoundGardenSection: React.FC = () => {
   });
 
   // Form state
+  const [editingSong, setEditingSong] = useState<SongEntry | null>(null);
   const [title, setTitle] = useState<string>('');
   const [artist, setArtist] = useState<string>('');
   const [musicUrl, setMusicUrl] = useState<string>('');
@@ -128,6 +130,7 @@ export const SoundGardenSection: React.FC = () => {
 
   const handleOpenAdd = () => {
     soundEngine.playSparkle();
+    setEditingSong(null);
     setTitle('');
     setArtist('');
     setMusicUrl('');
@@ -159,6 +162,7 @@ export const SoundGardenSection: React.FC = () => {
 
   const handleOpenAddVoiceNote = () => {
     soundEngine.playSparkle();
+    setEditingSong(null);
     setTitle(`Voice Note for ${partner.displayName}`);
     setArtist(currentUser.displayName);
     setMusicUrl('');
@@ -260,6 +264,35 @@ export const SoundGardenSection: React.FC = () => {
     }
   };
 
+  const handleEditSong = (song: SongEntry) => {
+    if (song.addedBy !== currentUser.id) return;
+    const lock = getKeepsakeLockStatus({
+      id: song.id,
+      createdAt: song.createdAt,
+      isShared: true,
+    });
+    if (lock.isLocked) {
+      window.alert('This keepsake track has been established for over 30 minutes and is permanently set.');
+      return;
+    }
+
+    soundEngine.playSparkle();
+    setEditingSong(song);
+    setTitle(song.title || '');
+    setArtist(song.artist || '');
+    setMusicUrl(song.musicUrl || '');
+    setMessage(song.message || '');
+    setStatus(song.status || 'want_to_listen');
+    setAudioUrl(song.audioUrl);
+    setAudioFileName(song.audioFileName);
+    setIsVoiceNote(Boolean(song.isVoiceNote));
+    setSpotifyDetected(null);
+    setErrorMsg(null);
+    setAddMode(song.musicUrl ? 'spotify' : song.isVoiceNote ? 'record' : 'upload');
+    setSelectedSong(null);
+    setIsAdding(true);
+  };
+
   const handleSaveSong = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
@@ -298,6 +331,21 @@ export const SoundGardenSection: React.FC = () => {
       (addMode === 'spotify' ? 'Spotify Track' : currentUser.displayName);
 
     try {
+      if (editingSong) {
+        await soundGardenService.updateSong(editingSong.id, {
+          title: resolvedTitle,
+          artist: resolvedArtist,
+          musicUrl: cleanedUrl || undefined,
+          message,
+          status,
+        });
+        soundEngine.playChime(523.25, 1.2, 0.08);
+        setEditingSong(null);
+        setIsAdding(false);
+        await loadSongs(true);
+        return;
+      }
+
       await soundGardenService.addSong({
         title: resolvedTitle,
         artist: resolvedArtist,
@@ -1778,26 +1826,48 @@ export const SoundGardenSection: React.FC = () => {
                   return (
                     <>
                       {isAuthor && !lock.isLocked && (
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteSong(selectedSong)}
-                          style={{
-                            padding: '7px 13px',
-                            borderRadius: '12px',
-                            background: 'rgba(244, 63, 94, 0.18)',
-                            border: '1px solid rgba(244, 63, 94, 0.4)',
-                            color: '#fda4af',
-                            fontSize: '12px',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '5px',
-                          }}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span>Remove</span>
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleEditSong(selectedSong)}
+                            style={{
+                              padding: '7px 13px',
+                              borderRadius: '12px',
+                              background: 'rgba(245, 158, 11, 0.18)',
+                              border: '1px solid rgba(251, 191, 36, 0.42)',
+                              color: '#fde68a',
+                              fontSize: '12px',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '5px',
+                            }}
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteSong(selectedSong)}
+                            style={{
+                              padding: '7px 13px',
+                              borderRadius: '12px',
+                              background: 'rgba(244, 63, 94, 0.18)',
+                              border: '1px solid rgba(244, 63, 94, 0.4)',
+                              color: '#fda4af',
+                              fontSize: '12px',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '5px',
+                            }}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Remove</span>
+                          </button>
+                        </>
                       )}
                       <KeepsakeLockBadge
                         id={selectedSong.id}
@@ -1864,10 +1934,10 @@ export const SoundGardenSection: React.FC = () => {
                 </span>
                 <div>
                   <h4 className="font-serif text-lg sm:text-xl font-bold text-white tracking-tight">
-                    Add Soundtrack or Voice Note
+                    {editingSong ? 'Edit Shared Track Details' : 'Add Soundtrack or Voice Note'}
                   </h4>
                   <p className="text-[11px] text-purple-200/70 font-mono uppercase tracking-wider">
-                    Upload audio, record your voice, or link a song
+                    {editingSong ? 'Editable within the 30-minute window' : 'Upload audio, record your voice, or link a song'}
                   </p>
                 </div>
               </div>
@@ -1881,6 +1951,7 @@ export const SoundGardenSection: React.FC = () => {
             </div>
 
             {/* 3 Input Methods: Spotify Track, Record Voice Note, Upload Audio File */}
+            {!editingSong && (
             <div className={styles.sgSharingOptions}>
               <button
                 type="button"
@@ -1918,6 +1989,7 @@ export const SoundGardenSection: React.FC = () => {
                 <span>Upload</span>
               </button>
             </div>
+            )}
 
             {/* ============================================================== */}
             {/* Mode 1: Spotify Direct Panel & Form                           */}
@@ -2099,9 +2171,11 @@ export const SoundGardenSection: React.FC = () => {
                   >
                     <Sparkles className="w-4 h-4 fill-black text-black" />
                     <span>
-                      {spotifyDetected?.title
-                        ? `Add "${spotifyDetected.title}" to Sound Garden 🎵`
-                        : 'Upload to Sound Garden 🎵'}
+                      {editingSong
+                        ? 'Save Track Changes ✨'
+                        : spotifyDetected?.title
+                          ? `Add "${spotifyDetected.title}" to Sound Garden 🎵`
+                          : 'Upload to Sound Garden 🎵'}
                     </span>
                   </button>
                 </div>
@@ -2113,6 +2187,7 @@ export const SoundGardenSection: React.FC = () => {
             {/* ============================================================== */}
             {addMode === 'record' && (
               <form onSubmit={handleSaveSong} className="space-y-4 animate-fade-in">
+                {!editingSong && (
                 <VoiceNoteRecorder
                   onRecorded={handleVoiceNoteRecorded}
                   onReset={() => {
@@ -2122,6 +2197,7 @@ export const SoundGardenSection: React.FC = () => {
                   }}
                   onCancel={() => setAddMode('spotify')}
                 />
+                )}
 
                 <div>
                   <label className="form-field-label">
@@ -2179,11 +2255,13 @@ export const SoundGardenSection: React.FC = () => {
                   </button>
                   <button
                     type="submit"
-                    disabled={!audioUrl}
+                    disabled={!editingSong && !audioUrl}
                     className="btn-glow-romantic disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <Mic className="w-4 h-4" />
-                    <span>{audioUrl ? 'Save Voice Note 💖' : 'Record audio first 🎙️'}</span>
+                    <span>
+                      {editingSong ? 'Save Voice Note Changes ✨' : audioUrl ? 'Save Voice Note 💖' : 'Record audio first 🎙️'}
+                    </span>
                   </button>
                 </div>
               </form>
@@ -2202,7 +2280,7 @@ export const SoundGardenSection: React.FC = () => {
                   onChange={handleFileUpload}
                 />
 
-                {!audioUrl ? (
+                {!editingSong && (!audioUrl ? (
                   <div
                     onClick={() => fileInputRef.current?.click()}
                     className="p-6 rounded-2xl border-2 border-dashed border-purple-400/40 bg-purple-500/10 hover:bg-purple-500/15 text-center cursor-pointer transition-all space-y-2"
@@ -2239,7 +2317,7 @@ export const SoundGardenSection: React.FC = () => {
                       isVoiceNote={false}
                     />
                   </div>
-                )}
+                ))}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
@@ -2311,7 +2389,7 @@ export const SoundGardenSection: React.FC = () => {
                   </button>
                   <button type="submit" className="btn-glow-romantic">
                     <Upload className="w-4 h-4" />
-                    <span>Upload Song to Garden 🎵</span>
+                    <span>{editingSong ? 'Save Track Changes ✨' : 'Upload Song to Garden 🎵'}</span>
                   </button>
                 </div>
               </form>

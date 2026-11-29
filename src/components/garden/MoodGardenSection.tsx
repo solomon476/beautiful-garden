@@ -9,6 +9,8 @@ import {
   X,
   ChevronDown,
   ArrowRight,
+  Trash2,
+  Edit3,
 } from 'lucide-react';
 import {
   moodGardenService,
@@ -17,6 +19,8 @@ import {
 import type { MoodEntry, UserProfile } from '../../types/garden';
 import { soundEngine } from '../../utils/audio';
 import { GardenHeartButton } from './GardenHeartButton';
+import { KeepsakeLockBadge } from './KeepsakeLockBadge';
+import { getKeepsakeLockStatus } from '../../utils/keepsakeLock';
 import styles from './MoodGardenSection.module.css';
 
 interface MoodOptionConfig {
@@ -111,7 +115,8 @@ export const MoodGardenSection: React.FC = () => {
   const [selectedMoodKey, setSelectedMoodKey] = useState<string>('happy');
   const [note, setNote] = useState<string>('');
   const [isShared, setIsShared] = useState<boolean>(true);
-  const [, setCurrentUser] = useState<UserProfile>(authService.getCurrentUser());
+  const [editingMoodId, setEditingMoodId] = useState<string | null>(null);
+  const [currentUser, setCurrentUser] = useState<UserProfile>(authService.getCurrentUser());
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [saveSuccess, setSaveSuccess] = useState<boolean>(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -147,7 +152,16 @@ export const MoodGardenSection: React.FC = () => {
     try {
       setIsSaving(true);
       setSaveError(null);
-      await moodGardenService.setMood(selectedMoodKey, note, isShared);
+      if (editingMoodId) {
+        await moodGardenService.updateMood(editingMoodId, {
+          moodKey: selectedMoodKey,
+          note,
+          isShared,
+        });
+        setEditingMoodId(null);
+      } else {
+        await moodGardenService.setMood(selectedMoodKey, note, isShared);
+      }
       soundEngine.playChime(659.25, 1.0, 0.08);
       setNote('');
       setSaveSuccess(true);
@@ -157,6 +171,42 @@ export const MoodGardenSection: React.FC = () => {
       setSaveError(err?.message || 'Could not record check-in.');
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleEditMood = (item: MoodEntry) => {
+    if (item.userId !== currentUser.id) return;
+    const lock = getKeepsakeLockStatus({
+      id: item.id,
+      createdAt: item.createdAt,
+      isShared: item.isShared,
+    });
+    if (item.isShared && lock.isLocked) {
+      window.alert('This shared mood has been established for over 30 minutes and is permanently kept.');
+      return;
+    }
+
+    soundEngine.playSparkle();
+    setEditingMoodId(item.id);
+    setSelectedMoodKey(item.moodKey || 'happy');
+    setNote(item.note || '');
+    setIsShared(item.isShared);
+    setSaveError(null);
+    setShowHistoryModal(false);
+  };
+
+  const handleDeleteMood = async (item: MoodEntry) => {
+    if (item.userId !== currentUser.id) return;
+    if (!window.confirm(`Remove "${item.moodLabel}" check-in?`)) return;
+    try {
+      await moodGardenService.deleteMood(item.id);
+      if (editingMoodId === item.id) {
+        setEditingMoodId(null);
+        setNote('');
+      }
+      await loadMoods();
+    } catch (err: any) {
+      window.alert(err?.message || 'Could not remove mood check-in.');
     }
   };
 
@@ -338,11 +388,23 @@ export const MoodGardenSection: React.FC = () => {
                 </>
               ) : (
                 <>
-                  <span>Save My Mood</span>
+                  <span>{editingMoodId ? 'Save Mood Changes' : 'Save My Mood'}</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}
             </button>
+            {editingMoodId && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingMoodId(null);
+                  setNote('');
+                }}
+                className="px-3 py-2 text-xs text-purple-200/80 hover:text-white cursor-pointer"
+              >
+                Cancel Edit
+              </button>
+            )}
           </div>
 
           {/* Feedback alerts */}
@@ -403,7 +465,72 @@ export const MoodGardenSection: React.FC = () => {
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-2 flex-wrap justify-end">
+                  {(() => {
+                    const isAuthor = item.userId === currentUser.id;
+                    const lock = getKeepsakeLockStatus({
+                      id: item.id,
+                      createdAt: item.createdAt,
+                      isShared: item.isShared,
+                    });
+                    return (
+                      <>
+                        <KeepsakeLockBadge
+                          id={item.id}
+                          createdAt={item.createdAt}
+                          isShared={item.isShared}
+                          isAuthor={isAuthor}
+                          compact
+                        />
+                        {isAuthor && !lock.isLocked && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleEditMood(item)}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                                padding: '4px 9px',
+                                borderRadius: '9999px',
+                                background: 'rgba(245, 158, 11, 0.18)',
+                                border: '1px solid rgba(251, 191, 36, 0.4)',
+                                color: '#fde68a',
+                                fontSize: '11px',
+                                fontWeight: 600,
+                                cursor: 'pointer',
+                              }}
+                              title="Edit check-in"
+                            >
+                              <Edit3 className="w-3 h-3" />
+                              <span>Edit</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteMood(item)}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                                padding: '4px 9px',
+                                borderRadius: '9999px',
+                                background: 'rgba(244, 63, 94, 0.18)',
+                                border: '1px solid rgba(244, 63, 94, 0.38)',
+                                color: '#fda4af',
+                                fontSize: '11px',
+                                fontWeight: 600,
+                                cursor: 'pointer',
+                              }}
+                              title="Remove check-in"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                              <span>Remove</span>
+                            </button>
+                          </>
+                        )}
+                      </>
+                    );
+                  })()}
                   <GardenHeartButton
                     kind="mood"
                     itemId={item.id}

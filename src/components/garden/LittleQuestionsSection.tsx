@@ -8,6 +8,7 @@ import {
   Sparkles,
   Lock,
   Globe2,
+  Trash2,
 } from 'lucide-react';
 import {
   questionsService,
@@ -17,6 +18,8 @@ import {
 import type { QuestionResponseEntry, UserProfile } from '../../types/garden';
 import { soundEngine } from '../../utils/audio';
 import { GardenHeartButton } from './GardenHeartButton';
+import { KeepsakeLockBadge } from './KeepsakeLockBadge';
+import { getKeepsakeLockStatus } from '../../utils/keepsakeLock';
 import styles from './LittleQuestionsSection.module.css';
 
 interface CustomPrompt {
@@ -123,6 +126,32 @@ export const LittleQuestionsSection: React.FC = () => {
     setActivePromptIndex(0);
     setNewQuestionText('');
     setIsAskingOpen(false);
+  };
+
+  // Get user's and partner's answers if available
+  const myExistingResponse = responses.find(
+    (r) => r.questionId === currentPrompt.id && r.userId === currentUser.id
+  );
+  const myAnswerLock = myExistingResponse
+    ? getKeepsakeLockStatus({
+        id: myExistingResponse.id,
+        createdAt: myExistingResponse.createdAt,
+        isShared: myExistingResponse.isShared,
+      })
+    : null;
+  const isMyAnswerLocked = Boolean(myExistingResponse && myAnswerLock?.isLocked);
+
+  const handleDeleteMyAnswer = async () => {
+    if (!myExistingResponse) return;
+    if (!window.confirm('Remove your answer to this question?')) return;
+    try {
+      await questionsService.deleteResponse(myExistingResponse.id);
+      setMyAnswer('');
+      setIsShared(true);
+      await loadData();
+    } catch (err: any) {
+      window.alert(err?.message || 'Could not remove answer.');
+    }
   };
 
   // Get partner's answer if shared
@@ -276,12 +305,24 @@ export const LittleQuestionsSection: React.FC = () => {
 
             {/* User's Answer Form */}
             <form onSubmit={handleSaveAnswer} className={styles.answerForm}>
-              <label style={{ fontSize: '13px', color: 'var(--qst-muted)', fontWeight: 500 }}>
-                Your Heartfelt Answer:
-              </label>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                <label style={{ fontSize: '13px', color: 'var(--qst-muted)', fontWeight: 500 }}>
+                  Your Heartfelt Answer:
+                </label>
+                {myExistingResponse && (
+                  <KeepsakeLockBadge
+                    id={myExistingResponse.id}
+                    createdAt={myExistingResponse.createdAt}
+                    isShared={myExistingResponse.isShared}
+                    isAuthor={true}
+                    compact
+                  />
+                )}
+              </div>
               <textarea
                 value={myAnswer}
                 onChange={(e) => setMyAnswer(e.target.value)}
+                disabled={isMyAnswerLocked}
                 placeholder="Share whatever comes to mind... there are no wrong answers here ♡"
                 className={styles.textareaField}
               />
@@ -290,6 +331,7 @@ export const LittleQuestionsSection: React.FC = () => {
                 {/* Privacy toggle */}
                 <button
                   type="button"
+                  disabled={isMyAnswerLocked}
                   onClick={() => {
                     soundEngine.playSparkle();
                     setIsShared(!isShared);
@@ -305,7 +347,8 @@ export const LittleQuestionsSection: React.FC = () => {
                     color: isShared ? '#ff8acb' : '#c69ae8',
                     fontSize: '12px',
                     fontFamily: 'ui-monospace, monospace',
-                    cursor: 'pointer',
+                    cursor: isMyAnswerLocked ? 'not-allowed' : 'pointer',
+                    opacity: isMyAnswerLocked ? 0.65 : 1,
                   }}
                 >
                   {isShared ? (
@@ -322,10 +365,34 @@ export const LittleQuestionsSection: React.FC = () => {
                 </button>
 
                 <div className={styles.formActions}>
-                  <button type="submit" className={styles.saveAnswerBtn}>
-                    <Sparkles className="w-4 h-4" />
-                    <span>Save My Answer ✨</span>
-                  </button>
+                  {myExistingResponse && !isMyAnswerLocked && (
+                    <button
+                      type="button"
+                      onClick={handleDeleteMyAnswer}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        padding: '9px 14px',
+                        borderRadius: '999px',
+                        background: 'rgba(244, 63, 94, 0.18)',
+                        border: '1px solid rgba(244, 63, 94, 0.4)',
+                        color: '#fda4af',
+                        fontSize: '12px',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Delete Answer</span>
+                    </button>
+                  )}
+                  {!isMyAnswerLocked && (
+                    <button type="submit" className={styles.saveAnswerBtn}>
+                      <Sparkles className="w-4 h-4" />
+                      <span>{myExistingResponse ? 'Update Answer ✨' : 'Save My Answer ✨'}</span>
+                    </button>
+                  )}
                 </div>
               </div>
 
