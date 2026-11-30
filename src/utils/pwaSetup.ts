@@ -1,5 +1,6 @@
 import { soundEngine } from './audio';
 import { AUTHORIZED_PROFILES } from '../services/authService';
+import { ensurePushSubscription } from '../services/pushService';
 
 export type InviteUserKey = 'solomon' | 'noella';
 
@@ -150,6 +151,7 @@ export async function requestPhoneAlertPermission(): Promise<NotificationPermiss
 
     if (permission === 'granted') {
       soundEngine.playChime(523.25, 1.2, 0.08);
+      await ensurePushSubscription(true);
       await dispatchLocalAlert(
         'Lock Screen Alerts Enabled! 💖',
         'You will now receive whispers and like alerts directly on your phone.'

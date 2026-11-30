@@ -1,5 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { Mail, Heart, Sparkles, Download, ArrowUp, Check } from 'lucide-react';
+import {
+  Mail,
+  Heart,
+  Sparkles,
+  Download,
+  ArrowUp,
+  Check,
+  PenLine,
+  RotateCcw,
+} from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { giftContent } from '../data/giftContent';
 import { soundEngine } from '../utils/audio';
@@ -9,12 +18,89 @@ import {
   promptNativeInstall,
   type PwaStateSnapshot,
 } from '../utils/pwaSetup';
+import styles from './FinalLetterSection.module.css';
 
 interface FinalLetterSectionProps {
   onScrollToTop: () => void;
+  onWriteBack?: () => void;
 }
 
-export const FinalLetterSection: React.FC<FinalLetterSectionProps> = ({ onScrollToTop }) => {
+const EnvelopeFoldSvg: React.FC = () => (
+  <svg
+    viewBox="0 0 400 300"
+    preserveAspectRatio="none"
+    className={styles.envelopeFoldBorder}
+    aria-hidden="true"
+  >
+    <path
+      d="M0 0 L200 162 L400 0"
+      fill="none"
+      stroke="rgba(251,191,36,0.45)"
+      strokeWidth="1.2"
+    />
+    <path
+      d="M0 300 L165 135 M400 300 L235 135"
+      fill="none"
+      stroke="rgba(244,114,182,0.32)"
+      strokeWidth="1"
+    />
+  </svg>
+);
+
+const RoseSprigSvg: React.FC<{ className?: string }> = ({ className }) => (
+  <svg
+    viewBox="0 0 64 64"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    className={className}
+    aria-hidden="true"
+  >
+    <path
+      d="M12 52C14 34 26 20 50 14"
+      stroke="currentColor"
+      strokeWidth="1.3"
+      strokeLinecap="round"
+    />
+    <path
+      d="M22 38C18 32 19 26 26 25C28 31 27 36 22 38Z"
+      fill="currentColor"
+      opacity="0.35"
+    />
+    <path
+      d="M34 27C37 21 44 19 49 23C45 28 39 30 34 27Z"
+      fill="currentColor"
+      opacity="0.35"
+    />
+    <circle cx="51" cy="14" r="2.5" fill="currentColor" opacity="0.85" />
+  </svg>
+);
+
+const BotanicalHeaderCrest: React.FC = () => (
+  <div className="inline-flex items-center justify-center gap-2.5 text-rose-800/80" aria-hidden="true">
+    <span
+      style={{
+        display: 'inline-block',
+        width: '2.2rem',
+        height: '1px',
+        background: 'linear-gradient(90deg, transparent, rgba(159, 18, 57, 0.45))',
+      }}
+    />
+    <Heart className="w-3.5 h-3.5 fill-rose-600/85 text-rose-700" />
+    <span
+      style={{
+        display: 'inline-block',
+        width: '2.2rem',
+        height: '1px',
+        background: 'linear-gradient(90deg, rgba(159, 18, 57, 0.45), transparent)',
+      }}
+    />
+  </div>
+);
+
+export const FinalLetterSection: React.FC<FinalLetterSectionProps> = ({
+  onScrollToTop,
+  onWriteBack,
+}) => {
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const [pwaState, setPwaState] = useState<PwaStateSnapshot>(() => getPwaStateSnapshot());
   const [showInstallHint, setShowInstallHint] = useState<boolean>(false);
@@ -26,8 +112,8 @@ export const FinalLetterSection: React.FC<FinalLetterSectionProps> = ({ onScroll
   const handleOpenLetter = () => {
     soundEngine.playHarpStrum();
     confetti({
-      particleCount: 50,
-      spread: 60,
+      particleCount: 55,
+      spread: 65,
       origin: { y: 0.7 },
       colors: ['#fda4af', '#f472b6', '#ffffff', '#fde047'],
     });
@@ -42,118 +128,164 @@ export const FinalLetterSection: React.FC<FinalLetterSectionProps> = ({ onScroll
   };
 
   return (
-    <section id="letter" className="relative py-20 px-4 z-10 max-w-2xl mx-auto text-center">
+    <section id="letter" className={styles.section}>
       {/* Section Header */}
-      <div className="mb-10">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-pink-500/10 border border-pink-400/20 text-pink-300 text-xs font-medium uppercase tracking-wider mb-3">
+      <div className={styles.header}>
+        <div className={styles.topBadge}>
           <Mail className="w-3.5 h-3.5" />
-          <span>A Dedicated Keepsake</span>
+          <span>A Dedicated Birthday Keepsake</span>
         </div>
-        <h2 className="font-serif text-3xl sm:text-4xl md:text-5xl font-bold text-white mb-2">
-          The Keepsake Letter
-        </h2>
-        <p className="text-slate-300 text-sm max-w-sm mx-auto font-light">
-          A personal note written for you, waiting to be unsealed.
+        <h2 className={styles.title}>The Keepsake Letter</h2>
+        <p className={styles.subtitle}>
+          A personal note written from Solomon’s birthday journal, sealed for you.
         </p>
       </div>
 
       {/* Envelope / Sealed State */}
       {!isOpen ? (
-        <div className="relative envelope-container max-w-md mx-auto p-8 rounded-3xl bg-slate-900/60 backdrop-blur-xl border border-pink-400/30 shadow-2xl flex flex-col items-center group">
-          {/* Envelope Graphic Outline */}
-          <div className="w-full aspect-[4/3] rounded-2xl bg-gradient-to-b from-slate-800 to-indigo-950/80 border border-white/15 p-6 flex flex-col items-center justify-center relative shadow-inner">
-            {/* Stamp Detail */}
-            <div className="absolute top-4 right-4 w-12 h-14 rounded border border-dashed border-pink-400/50 flex flex-col items-center justify-center text-[10px] text-pink-300 font-mono">
-              <Sparkles className="w-3.5 h-3.5 text-pink-400 mb-0.5" />
-              <span>NOTE</span>
+        <div className={styles.envelopeStage}>
+          <div className={styles.candleHalo} aria-hidden="true" />
+          <div className={styles.envelopeBody}>
+            <div className={styles.envelopeTopFlap} aria-hidden="true" />
+            <EnvelopeFoldSvg />
+            <RoseSprigSvg className={styles.botanicalCornerLeft} />
+            <RoseSprigSvg className={styles.botanicalCornerRight} />
+
+            {/* Postmark ring */}
+            <div className={styles.postmarkCircle} aria-hidden="true">
+              PRIVATE
+              <br />
+              GARDEN
+            </div>
+
+            {/* Collector Birthday Postage Stamp */}
+            <div className={styles.postageStamp} aria-hidden="true">
+              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+              <span className={styles.stampEdition}>BIRTHDAY</span>
+              <span className={styles.stampDate}>NOELLA ✨</span>
             </div>
 
             {/* Recipient Address */}
-            <div className="text-center font-display italic text-2xl text-pink-200/90 mb-8">
+            <div className={styles.recipientScript}>
               For {giftContent.recipientName}
             </div>
 
             {/* Wax Seal Button */}
-            <button
-              onClick={handleOpenLetter}
-              className="wax-seal-btn w-20 h-20 rounded-full flex flex-col items-center justify-center text-white font-serif relative"
-              aria-label="Break wax seal and read letter"
-            >
-              <Heart className="w-7 h-7 fill-white/90 drop-shadow" />
-              <span className="text-[9px] font-sans tracking-widest font-bold uppercase mt-0.5 opacity-90">
-                OPEN
-              </span>
-            </button>
+            <div className={styles.sealWrapper}>
+              <span className={styles.sealHaloRing} aria-hidden="true" />
+              <button
+                type="button"
+                onClick={handleOpenLetter}
+                className={styles.waxSealButton}
+                aria-label="Break wax seal and read letter"
+              >
+                <Heart className="w-7 h-7 fill-white/95 drop-shadow" />
+                <span className={styles.waxSealLabel}>UNSEAL</span>
+              </button>
+            </div>
 
-            <p className="text-[11px] font-mono text-slate-400 uppercase tracking-widest mt-6">
-              Tap wax seal to break & read
-            </p>
+            <p className={styles.tapHint}>Tap wax seal to break &amp; read</p>
           </div>
         </div>
       ) : (
-        /* Unfolded Parchment Sheet */
-        <div className="animate-scale-up text-left">
-          <div className="parchment-sheet rounded-2xl p-6 sm:p-10 md:p-12 mb-8">
-            {/* Salutation */}
-            <h3 className="font-display italic text-3xl sm:text-4xl text-slate-900 mb-6 font-semibold">
-              {giftContent.letter.salutation}
-            </h3>
+        /* Unfolded Heirloom Parchment Sheet */
+        <div className="animate-scale-up">
+          <div className={styles.parchmentCard}>
+            {/* Decorative Stationery Header Crest */}
+            <div className={styles.letterTopCrest}>
+              <BotanicalHeaderCrest />
+              <span className={styles.letterCrestKicker}>
+                Birthday Edition • Crafted for {giftContent.recipientName}
+              </span>
+            </div>
 
-            {/* Letter Body Paragraphs */}
-            <div className="space-y-4 text-slate-800 text-base sm:text-lg leading-relaxed font-normal">
+            {/* Salutation */}
+            <h3 className={styles.letterSalutation}>{giftContent.letter.salutation}</h3>
+
+            {/* Letter Body Paragraphs with Editorial Drop Cap */}
+            <div className={styles.letterBody}>
               {giftContent.letter.paragraphs.map((p, i) => (
-                <p key={i}>{p}</p>
+                <p key={i} className={i === 0 ? styles.letterParaFirst : undefined}>
+                  {p}
+                </p>
               ))}
             </div>
 
-            {/* Closing & Signature */}
-            <div className="mt-8 pt-6 border-t border-amber-900/15">
-              <p className="font-serif italic text-slate-700 text-base">
-                {giftContent.letter.closing}
-              </p>
-              <p className="font-handwriting text-3xl sm:text-4xl text-pink-900 font-bold mt-1">
-                {giftContent.letter.signature}
-              </p>
+            {/* Closing, Signature & Collector Wax Monogram */}
+            <div className={styles.signatureFooter}>
+              <div className={styles.signatureBlock}>
+                <p className={styles.closingLine}>{giftContent.letter.closing}</p>
+                <p className={styles.signatureLine}>{giftContent.letter.signature}</p>
+              </div>
+
+              <div className={styles.keepsakeSealBadge} aria-hidden="true">
+                <span>SEALED</span>
+                <span>WITH</span>
+                <span>LOVE ♥</span>
+              </div>
             </div>
 
             {/* Post Script */}
             {giftContent.letter.postScript && (
-              <div className="mt-6 pt-4 border-t border-dashed border-amber-900/20 text-xs sm:text-sm text-slate-600 font-mono">
-                {giftContent.letter.postScript}
-              </div>
+              <div className={styles.postScript}>{giftContent.letter.postScript}</div>
             )}
           </div>
 
           {/* Action Row */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+          <div className={styles.actionRow}>
+            {onWriteBack && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playSparkle();
+                  onWriteBack();
+                }}
+                className={styles.primaryActionBtn}
+              >
+                <PenLine className="w-4 h-4" />
+                <span>Write a Note Back 💌</span>
+              </button>
+            )}
+
             <button
+              type="button"
               onClick={handleInstallApp}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-pink-500 to-rose-500 text-white font-medium text-xs uppercase tracking-wider shadow-lg shadow-pink-500/25 hover:shadow-pink-500/40 hover:scale-105 active:scale-95 transition-all"
+              className={onWriteBack ? styles.secondaryActionBtn : styles.primaryActionBtn}
             >
               {pwaState.isStandalone ? (
                 <>
                   <Check className="w-4 h-4" />
-                  <span>Installed on Home Screen</span>
+                  <span>Installed on Phone</span>
                 </>
               ) : (
                 <>
                   <Download className="w-4 h-4" />
-                  <span>Save Garden to My Phone</span>
+                  <span>Save Garden to Phone</span>
                 </>
               )}
             </button>
 
             <button
+              type="button"
+              onClick={() => setIsOpen(false)}
+              className={styles.secondaryActionBtn}
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Refold Seal</span>
+            </button>
+
+            <button
+              type="button"
               onClick={onScrollToTop}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-white/10 hover:bg-white/20 text-slate-200 border border-white/20 text-xs font-medium uppercase tracking-wider transition-colors"
+              className={styles.secondaryActionBtn}
             >
               <ArrowUp className="w-4 h-4" />
-              <span>Back to Garden Top</span>
+              <span>Back to Top</span>
             </button>
           </div>
 
           {showInstallHint && !pwaState.isStandalone && (
-            <div className="mt-4 max-w-md mx-auto p-3.5 rounded-2xl bg-slate-900/90 border border-pink-400/35 text-xs text-pink-100 leading-relaxed">
+            <div className={styles.installHintBox}>
               {pwaState.env.isIos
                 ? 'On iPhone Safari: tap Share ⎋ at the bottom, then choose "Add to Home Screen".'
                 : 'On Android Chrome: tap the ⋮ menu in the top right, then choose "Install app" or "Add to Home screen".'}

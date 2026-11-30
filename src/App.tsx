@@ -19,6 +19,7 @@ const AuthModal = lazyNamedWithRetry<any>(
 import { authService } from './services/authService';
 import { memoryArchiveService } from './services/gardenService';
 import { notificationService } from './services/notificationService';
+import { ensurePushSubscription } from './services/pushService';
 import {
   syncInviteParamFromUrl,
   clearRememberedInviteUser,
@@ -39,6 +40,9 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     const cleanupAutoAlerts = notificationService.enableAutoNotifications();
+    if (authService.isAuthenticated()) {
+      void ensurePushSubscription();
+    }
     const unsub = authService.subscribeUser((user) => {
       setCurrentUser(user);
       const authed = authService.isAuthenticated();
@@ -46,6 +50,7 @@ export const App: React.FC = () => {
       if (authed) {
         clearRememberedInviteUser();
         setInvitedUser(null);
+        void ensurePushSubscription(true);
       }
     });
     return () => {
@@ -169,6 +174,10 @@ export const App: React.FC = () => {
         {/* Step 1: The Welcome Portal */}
         <WelcomeScreen
           onEnter={() => scrollToSection('timing')}
+          onOpenOurGarden={() => {
+            setGardenInitialTab('garden');
+            setIsOurGardenOpen(true);
+          }}
           invitedUser={invitedUser}
           currentUsername={currentUser.username}
           isAuthenticated={isAuthenticated}
@@ -200,7 +209,13 @@ export const App: React.FC = () => {
         <HiddenSurpriseSection />
 
         {/* Step 6: The Final Letter */}
-        <FinalLetterSection onScrollToTop={() => scrollToSection('welcome')} />
+        <FinalLetterSection
+          onScrollToTop={() => scrollToSection('welcome')}
+          onWriteBack={() => {
+            setGardenInitialTab('letters');
+            setIsOurGardenOpen(true);
+          }}
+        />
       </main>
 
       {/* Garden Footer */}

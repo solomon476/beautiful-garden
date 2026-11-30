@@ -39,6 +39,16 @@ import {
   recordSharedTransition,
   clearSharedTransitionForTest,
 } from '../src/utils/keepsakeLock.ts';
+import {
+  AmbientSoundEngine,
+  AMBIENT_TRACKS,
+} from '../src/utils/audio.ts';
+import {
+  urlBase64ToUint8Array,
+  uint8ArrayToUrlBase64,
+  hashEndpoint,
+} from '../src/utils/pushHelpers.ts';
+import { handlePushRequest } from '../api/push.ts';
 
 test('dateParser parses flexible hangout date strings and arrival phases', () => {
   const ref = new Date(2026, 10, 27, 15, 0, 0); // Nov 27 2026 15:00
@@ -274,4 +284,161 @@ test('aiCaptionService offers an expanded dictionary with varied non-repeating s
   assert.equal(isRawMachineName('IMG_20261129.jpg'), true);
   assert.equal(isRawMachineName('Snapchat-123456.mp4'), true);
   assert.equal(isRawMachineName('Our Evening Stroll'), false);
+});
+
+test('AmbientSoundEngine cycles curated tracks and ref-counts foreground playback pauses', async () => {
+  const engine = new AmbientSoundEngine();
+  assert.equal(engine.getCurrentTrack(), 'piano');
+  assert.equal(AMBIENT_TRACKS[engine.getCurrentTrack()].shortLabel, 'Piano');
+
+  assert.equal(engine.cycleTrack(), 'vocal');
+  assert.equal(engine.cycleTrack(), 'musicbox');
+  assert.equal(engine.cycleTrack(), 'piano');
+
+  await engine.start();
+  assert.equal(engine.getIsPlaying(), true);
+
+  engine.pauseForForeground('garden-audio-player');
+  engine.pauseForForeground('archive-video');
+  assert.equal(engine.getActiveForegroundCount(), 2);
+
+  engine.resumeFromForeground('garden-audio-player');
+  assert.equal(engine.getActiveForegroundCount(), 1);
+  assert.equal(engine.getIsPlaying(), true);
+
+  engine.resumeFromForeground('archive-video');
+  assert.equal(engine.getActiveForegroundCount(), 0);
+  assert.equal(engine.getIsPlaying(), true);
+
+  engine.stop();
+  assert.equal(engine.getIsPlaying(), false);
+});
+
+test('pushService base64url conversion and endpoint hashing are deterministic', () => {
+  const sampleKey = 'BIIlHq2vd9gtTM3Bne9jB5GrH_vYjbzOkXo6ZyNDTLRs7-BpqF5GfieKX94G7hkN84e0S93gUR9tsmFcMMZnDsI';
+  const bytes = urlBase64ToUint8Array(sampleKey);
+  assert.equal(bytes.length, 65);
+  assert.equal(uint8ArrayToUrlBase64(bytes), sampleKey);
+
+  const ep1 = 'https://fcm.googleapis.com/fcm/send/abc123';
+  const ep2 = 'https://web.push.apple.com/Q123456';
+  assert.equal(hashEndpoint(ep1), hashEndpoint(ep1));
+  assert.notEqual(hashEndpoint(ep1), hashEndpoint(ep2));
+});
+
+test('api/push GET returns publicKey only and POST sends & prunes expired subscriptions', async () => {
+  const configOverride = {
+    publicKey: 'PUB_KEY_123',
+    privateKey: 'PRIV_KEY_SECRET',
+    subject: 'mailto:test@example.com',
+    supabaseUrl: 'https://example.supabase.co',
+    supabaseKey: 'anon-key',
+  };
+
+  const makeMockRes = () => {
+    const headers: Record<string, string> = {};
+    let bodyText = '';
+    const res = {
+      statusCode: 200,
+      setHeader(k: string, v: string) {
+        headers[k.toLowerCase()] = v;
+      },
+      end(chunk?: string) {
+        bodyText = chunk || '';
+      },
+    };
+    return {
+      res: res as any,
+      json: () => JSON.parse(bodyText),
+    };
+  };
+
+  // GET config should expose publicKey and never privateKey
+  const getMock = makeMockRes();
+  await handlePushRequest({ method: 'GET' } as any, getMock.res, { configOverride });
+  const getJson = getMock.json();
+  assert.equal(getJson.configured, true);
+  assert.equal(getJson.publicKey, 'PUB_KEY_123');
+  assert.equal(JSON.stringify(getJson).includes('PRIV_KEY_SECRET'), false);
+
+  // POST should deliver to active subscription and prune 410 expired subscription
+  const deletedIds: string[] = [];
+  const deliveredEndpoints: string[] = [];
+  const mockSupabase = {
+    from() {
+      return {
+        select() {
+          return this;
+        },
+        delete() {
+          return this;
+        },
+        eq() {
+          return this;
+        },
+        in(_col: string, ids: string[]) {
+          deletedIds.push(...ids);
+          return this;
+        },
+        then(resolve: (val: any) => void) {
+          resolve({
+            data: [
+              {
+                id: 'push-user-noella-uuid-live',
+                response: JSON.stringify({
+                  endpoint: 'https://push.example/live',
+                  keys: { p256dh: 'p1', auth: 'a1' },
+                }),
+              },
+              {
+                id: 'push-user-noella-uuid-gone',
+                response: JSON.stringify({
+                  endpoint: 'https://push.example/gone',
+                  keys: { p256dh: 'p2', auth: 'a2' },
+                }),
+              },
+            ],
+            error: null,
+          });
+        },
+      };
+    },
+  };
+
+  const postMock = makeMockRes();
+  await handlePushRequest(
+    {
+      method: 'POST',
+      body: {
+        recipientId: 'user-noella-uuid',
+        senderId: 'user-solomon-uuid',
+        title: 'Solomon · New Love Letter',
+        message: 'Success',
+        targetTab: 'letters',
+        tag: 'notif-letter-1',
+      },
+    } as any,
+    postMock.res,
+    {
+      configOverride,
+      supabaseClient: mockSupabase as any,
+      setVapidDetails: () => {},
+      sendNotification: async (sub) => {
+        if (sub.endpoint.endsWith('/gone')) {
+          const err = new Error('Gone') as Error & { statusCode: number };
+          err.statusCode = 410;
+          throw err;
+        }
+        deliveredEndpoints.push(sub.endpoint);
+      },
+    }
+  );
+
+  const postJson = postMock.json();
+  assert.equal(postJson.ok, true);
+  assert.equal(postJson.subscriptions, 2);
+  assert.equal(postJson.sent, 1);
+  assert.equal(postJson.pruned, 1);
+  assert.deepEqual(deliveredEndpoints, ['https://push.example/live']);
+  assert.deepEqual(deletedIds, ['push-user-noella-uuid-gone']);
 });

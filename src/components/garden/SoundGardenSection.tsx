@@ -507,11 +507,21 @@ export const SoundGardenSection: React.FC = () => {
     const audio = audioStickyRef.current;
     if (!audio) return;
 
+    const foregroundId = 'sound-garden-player';
     const onTimeUpdate = () => setCurrentTime(audio.currentTime);
     const onLoadedMetadata = () => setDuration(audio.duration || 0);
-    const onPlay = () => setIsPlaying(true);
-    const onPause = () => setIsPlaying(false);
-    const onEnded = () => handleNextTrackRef.current();
+    const onPlay = () => {
+      setIsPlaying(true);
+      soundEngine.pauseForForeground(foregroundId);
+    };
+    const onPause = () => {
+      setIsPlaying(false);
+      soundEngine.resumeFromForeground(foregroundId);
+    };
+    const onEnded = () => {
+      soundEngine.resumeFromForeground(foregroundId);
+      handleNextTrackRef.current();
+    };
 
     audio.addEventListener('timeupdate', onTimeUpdate);
     audio.addEventListener('loadedmetadata', onLoadedMetadata);
@@ -525,6 +535,7 @@ export const SoundGardenSection: React.FC = () => {
       audio.removeEventListener('play', onPlay);
       audio.removeEventListener('pause', onPause);
       audio.removeEventListener('ended', onEnded);
+      soundEngine.resumeFromForeground(foregroundId);
     };
   }, [nowPlayingIndex, songs]);
 

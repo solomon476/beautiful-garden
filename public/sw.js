@@ -1,4 +1,4 @@
-const CACHE_NAME = 'perfect-time-v73';
+const CACHE_NAME = 'perfect-time-v74';
 
 // Core shell assets for instant load (DO NOT precache HTML so navigation is always fresh)
 const STATIC_ASSETS = [
@@ -115,13 +115,15 @@ self.addEventListener('push', (event) => {
   let title = 'Perfect Time 🌷';
   let body = 'A sweet whisper in our private garden ♡';
   let targetUrl = '/';
+  let notifTag = 'perfect-time-notification';
 
   if (event.data) {
     try {
       const data = event.data.json();
       title = data.title || title;
       body = data.body || body;
-      targetUrl = data.url || targetUrl;
+      targetUrl = data.url || (data.targetTab ? `/?tab=${encodeURIComponent(data.targetTab)}` : targetUrl);
+      notifTag = data.tag || notifTag;
     } catch {
       body = event.data.text() || body;
     }
@@ -134,7 +136,7 @@ self.addEventListener('push', (event) => {
     data: { url: targetUrl },
     vibrate: [200, 100, 200],
     renotify: true,
-    tag: 'perfect-time-notification',
+    tag: notifTag,
   };
 
   event.waitUntil(self.registration.showNotification(title, options));

@@ -1,8 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Volume2, VolumeX, Heart, Disc3, Sparkles } from 'lucide-react';
-import { soundEngine } from '../utils/audio';
+import {
+  soundEngine,
+  AMBIENT_TRACKS,
+  type AmbientTrackId,
+} from '../utils/audio';
 import { notificationService } from '../services/notificationService';
 import { authService } from '../services/gardenService';
+import styles from './GardenHeader.module.css';
 
 interface GardenHeaderProps {
   onScrollTo: (sectionId: string) => void;
@@ -10,9 +15,13 @@ interface GardenHeaderProps {
   onOpenOurGarden: () => void;
 }
 
-export const GardenHeader: React.FC<GardenHeaderProps> = ({ onScrollTo, activeSection, onOpenOurGarden }) => {
+export const GardenHeader: React.FC<GardenHeaderProps> = ({
+  onScrollTo,
+  activeSection,
+  onOpenOurGarden,
+}) => {
   const [isPlaying, setIsPlaying] = useState<boolean>(soundEngine.getIsPlaying());
-  const [track, setTrack] = useState<'piano' | 'vocal'>(soundEngine.getCurrentTrack());
+  const [track, setTrack] = useState<AmbientTrackId>(soundEngine.getCurrentTrack());
   const [unreadCount, setUnreadCount] = useState<number>(0);
 
   useEffect(() => {
@@ -44,21 +53,29 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({ onScrollTo, activeSe
   }, []);
 
   useEffect(() => {
-    return soundEngine.subscribe((playing) => {
+    const unsubPlay = soundEngine.subscribe((playing) => {
       setIsPlaying(playing);
     });
+    const unsubTrack = soundEngine.subscribeTrack((next) => {
+      setTrack(next);
+    });
+    return () => {
+      unsubPlay();
+      unsubTrack();
+    };
   }, []);
 
   const handleToggleSound = () => {
     soundEngine.toggle();
   };
 
-  const handleToggleTrack = (e: React.MouseEvent) => {
+  const handleCycleTrack = (e: React.MouseEvent) => {
     e.stopPropagation();
-    const nextTrack = track === 'piano' ? 'vocal' : 'piano';
+    const nextTrack = soundEngine.cycleTrack();
     setTrack(nextTrack);
-    soundEngine.setTrack(nextTrack);
   };
+
+  const trackMeta = AMBIENT_TRACKS[track];
 
   const navItems = [
     { id: 'timing', label: 'Timing' },
@@ -69,37 +86,34 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({ onScrollTo, activeSe
   ];
 
   return (
-    <header className="sticky top-0 z-40 w-full px-4 py-3 transition-all duration-300">
-      <div className="max-w-4xl mx-auto flex items-center justify-between px-4 py-2.5 rounded-full bg-slate-900/60 backdrop-blur-xl border border-pink-400/20 shadow-xl shadow-black/40">
+    <header className={styles.headerWrapper}>
+      <div className={styles.headerPill}>
         {/* Brand / Title */}
         <button
+          type="button"
           onClick={() => onScrollTo('welcome')}
-          className="flex items-center gap-2 text-left group transition-transform active:scale-95"
+          className={styles.brandBtn}
           aria-label="Return to top"
         >
-          <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-pink-500 to-rose-400 flex items-center justify-center text-white shadow-md shadow-pink-500/30 group-hover:scale-110 transition-transform">
+          <div className={styles.brandIcon}>
             <Heart className="w-4 h-4 fill-white" />
           </div>
-          <div>
-            <h1 className="text-sm font-semibold tracking-wide text-pink-100 flex items-center gap-1">
-              Perfect Time <span className="text-pink-400 text-xs">🌷</span>
-            </h1>
-          </div>
+          <span className={styles.brandTitle}>
+            <span>Perfect Time</span>
+            <span className={styles.brandTulip} aria-hidden="true">🌷</span>
+          </span>
         </button>
 
-        {/* Quick Section Jump Pills */}
-        <nav className="hidden sm:flex items-center gap-1">
+        {/* Quick Section Jump Pills (Desktop >= 920px) */}
+        <nav className={styles.desktopNav} aria-label="Garden sections">
           {navItems.map((item) => {
             const isActive = activeSection === item.id;
             return (
               <button
                 key={item.id}
+                type="button"
                 onClick={() => onScrollTo(item.id)}
-                className={`px-3 py-1 text-xs font-medium rounded-full transition-all duration-200 ${
-                  isActive
-                    ? 'bg-pink-500/25 text-pink-200 border border-pink-400/40 shadow-sm shadow-pink-500/20'
-                    : 'text-slate-300 hover:text-white hover:bg-white/5'
-                }`}
+                className={`${styles.navBtn} ${isActive ? styles.navBtnActive : ''}`}
               >
                 {item.label}
               </button>
@@ -108,73 +122,72 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({ onScrollTo, activeSe
 
           {/* Dedicated Our Garden Access */}
           <button
+            type="button"
             onClick={onOpenOurGarden}
-            className="relative flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-full text-pink-200 border border-pink-400/40 hover:scale-105 active:scale-95 transition-all shadow-sm ml-1"
-            style={{ background: 'linear-gradient(90deg, rgba(236,72,153,0.28), rgba(168,85,247,0.28))' }}
+            className={styles.gardenDesktopBtn}
           >
-            <Sparkles className="w-3 h-3 text-pink-300" />
+            <Sparkles className="w-3 h-3 text-pink-300 shrink-0" />
             <span>Our Garden 🌿</span>
-            {unreadCount > 0 && (
-              <span className="w-2 h-2 rounded-full bg-pink-400 animate-pulse shadow-sm shadow-pink-500" />
-            )}
+            {unreadCount > 0 && <span className={styles.unreadDot} />}
           </button>
         </nav>
 
         {/* Background Music Toggle & Track Switcher + Mobile Garden Access */}
-        <div className="flex items-center gap-1.5">
-          {/* Mobile-Only Garden Access Button */}
+        <div className={styles.controlsGroup}>
           <button
+            type="button"
             onClick={onOpenOurGarden}
-            className="mobile-garden-btn sm:hidden relative flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold text-pink-200 border border-pink-400/40 active:scale-95 transition-all"
-            style={{ background: 'linear-gradient(90deg, rgba(236,72,153,0.28), rgba(168,85,247,0.28))' }}
+            className={`mobile-garden-btn ${styles.gardenMobileBtn}`}
             aria-label="Open Our Garden"
           >
-            <Sparkles className="w-3 h-3 text-pink-300" />
-            <span className="text-[11px]">Garden 🌿</span>
-            {unreadCount > 0 && (
-              <span className="w-2 h-2 rounded-full bg-pink-400 animate-pulse shadow-sm shadow-pink-500" />
-            )}
+            <Sparkles className="w-3 h-3 text-pink-300 shrink-0" />
+            <span>Garden 🌿</span>
+            {unreadCount > 0 && <span className={styles.unreadDot} />}
           </button>
 
           <button
+            type="button"
             onClick={handleToggleSound}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all ${
+            className={`${styles.soundToggleBtn} ${isPlaying ? styles.soundToggleBtnPlaying : ''}`}
+            title={
               isPlaying
-                ? 'bg-amber-400/20 border border-amber-300/40 text-amber-200 shadow-md shadow-amber-400/20'
-                : 'bg-white/5 border border-white/10 text-slate-400 hover:text-slate-200'
-            }`}
-            title={isPlaying ? `Pause Tom Odell — Flying (${track === 'piano' ? 'Piano Instrumental' : 'Original Vocal'})` : 'Play Tom Odell — Flying'}
+                ? `Pause ${trackMeta.artist} — ${trackMeta.label}`
+                : `Play ${trackMeta.artist} — ${trackMeta.label}`
+            }
             aria-label={isPlaying ? 'Pause music' : 'Play music'}
           >
             {isPlaying ? (
               <>
-                <Volume2 className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
-                <span className="hidden xs:inline text-[11px] font-medium">
-                  {track === 'piano' ? 'Flying (Piano) 🎵' : 'Flying (Vocal) 🎤'}
+                <Volume2 className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                <span className={styles.soundLabel}>
+                  {trackMeta.label} {trackMeta.icon}
                 </span>
-                <span className="flex gap-0.5 items-end h-2.5">
-                  <span className="w-0.5 bg-amber-300 rounded-full animate-bounce h-2" style={{ animationDelay: '0.1s' }} />
-                  <span className="w-0.5 bg-amber-300 rounded-full animate-bounce h-3" style={{ animationDelay: '0.3s' }} />
-                  <span className="w-0.5 bg-amber-300 rounded-full animate-bounce h-1.5" style={{ animationDelay: '0.2s' }} />
+                <span className={styles.eqBars} aria-hidden="true">
+                  <span className={styles.eqBar} style={{ animationDelay: '0s' }} />
+                  <span className={styles.eqBar} style={{ animationDelay: '0.25s' }} />
+                  <span className={styles.eqBar} style={{ animationDelay: '0.12s' }} />
                 </span>
               </>
             ) : (
               <>
-                <VolumeX className="w-3.5 h-3.5" />
-                <span className="hidden xs:inline text-[11px]">Play Flying</span>
+                <VolumeX className="w-3.5 h-3.5 shrink-0" />
+                <span className={styles.soundLabel}>Play {trackMeta.shortLabel}</span>
               </>
             )}
           </button>
 
-          {/* Track Switcher Button */}
+          {/* Track Switcher Button: Cycles Piano -> Vocal -> Music Box */}
           <button
-            onClick={handleToggleTrack}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[10px] font-mono border border-white/10 bg-white/5 hover:bg-white/10 text-slate-300 transition-colors"
-            title={`Switch to ${track === 'piano' ? 'Tom Odell Vocal version' : 'Piano Instrumental version'}`}
-            aria-label="Switch song version"
+            type="button"
+            onClick={handleCycleTrack}
+            className={styles.trackBtn}
+            title={`Soundtrack: ${trackMeta.label} (${trackMeta.description}). Tap to switch mode.`}
+            aria-label="Switch background music mode"
           >
-            <Disc3 className={`w-3 h-3 text-pink-400 ${isPlaying ? 'animate-spin' : ''}`} style={{ animationDuration: '4s' }} />
-            <span>{track === 'piano' ? 'Piano' : 'Vocal'}</span>
+            <Disc3
+              className={`w-3 h-3 text-pink-400 shrink-0 ${isPlaying ? styles.spinDisc : ''}`}
+            />
+            <span>{trackMeta.shortLabel}</span>
           </button>
         </div>
       </div>

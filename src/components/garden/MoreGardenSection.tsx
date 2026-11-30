@@ -37,6 +37,11 @@ import {
 } from '../../utils/pwaSetup';
 import { soundEngine } from '../../utils/audio';
 import { authService } from '../../services/authService';
+import {
+  ensurePushSubscription,
+  getPushStatusSummary,
+  type PushRegistrationStatus,
+} from '../../services/pushService';
 import type { UserProfile } from '../../types/garden';
 import styles from './MoreGardenPanel.module.css';
 
@@ -69,15 +74,29 @@ export const MoreGardenSection: React.FC<MoreGardenSectionProps> = ({
   const [showInstallGuide, setShowInstallGuide] = useState(false);
   const [copiedInvite, setCopiedInvite] = useState(false);
   const [alertFeedback, setAlertFeedback] = useState<string | null>(null);
+  const [pushStatus, setPushStatus] = useState<PushRegistrationStatus>('permission_default');
 
   useEffect(() => {
+    let active = true;
+    const refreshPushStatus = () => {
+      void getPushStatusSummary().then((s) => {
+        if (active) setPushStatus(s);
+      });
+    };
+    refreshPushStatus();
+
     const unsub = authService.subscribeUser((u) => {
       setCurrentUser(u);
+      refreshPushStatus();
     });
-    const unsubPwa = subscribePwaState(setPwaState);
+    const unsubPwa = subscribePwaState((snap) => {
+      setPwaState(snap);
+      refreshPushStatus();
+    });
     const handleAvatarUpdate = () => setCurrentUser(authService.getCurrentUser());
     window.addEventListener('garden-profile-updated', handleAvatarUpdate);
     return () => {
+      active = false;
       unsub();
       unsubPwa();
       window.removeEventListener('garden-profile-updated', handleAvatarUpdate);
@@ -97,16 +116,28 @@ export const MoreGardenSection: React.FC<MoreGardenSectionProps> = ({
   const handlePhoneAlertSetup = async () => {
     if (pwaState.notificationPermission === 'granted') {
       soundEngine.playChime(587.33, 1.0, 0.08);
+      const nextStatus = await ensurePushSubscription(true);
+      setPushStatus(nextStatus);
       await dispatchLocalAlert(
         'Perfect Time 🌷 Test Alert',
         `Alerts are working on your phone for ${currentUser.displayName}!`
       );
-      setAlertFeedback('Test alert sent to your phone!');
-      setTimeout(() => setAlertFeedback(null), 3000);
+      setAlertFeedback(
+        nextStatus === 'subscribed'
+          ? 'Test alert sent & closed-app push synced!'
+          : nextStatus === 'unauthenticated'
+          ? 'Test alert sent! Sign in first to link closed-app alerts to your account.'
+          : nextStatus === 'ios_install_required'
+          ? 'Open from Home Screen first on iPhone for closed-app push.'
+          : 'Test alert sent to your phone!'
+      );
+      setTimeout(() => setAlertFeedback(null), 4000);
       return;
     }
 
     const perm = await requestPhoneAlertPermission();
+    const nextStatus = await getPushStatusSummary();
+    setPushStatus(nextStatus);
     if (perm === 'denied') {
       setAlertFeedback('Blocked in browser settings — allow Notifications for this site in Chrome/Safari settings.');
     }
@@ -229,7 +260,7 @@ export const MoreGardenSection: React.FC<MoreGardenSectionProps> = ({
           <div>
             <h4 className="text-sm font-bold text-white flex items-center gap-2 flex-wrap">
               <span>App Updates</span>
-              <span className={styles.hubBadge}>v5.53.0</span>
+              <span className={styles.hubBadge}>v5.54.0</span>
             </h4>
             <p className="text-xs text-pink-200/75 mt-0.5">
               Tap refresh anytime if anything feels out of date
@@ -334,6 +365,17 @@ export const MoreGardenSection: React.FC<MoreGardenSectionProps> = ({
                   : 'Turn On Phone Alerts ♡'}
               </span>
             </button>
+            <p className={styles.hubSubtitle}>
+              {pushStatus === 'subscribed'
+                ? 'Closed-app push active even when app is closed ✓'
+                : pushStatus === 'unauthenticated'
+                ? 'Log in with your passcode so closed-app alerts know who you are.'
+                : pushStatus === 'ios_install_required'
+                ? 'On iPhone: install to Home Screen first for closed-app push.'
+                : pushStatus === 'unconfigured'
+                ? 'Background push awaiting server VAPID keys.'
+                : 'Enable alerts to receive messages in or outside the app.'}
+            </p>
             {alertFeedback && <p className={styles.hubSubtitle}>{alertFeedback}</p>}
           </div>
         </div>

@@ -57,28 +57,45 @@ export const GardenAudioPlayer: React.FC<GardenAudioPlayerProps> = ({
     const audio = audioRef.current;
     if (!audio) return;
 
+    const foregroundId = 'garden-audio-player';
+
     const onTimeUpdate = () => setCurrentTime(audio.currentTime);
     const onLoadedMetadata = () => setDuration(audio.duration || 0);
+    const onPlay = () => {
+      setIsPlaying(true);
+      soundEngine.pauseForForeground(foregroundId);
+    };
+    const onPause = () => {
+      setIsPlaying(false);
+      soundEngine.resumeFromForeground(foregroundId);
+    };
     const onEnded = () => {
       setIsPlaying(false);
       setCurrentTime(0);
+      soundEngine.resumeFromForeground(foregroundId);
     };
     const onError = () => {
       setIsPlaying(false);
       setHasError(true);
+      soundEngine.resumeFromForeground(foregroundId);
     };
 
     audio.addEventListener('timeupdate', onTimeUpdate);
     audio.addEventListener('loadedmetadata', onLoadedMetadata);
+    audio.addEventListener('play', onPlay);
+    audio.addEventListener('pause', onPause);
     audio.addEventListener('ended', onEnded);
     audio.addEventListener('error', onError);
 
     return () => {
       audio.removeEventListener('timeupdate', onTimeUpdate);
       audio.removeEventListener('loadedmetadata', onLoadedMetadata);
+      audio.removeEventListener('play', onPlay);
+      audio.removeEventListener('pause', onPause);
       audio.removeEventListener('ended', onEnded);
       audio.removeEventListener('error', onError);
       audio.pause();
+      soundEngine.resumeFromForeground(foregroundId);
     };
   }, [src]);
 

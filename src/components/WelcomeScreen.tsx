@@ -1,12 +1,18 @@
-import React from 'react';
-import { Sparkles, Heart, ChevronDown } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Sparkles, Heart, ChevronDown, Music2 } from 'lucide-react';
 import { giftContent } from '../data/giftContent';
-import { soundEngine } from '../utils/audio';
+import {
+  soundEngine,
+  AMBIENT_TRACKS,
+  type AmbientTrackId,
+} from '../utils/audio';
 import { PwaInstallPrompt } from './garden/PwaInstallPrompt';
 import { type InviteUserKey } from '../utils/pwaSetup';
+import styles from './WelcomeScreen.module.css';
 
 interface WelcomeScreenProps {
   onEnter: () => void;
+  onOpenOurGarden?: () => void;
   invitedUser?: InviteUserKey | null;
   currentUsername?: string;
   isAuthenticated?: boolean;
@@ -14,63 +20,155 @@ interface WelcomeScreenProps {
   onDismissInvite?: () => void;
 }
 
+const CornerVineFlourish: React.FC<{ className?: string }> = ({ className }) => (
+  <svg
+    viewBox="0 0 80 80"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    className={className}
+    aria-hidden="true"
+  >
+    <path
+      d="M6 54C6 28 24 8 54 6"
+      stroke="currentColor"
+      strokeWidth="1.2"
+      strokeLinecap="round"
+    />
+    <path
+      d="M12 40C18 30 28 20 40 13"
+      stroke="currentColor"
+      strokeWidth="0.85"
+      strokeLinecap="round"
+      strokeDasharray="2 3"
+    />
+    <circle cx="56" cy="7" r="2.2" fill="currentColor" opacity="0.85" />
+    <circle cx="7" cy="56" r="2.2" fill="currentColor" opacity="0.85" />
+    <path
+      d="M19 19C23 13 28 11 32 14C28 19 23 22 19 19Z"
+      fill="currentColor"
+      opacity="0.35"
+    />
+  </svg>
+);
+
 export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   onEnter,
+  onOpenOurGarden,
   invitedUser = null,
   currentUsername = 'solomon',
   isAuthenticated = false,
   onUnlockInvitedUser,
   onDismissInvite,
 }) => {
+  const [isPlaying, setIsPlaying] = useState<boolean>(soundEngine.getIsPlaying());
+  const [track, setTrack] = useState<AmbientTrackId>(soundEngine.getCurrentTrack());
+
+  useEffect(() => {
+    const unsubPlay = soundEngine.subscribe(setIsPlaying);
+    const unsubTrack = soundEngine.subscribeTrack(setTrack);
+    return () => {
+      unsubPlay();
+      unsubTrack();
+    };
+  }, []);
+
   const handleEnterClick = async () => {
-    // Initiate audio on direct user touch
     await soundEngine.start();
     soundEngine.playSparkle();
     onEnter();
   };
 
+  const handleOpenGardenClick = () => {
+    soundEngine.playSparkle();
+    onOpenOurGarden?.();
+  };
+
+  const trackMeta = AMBIENT_TRACKS[track];
+
   return (
-    <section id="welcome" className="relative min-h-[calc(100vh-5rem)] flex flex-col items-center justify-center px-4 py-8 sm:py-12 text-center z-10">
-      <div className="max-w-xl mx-auto flex flex-col items-center w-full">
-        {/* Intimate Badge */}
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-pink-500/15 border border-pink-400/30 text-pink-200 text-xs tracking-wider uppercase font-medium mb-6 backdrop-blur-md shadow-lg shadow-pink-500/10 animate-fade-in">
-          <Sparkles className="w-3.5 h-3.5 text-pink-300 animate-spin" style={{ animationDuration: '6s' }} />
-          <span>{giftContent.welcome.badge}</span>
-          <Sparkles className="w-3.5 h-3.5 text-pink-300 animate-spin" style={{ animationDuration: '6s' }} />
+    <section id="welcome" className={styles.section}>
+      <div className={styles.container}>
+        <div className={styles.sanctuaryStage}>
+          <div className={styles.topHalo} aria-hidden="true" />
+          <CornerVineFlourish className={styles.cornerFlourishTopLeft} />
+          <CornerVineFlourish className={styles.cornerFlourishBottomRight} />
+
+          {/* Celebratory Birthday & Keepsake Badge */}
+          <div className={styles.celebrationBadge}>
+            <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+            <span>🎂 Birthday Sanctuary • {giftContent.welcome.badge}</span>
+            <Sparkles className="w-3.5 h-3.5 text-pink-300 shrink-0" />
+          </div>
+
+          {/* Main Shimmering Title */}
+          <h1 className={styles.heroTitle}>
+            <span className="text-shimmer">{giftContent.giftTitle}</span>
+          </h1>
+
+          {/* Ornate Dedication Line */}
+          <div className={styles.dedicationRow}>
+            <span className={styles.dividerRule} aria-hidden="true" />
+            <p className={styles.dedicationText}>For {giftContent.recipientName}</p>
+            <span className={styles.dividerRule} aria-hidden="true" />
+          </div>
+
+          {/* Welcoming Copy */}
+          <p className={styles.subtitle}>{giftContent.welcome.subtitle}</p>
+
+          {/* Compact Birthday & Shared Moments Feature Ribbon */}
+          <div className={styles.highlightsStrip}>
+            <span className={styles.highlightChip}>🎂 Birthday Keepsake</span>
+            <span className={styles.highlightChip}>📸 Shared Moments</span>
+            <span className={styles.highlightChip}>💌 Private Letters</span>
+          </div>
+
+          {/* Grand Entry & Quick Garden Actions */}
+          <div className={styles.ctaRow}>
+            <button
+              type="button"
+              onClick={handleEnterClick}
+              className={styles.primaryCta}
+            >
+              <Heart className="w-5 h-5 fill-white/85 shrink-0" />
+              <span>{giftContent.welcome.enterButtonText}</span>
+            </button>
+
+            {onOpenOurGarden && (
+              <button
+                type="button"
+                onClick={handleOpenGardenClick}
+                className={styles.secondaryCta}
+              >
+                <span>Open Our Garden 🌿</span>
+              </button>
+            )}
+          </div>
+
+          {/* Interactive Live Soundtrack Pill */}
+          <div className={styles.soundDock}>
+            <Music2 className="w-3.5 h-3.5 text-pink-300 shrink-0" />
+            <span>
+              {trackMeta.artist} — {trackMeta.label} {trackMeta.icon}
+            </span>
+            <button
+              type="button"
+              onClick={() => soundEngine.toggle()}
+              className={styles.soundDockBtn}
+            >
+              {isPlaying ? 'Pause' : 'Play'}
+            </button>
+            <button
+              type="button"
+              onClick={() => soundEngine.cycleTrack()}
+              className={styles.soundSwitchLink}
+            >
+              Switch track
+            </button>
+          </div>
         </div>
 
-        {/* Main Title */}
-        <h1 className="font-serif text-5xl sm:text-6xl md:text-7xl font-bold tracking-tight text-white mb-4 drop-shadow-xl">
-          <span className="text-shimmer">{giftContent.giftTitle}</span>
-        </h1>
-
-        {/* Personalized dedication */}
-        <p className="font-display italic text-2xl sm:text-3xl text-pink-200/90 mb-4 font-normal">
-          For {giftContent.recipientName}
-        </p>
-
-        {/* Welcoming description */}
-        <p className="text-slate-200 text-base sm:text-lg max-w-md mb-8 leading-relaxed font-light drop-shadow">
-          {giftContent.welcome.subtitle}
-        </p>
-
-        {/* Grand Entry Button */}
-        <button
-          onClick={handleEnterClick}
-          className="group relative inline-flex items-center justify-center gap-3 px-8 py-4 rounded-full bg-gradient-to-r from-pink-500 via-rose-500 to-amber-500 text-white font-medium text-lg shadow-xl shadow-pink-500/30 hover:shadow-pink-500/50 hover:scale-105 active:scale-95 transition-all duration-300 border border-white/25"
-        >
-          <Heart className="w-5 h-5 fill-white/80 group-hover:scale-125 transition-transform" />
-          <span>{giftContent.welcome.enterButtonText}</span>
-          <span className="absolute -inset-1 rounded-full bg-gradient-to-r from-pink-500 to-amber-500 opacity-30 blur-md group-hover:opacity-60 transition-opacity -z-10" />
-        </button>
-
-        {/* Sound prompt reassurance */}
-        <p className="text-xs text-slate-300/80 mt-4 flex items-center gap-1.5">
-          <span>🎧 Music optional • Tom Odell — Flying</span>
-        </p>
-
         {/* Down indicator */}
-        <div className="mt-8 sm:mt-14 flex flex-col items-center gap-1 text-pink-200/75 animate-bounce">
+        <div className={styles.scrollPrompt}>
           <span className="text-xs font-serif italic tracking-wide">Scroll gently</span>
           <ChevronDown className="w-4 h-4 text-pink-300" />
         </div>

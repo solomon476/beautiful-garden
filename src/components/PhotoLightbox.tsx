@@ -54,6 +54,12 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({
   const isVideo = isVideoMoment(memory as any);
 
   useEffect(() => {
+    return () => {
+      soundEngine.resumeFromForeground('lightbox-video');
+    };
+  }, []);
+
+  useEffect(() => {
     if (!memory || !isVideo) {
       setActiveVideoUrl(null);
       setIsVideoLoading(false);
@@ -266,6 +272,9 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({
               autoPlay
               preload="auto"
               className="w-full h-full max-h-[82vh] sm:max-h-[86vh] object-contain mx-auto rounded-xl sm:rounded-2xl shadow-2xl cursor-pointer"
+              onPlay={() => soundEngine.pauseForForeground('lightbox-video')}
+              onPause={() => soundEngine.resumeFromForeground('lightbox-video')}
+              onEnded={() => soundEngine.resumeFromForeground('lightbox-video')}
               onClick={(e) => {
                 e.stopPropagation();
                 const v = e.currentTarget;
@@ -377,6 +386,9 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({
               autoPlay
               preload="auto"
               className="polaroid-lightbox-video relative z-10 cursor-pointer"
+              onPlay={() => soundEngine.pauseForForeground('lightbox-video')}
+              onPause={() => soundEngine.resumeFromForeground('lightbox-video')}
+              onEnded={() => soundEngine.resumeFromForeground('lightbox-video')}
               onClick={(e) => {
                 e.stopPropagation();
                 const v = e.currentTarget;

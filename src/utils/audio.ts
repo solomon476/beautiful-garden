@@ -1,29 +1,98 @@
 // Background Music & Ambient Sound Engine
-// Features "Flying (Instrumental)" by Tom Odell, with Web Audio chimes & interactive soundscapes
+// Features "Flying" (Piano & Vocal) by Tom Odell, a gentle synthesized Twilight Music Box lullaby,
+// smooth volume fades, Web Audio chimes, and automatic foreground audio/video ducking.
 
-class AmbientSoundEngine {
+export type AmbientTrackId = 'piano' | 'vocal' | 'musicbox';
+
+export interface AmbientTrackMeta {
+  id: AmbientTrackId;
+  label: string;
+  shortLabel: string;
+  artist: string;
+  description: string;
+  icon: string;
+}
+
+export const AMBIENT_TRACK_ORDER: AmbientTrackId[] = ['piano', 'vocal', 'musicbox'];
+
+export const AMBIENT_TRACKS: Record<AmbientTrackId, AmbientTrackMeta> = {
+  piano: {
+    id: 'piano',
+    label: 'Flying (Piano)',
+    shortLabel: 'Piano',
+    artist: 'Tom Odell',
+    description: 'Soft twilight piano instrumental',
+    icon: '🎹',
+  },
+  vocal: {
+    id: 'vocal',
+    label: 'Flying (Vocal)',
+    shortLabel: 'Vocal',
+    artist: 'Tom Odell',
+    description: 'Original vocal recording',
+    icon: '🎤',
+  },
+  musicbox: {
+    id: 'musicbox',
+    label: 'Birthday Music Box',
+    shortLabel: 'Music Box',
+    artist: 'Twilight Celesta',
+    description: 'Soft warm keepsake chimes',
+    icon: '✨',
+  },
+};
+
+const TARGET_AMBIENT_VOLUME = 0.42;
+
+// Gentle Fmaj7 -> Dm9 -> Bbmaj7 -> Csus4/C Twilight Celesta / Music Box phrase (Hz)
+const MUSIC_BOX_SEQUENCE: { note: number; bass?: number; pause?: boolean }[] = [
+  { note: 523.25, bass: 174.61 }, // C5 + F3
+  { note: 659.25 }, // E5
+  { note: 698.46 }, // F5
+  { note: 880.0 }, // A5
+  { note: 783.99 }, // G5
+  { note: 659.25 }, // E5
+  { note: 587.33, bass: 146.83 }, // D5 + D3
+  { note: 659.25 }, // E5
+  { note: 698.46 }, // F5
+  { note: 523.25 }, // C5
+  { note: 587.33, bass: 233.08 }, // D5 + Bb3
+  { note: 698.46 }, // F5
+  { note: 783.99 }, // G5
+  { note: 659.25, bass: 196.0 }, // E5 + G3
+  { note: 587.33 }, // D5
+  { note: 523.25 }, // C5
+  { note: 0, pause: true }, // gentle breath
+];
+
+export class AmbientSoundEngine {
   private ctx: AudioContext | null = null;
   private isPlaying: boolean = false;
   private masterGain: GainNode | null = null;
   private customAudio: HTMLAudioElement | null = null;
   private isMuted: boolean = false;
-  private currentTrack: 'piano' | 'vocal' = 'piano';
+  private currentTrack: AmbientTrackId = 'piano';
   private lastMessagePopAt: number = 0;
   private unlockAttached: boolean = false;
   private hasUserInteracted: boolean = false;
+  private fadeTimer: ReturnType<typeof setInterval> | null = null;
+  private musicBoxTimer: ReturnType<typeof setInterval> | null = null;
+  private musicBoxStep: number = 0;
+  private activeForegroundSources: Set<string> = new Set();
+  private pausedByForeground: boolean = false;
 
-  private tracks = {
+  private audioUrls: Record<'piano' | 'vocal', string> = {
     piano: '/assets/music.mp3',
     vocal: '/assets/tom_odell_flying_vocal.mp3',
   };
 
   constructor() {
-    if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined' && typeof Audio !== 'undefined') {
       try {
-        this.customAudio = new Audio(this.tracks[this.currentTrack]);
+        this.customAudio = new Audio(this.audioUrls.piano);
         this.customAudio.loop = true;
         this.customAudio.preload = 'none';
-        this.customAudio.volume = 0.75;
+        this.customAudio.volume = 0;
       } catch {
         this.customAudio = null;
       }
@@ -76,6 +145,7 @@ class AmbientSoundEngine {
   }
 
   private listeners: Set<(playing: boolean) => void> = new Set();
+  private trackListeners: Set<(track: AmbientTrackId) => void> = new Set();
 
   public subscribe(listener: (playing: boolean) => void) {
     this.listeners.add(listener);
@@ -84,26 +154,160 @@ class AmbientSoundEngine {
     };
   }
 
+  public subscribeTrack(listener: (track: AmbientTrackId) => void) {
+    this.trackListeners.add(listener);
+    return () => {
+      this.trackListeners.delete(listener);
+    };
+  }
+
   private notify() {
     this.listeners.forEach((fn) => fn(this.isPlaying));
+  }
+
+  private notifyTrack() {
+    this.trackListeners.forEach((fn) => fn(this.currentTrack));
+  }
+
+  private clearFadeTimer() {
+    if (this.fadeTimer) {
+      clearInterval(this.fadeTimer);
+      this.fadeTimer = null;
+    }
+  }
+
+  private fadeAudioTo(targetVolume: number, durationMs: number, onComplete?: () => void) {
+    this.clearFadeTimer();
+    const audio = this.customAudio;
+    if (!audio) {
+      onComplete?.();
+      return;
+    }
+    const clampedTarget = Math.max(0, Math.min(1, targetVolume));
+    const startVol = audio.volume;
+    if (Math.abs(startVol - clampedTarget) < 0.01 || durationMs <= 0) {
+      audio.volume = clampedTarget;
+      onComplete?.();
+      return;
+    }
+
+    const steps = 16;
+    const stepMs = Math.max(16, Math.round(durationMs / steps));
+    let step = 0;
+
+    this.fadeTimer = setInterval(() => {
+      step += 1;
+      const progress = Math.min(1, step / steps);
+      // Smooth ease-in-out cubic
+      const eased =
+        progress < 0.5
+          ? 4 * progress * progress * progress
+          : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+      audio.volume = Math.max(0, Math.min(1, startVol + (clampedTarget - startVol) * eased));
+      if (progress >= 1) {
+        this.clearFadeTimer();
+        audio.volume = clampedTarget;
+        onComplete?.();
+      }
+    }, stepMs);
+  }
+
+  private playMusicBoxVoice(freq: number, duration: number, peakGain: number, type: OscillatorType = 'sine') {
+    if (this.isMuted || !this.ensureContextReady() || !this.ctx || !this.masterGain) return;
+    try {
+      const ctx = this.ctx;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+
+      const now = ctx.currentTime;
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(peakGain, now + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + duration + 0.08);
+    } catch {
+      // Ignore Web Audio errors safely
+    }
+  }
+
+  private startMusicBoxLoop() {
+    this.stopMusicBoxLoop();
+    if (!this.ensureContextReady()) return;
+
+    const tick = () => {
+      if (!this.isPlaying || this.currentTrack !== 'musicbox' || this.pausedByForeground) return;
+      const step = MUSIC_BOX_SEQUENCE[this.musicBoxStep % MUSIC_BOX_SEQUENCE.length];
+      this.musicBoxStep += 1;
+      if (step.pause || !step.note) return;
+
+      this.playMusicBoxVoice(step.note, 2.3, 0.075, 'sine');
+      // Soft octave shimmer
+      this.playMusicBoxVoice(step.note * 2, 1.3, 0.018, 'triangle');
+      if (step.bass) {
+        this.playMusicBoxVoice(step.bass, 3.2, 0.055, 'sine');
+      }
+    };
+
+    tick();
+    this.musicBoxTimer = setInterval(tick, 740);
+  }
+
+  private stopMusicBoxLoop() {
+    if (this.musicBoxTimer) {
+      clearInterval(this.musicBoxTimer);
+      this.musicBoxTimer = null;
+    }
+  }
+
+  private async startActiveTrack(): Promise<boolean> {
+    if (this.currentTrack === 'musicbox') {
+      if (this.customAudio) {
+        this.clearFadeTimer();
+        this.customAudio.pause();
+      }
+      this.startMusicBoxLoop();
+      return true;
+    }
+
+    this.stopMusicBoxLoop();
+    const audioUrl = this.audioUrls[this.currentTrack];
+    if (!this.customAudio && typeof window !== 'undefined' && typeof Audio !== 'undefined') {
+      this.customAudio = new Audio(audioUrl);
+      this.customAudio.loop = true;
+      this.customAudio.volume = 0;
+    }
+
+    if (this.customAudio) {
+      if (!this.customAudio.src || !this.customAudio.src.includes(audioUrl)) {
+        this.customAudio.src = audioUrl;
+        this.customAudio.load();
+      }
+      this.customAudio.volume = 0;
+      await this.customAudio.play();
+      this.fadeAudioTo(TARGET_AMBIENT_VOLUME, 950);
+    }
+    return true;
   }
 
   public async start(): Promise<boolean> {
     try {
       this.initContext();
+      this.pausedByForeground = false;
       this.isPlaying = true;
       this.notify();
 
-      if (!this.customAudio && typeof window !== 'undefined') {
-        this.customAudio = new Audio(this.tracks[this.currentTrack]);
-        this.customAudio.loop = true;
+      if (this.activeForegroundSources.size > 0) {
+        // Defer audible playback until foreground voice note / video / song pauses or ends
+        this.pausedByForeground = true;
+        return true;
       }
 
-      if (this.customAudio) {
-        this.customAudio.volume = 0.75;
-        await this.customAudio.play();
-      }
-      return true;
+      return await this.startActiveTrack();
     } catch (e) {
       console.warn('Audio playback notice:', e);
       return false;
@@ -112,9 +316,16 @@ class AmbientSoundEngine {
 
   public stop() {
     this.isPlaying = false;
+    this.pausedByForeground = false;
     this.notify();
+    this.stopMusicBoxLoop();
     if (this.customAudio) {
-      this.customAudio.pause();
+      const audio = this.customAudio;
+      this.fadeAudioTo(0, 380, () => {
+        if (!this.isPlaying || this.pausedByForeground) {
+          audio.pause();
+        }
+      });
     }
   }
 
@@ -128,25 +339,84 @@ class AmbientSoundEngine {
     }
   }
 
-  public setTrack(track: 'piano' | 'vocal') {
+  public setTrack(track: AmbientTrackId) {
     this.currentTrack = track;
-    const wasPlaying = this.isPlaying;
+    this.notifyTrack();
+    const shouldPlay = this.isPlaying && !this.pausedByForeground && this.activeForegroundSources.size === 0;
+
+    this.stopMusicBoxLoop();
     if (this.customAudio) {
+      this.clearFadeTimer();
       this.customAudio.pause();
-      this.customAudio.src = this.tracks[track];
-      this.customAudio.load();
-      if (wasPlaying) {
-        this.customAudio.play().catch(() => {});
+      if (track === 'piano' || track === 'vocal') {
+        this.customAudio.src = this.audioUrls[track];
+        this.customAudio.load();
+      }
+    }
+
+    if (shouldPlay) {
+      if (track === 'musicbox') {
+        this.musicBoxStep = 0;
+        this.startMusicBoxLoop();
+      } else if (this.customAudio) {
+        this.customAudio.volume = 0;
+        this.customAudio
+          .play()
+          .then(() => {
+            this.fadeAudioTo(TARGET_AMBIENT_VOLUME, 750);
+          })
+          .catch(() => {});
       }
     }
   }
 
-  public getCurrentTrack(): 'piano' | 'vocal' {
+  public cycleTrack(): AmbientTrackId {
+    const idx = AMBIENT_TRACK_ORDER.indexOf(this.currentTrack);
+    const next = AMBIENT_TRACK_ORDER[(idx + 1) % AMBIENT_TRACK_ORDER.length];
+    this.setTrack(next);
+    return next;
+  }
+
+  public getCurrentTrack(): AmbientTrackId {
     return this.currentTrack;
+  }
+
+  public getCurrentTrackMeta(): AmbientTrackMeta {
+    return AMBIENT_TRACKS[this.currentTrack];
   }
 
   public getIsPlaying(): boolean {
     return this.isPlaying;
+  }
+
+  public getActiveForegroundCount(): number {
+    return this.activeForegroundSources.size;
+  }
+
+  /**
+   * Pause ambient background music cleanly whenever foreground audio/video
+   * (voice note, song player, video memory) starts playing, and restore smoothly when finished.
+   */
+  public pauseForForeground(sourceId: string) {
+    this.activeForegroundSources.add(sourceId);
+    if (!this.isPlaying || this.pausedByForeground) return;
+
+    this.pausedByForeground = true;
+    this.stopMusicBoxLoop();
+    if (this.customAudio) {
+      this.clearFadeTimer();
+      this.customAudio.volume = 0;
+      this.customAudio.pause();
+    }
+  }
+
+  public resumeFromForeground(sourceId: string) {
+    this.activeForegroundSources.delete(sourceId);
+    if (this.activeForegroundSources.size > 0) return;
+    if (!this.isPlaying || !this.pausedByForeground) return;
+
+    this.pausedByForeground = false;
+    this.startActiveTrack().catch(() => {});
   }
 
   // Play a soft bell/chime note (music box tone on touch)

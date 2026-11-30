@@ -5,6 +5,11 @@ import { soundEngine } from '../utils/audio';
 import { getUpcomingCelebrations } from './celebrationService';
 import { getHangoutTimingState } from '../utils/dateParser';
 import { cleanDisplayName, curateNotifications, isRelevantNotification } from '../utils/notificationHelpers';
+import {
+  ensurePushSubscription,
+  sendRemoteWebPush,
+  PUSH_SUBSCRIPTION_QUESTION_ID,
+} from './pushService';
 
 const STORAGE_KEY = 'perfect_time_notifications_v2';
 const READ_IDS_KEY = 'perfect_time_read_notification_ids_v2';
@@ -377,6 +382,9 @@ export const notificationService = {
 
       // 2. Listen for Postgres INSERT / UPDATE / DELETE changes across all shared garden tables
       const handleDbChange = (table: string, row: any, eventType?: string) => {
+        if (table === 'question_responses' && row?.question_id === PUSH_SUBSCRIPTION_QUESTION_ID) {
+          return;
+        }
         if (table === 'notes' && typeof window !== 'undefined') {
           window.dispatchEvent(new Event('garden-notes-updated'));
         }
@@ -1177,9 +1185,19 @@ export const notificationService = {
     }
 
     // Only trigger OS/system notification on the sender's device for local/garden reminders;
-    // partner recipients trigger their own OS banner on delivery in handleIncomingNotification / syncCloudNotifications.
+    // partner recipients trigger their own OS banner on delivery in handleIncomingNotification / syncCloudNotifications,
+    // plus background Web Push (works even when the partner's app is completely closed).
     if (notif.recipientId === notif.senderId || notif.senderId === 'garden') {
       triggerSystemNotification(params.title, params.message, params.targetTab, notif.id);
+    } else if (typeof window !== 'undefined') {
+      void sendRemoteWebPush({
+        recipientId: notif.recipientId,
+        senderId: notif.senderId,
+        title: `${cleanDisplayName(params.senderName)} · ${params.title}`,
+        message: params.message,
+        targetTab: params.targetTab,
+        tag: notif.id,
+      });
     }
     return notifId;
   },
@@ -1190,9 +1208,19 @@ export const notificationService = {
     }
 
     const tryRequest = () => {
+      if (Notification.permission === 'granted') {
+        void ensurePushSubscription();
+        return;
+      }
       if (Notification.permission !== 'default') return;
       try {
-        Notification.requestPermission().catch(() => {});
+        Notification.requestPermission()
+          .then((perm) => {
+            if (perm === 'granted') {
+              void ensurePushSubscription(true);
+            }
+          })
+          .catch(() => {});
       } catch {
         // ignore older signature failures
       }

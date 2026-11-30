@@ -291,6 +291,8 @@ export const LittleArchiveSection: React.FC = () => {
     if (soundtrackAudioRef.current) {
       soundtrackAudioRef.current.pause();
     }
+    soundEngine.resumeFromForeground('archive-soundtrack');
+    soundEngine.resumeFromForeground('archive-video');
     setIsPlayingSoundtrack(false);
     setLightboxMemory(null);
     setActiveVideoUrl(null);
@@ -301,6 +303,8 @@ export const LittleArchiveSection: React.FC = () => {
     if (soundtrackAudioRef.current) {
       soundtrackAudioRef.current.pause();
     }
+    soundEngine.resumeFromForeground('archive-soundtrack');
+    soundEngine.resumeFromForeground('archive-video');
     setIsPlayingSoundtrack(false);
     soundEngine.playSparkle();
     setLightboxMemory(mem);
@@ -1435,6 +1439,9 @@ export const LittleArchiveSection: React.FC = () => {
                     autoPlay
                     preload="auto"
                     className={styles.videoPlayer}
+                    onPlay={() => soundEngine.pauseForForeground('archive-video')}
+                    onPause={() => soundEngine.resumeFromForeground('archive-video')}
+                    onEnded={() => soundEngine.resumeFromForeground('archive-video')}
                     onClick={(e) => {
                       e.stopPropagation();
                       const v = e.currentTarget;
@@ -1590,8 +1597,16 @@ export const LittleArchiveSection: React.FC = () => {
                 <audio
                   ref={soundtrackAudioRef}
                   src={lightboxMemory.musicUrl}
-                  onEnded={() => setIsPlayingSoundtrack(false)}
-                  onError={() => setIsPlayingSoundtrack(false)}
+                  onPlay={() => soundEngine.pauseForForeground('archive-soundtrack')}
+                  onPause={() => soundEngine.resumeFromForeground('archive-soundtrack')}
+                  onEnded={() => {
+                    soundEngine.resumeFromForeground('archive-soundtrack');
+                    setIsPlayingSoundtrack(false);
+                  }}
+                  onError={() => {
+                    soundEngine.resumeFromForeground('archive-soundtrack');
+                    setIsPlayingSoundtrack(false);
+                  }}
                   className="hidden"
                 />
               )}

@@ -18,6 +18,8 @@
     "src/utils/appSync.ts",
     "src/utils/lazyRecovery.ts",
     "src/utils/notificationHelpers.ts",
-    "src/services/celebrationService.ts"
+    "src/services/celebrationService.ts",
+    "src/utils/pushHelpers.ts",
+    "api/push.ts"
   ]
 }
