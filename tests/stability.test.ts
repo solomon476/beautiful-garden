@@ -49,6 +49,10 @@ import {
   hashEndpoint,
 } from '../src/utils/pushHelpers.ts';
 import { handlePushRequest } from '../api/push.ts';
+import {
+  prioritizeChapterMemories,
+  resolveMemoryDate,
+} from '../src/utils/chapterHelpers.ts';
 
 test('dateParser parses flexible hangout date strings and arrival phases', () => {
   const ref = new Date(2026, 10, 27, 15, 0, 0); // Nov 27 2026 15:00
@@ -441,4 +445,51 @@ test('api/push GET returns publicKey only and POST sends & prunes expired subscr
   assert.equal(postJson.pruned, 1);
   assert.deepEqual(deliveredEndpoints, ['https://push.example/live']);
   assert.deepEqual(deletedIds, ['push-user-noella-uuid-gone']);
+});
+
+test('chapterHelpers prioritizes event photos by date window, keyword, and pinned IDs while preserving all earlier memories', () => {
+  const ref = new Date(2026, 11, 15, 12, 0, 0);
+  const sample = [
+    { id: 'old-1', title: 'October Coffee', dateTaken: '2026-10-14', createdAt: '2026-10-14T15:00:00Z' },
+    { id: 'dec-1', title: 'Rooftop Dinner', dateTaken: '2026-12-12', createdAt: '2026-12-12T20:00:00Z' },
+    { id: 'dec-2', title: 'City Lights', dateTaken: '12th of december', createdAt: '2026-12-13T09:00:00Z', caption: 'Best night' },
+    { id: 'old-2', title: 'Birthday Cake', dateTaken: '2026-09-11', createdAt: '2026-09-11T19:00:00Z', tag: 'birthday' },
+  ];
+
+  const resolved = resolveMemoryDate(sample[2], ref);
+  assert.ok(resolved);
+  assert.equal(resolved.getMonth(), 11);
+  assert.equal(resolved.getDate(), 12);
+
+  // Without rules (Chapter 1 default), all items stay in original order with zero filtering side effects
+  const plain = prioritizeChapterMemories(sample, {}, ref);
+  assert.equal(plain.hasExplicitRules, false);
+  assert.deepEqual(plain.featured.map((m) => m.id), ['old-1', 'dec-1', 'dec-2', 'old-2']);
+  assert.deepEqual(plain.remaining, []);
+
+  // With event date window + pinned priority + keyword
+  const eventFocus = prioritizeChapterMemories(
+    sample,
+    {
+      spotlightFromDate: '2026-12-12',
+      prioritizeIds: ['old-2', 'dec-2'],
+      featuredKeywords: ['rooftop'],
+      strictSpotlight: true,
+    },
+    ref
+  );
+  assert.equal(eventFocus.hasSpotlightMatch, true);
+  assert.deepEqual(eventFocus.featured.map((m) => m.id), ['old-2', 'dec-2', 'dec-1']);
+  assert.deepEqual(eventFocus.remaining.map((m) => m.id), ['old-1']);
+  assert.deepEqual(eventFocus.orderedAll.map((m) => m.id), ['old-2', 'dec-2', 'dec-1', 'old-1']);
+
+  // Fallback gracefully if no photo matches yet for an upcoming chapter
+  const noMatchYet = prioritizeChapterMemories(
+    sample,
+    { spotlightFromDate: '2027-02-14', strictSpotlight: true },
+    ref
+  );
+  assert.equal(noMatchYet.hasSpotlightMatch, false);
+  assert.equal(noMatchYet.featured.length, 4);
+  assert.equal(noMatchYet.remaining.length, 0);
 });

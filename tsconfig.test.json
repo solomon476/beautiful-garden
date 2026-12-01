@@ -20,6 +20,7 @@
     "src/utils/notificationHelpers.ts",
     "src/services/celebrationService.ts",
     "src/utils/pushHelpers.ts",
+    "src/utils/chapterHelpers.ts",
     "api/push.ts"
   ]
 }

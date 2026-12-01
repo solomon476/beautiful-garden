@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { giftContent } from '../data/giftContent';
+import { getActiveChapter, type GardenChapter } from '../data/chapters';
+import { ChapterSelectorStrip } from './ChapterSelectorStrip';
 import { soundEngine } from '../utils/audio';
 import {
   subscribePwaState,
@@ -23,6 +25,10 @@ import styles from './FinalLetterSection.module.css';
 interface FinalLetterSectionProps {
   onScrollToTop: () => void;
   onWriteBack?: () => void;
+  chapter?: GardenChapter;
+  chapters?: GardenChapter[];
+  selectedChapterId?: string;
+  onSelectChapter?: (chapterId: string) => void;
 }
 
 const EnvelopeFoldSvg: React.FC = () => (
@@ -100,10 +106,17 @@ const BotanicalHeaderCrest: React.FC = () => (
 export const FinalLetterSection: React.FC<FinalLetterSectionProps> = ({
   onScrollToTop,
   onWriteBack,
+  chapter = getActiveChapter(),
+  chapters = [],
+  selectedChapterId = chapter.id,
+  onSelectChapter,
 }) => {
-  const [isOpen, setIsOpen] = useState<boolean>(false);
+  const [openedByChapter, setOpenedByChapter] = useState<Record<string, boolean>>({});
   const [pwaState, setPwaState] = useState<PwaStateSnapshot>(() => getPwaStateSnapshot());
   const [showInstallHint, setShowInstallHint] = useState<boolean>(false);
+
+  const isOpen = Boolean(openedByChapter[chapter.id]);
+  const { letter } = chapter;
 
   useEffect(() => {
     return subscribePwaState(setPwaState);
@@ -117,7 +130,7 @@ export const FinalLetterSection: React.FC<FinalLetterSectionProps> = ({
       origin: { y: 0.7 },
       colors: ['#fda4af', '#f472b6', '#ffffff', '#fde047'],
     });
-    setIsOpen(true);
+    setOpenedByChapter((prev) => ({ ...prev, [chapter.id]: true }));
   };
 
   const handleInstallApp = async () => {
@@ -133,12 +146,10 @@ export const FinalLetterSection: React.FC<FinalLetterSectionProps> = ({
       <div className={styles.header}>
         <div className={styles.topBadge}>
           <Mail className="w-3.5 h-3.5" />
-          <span>A Dedicated Birthday Keepsake</span>
+          <span>{letter.badge}</span>
         </div>
-        <h2 className={styles.title}>The Keepsake Letter</h2>
-        <p className={styles.subtitle}>
-          A personal note written from Solomon’s birthday journal, sealed for you.
-        </p>
+        <h2 className={styles.title}>{letter.title}</h2>
+        <p className={styles.subtitle}>{letter.subtitle}</p>
       </div>
 
       {/* Envelope / Sealed State */}
@@ -158,11 +169,11 @@ export const FinalLetterSection: React.FC<FinalLetterSectionProps> = ({
               GARDEN
             </div>
 
-            {/* Collector Birthday Postage Stamp */}
+            {/* Collector Postage Stamp */}
             <div className={styles.postageStamp} aria-hidden="true">
               <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-              <span className={styles.stampEdition}>BIRTHDAY</span>
-              <span className={styles.stampDate}>NOELLA ✨</span>
+              <span className={styles.stampEdition}>{letter.stampTop}</span>
+              <span className={styles.stampDate}>{letter.stampBottom}</span>
             </div>
 
             {/* Recipient Address */}
@@ -195,16 +206,16 @@ export const FinalLetterSection: React.FC<FinalLetterSectionProps> = ({
             <div className={styles.letterTopCrest}>
               <BotanicalHeaderCrest />
               <span className={styles.letterCrestKicker}>
-                Birthday Edition • Crafted for {giftContent.recipientName}
+                {letter.parchmentKicker}
               </span>
             </div>
 
             {/* Salutation */}
-            <h3 className={styles.letterSalutation}>{giftContent.letter.salutation}</h3>
+            <h3 className={styles.letterSalutation}>{letter.salutation}</h3>
 
             {/* Letter Body Paragraphs with Editorial Drop Cap */}
             <div className={styles.letterBody}>
-              {giftContent.letter.paragraphs.map((p, i) => (
+              {letter.paragraphs.map((p, i) => (
                 <p key={i} className={i === 0 ? styles.letterParaFirst : undefined}>
                   {p}
                 </p>
@@ -214,8 +225,8 @@ export const FinalLetterSection: React.FC<FinalLetterSectionProps> = ({
             {/* Closing, Signature & Collector Wax Monogram */}
             <div className={styles.signatureFooter}>
               <div className={styles.signatureBlock}>
-                <p className={styles.closingLine}>{giftContent.letter.closing}</p>
-                <p className={styles.signatureLine}>{giftContent.letter.signature}</p>
+                <p className={styles.closingLine}>{letter.closing}</p>
+                <p className={styles.signatureLine}>{letter.signature}</p>
               </div>
 
               <div className={styles.keepsakeSealBadge} aria-hidden="true">
@@ -226,8 +237,8 @@ export const FinalLetterSection: React.FC<FinalLetterSectionProps> = ({
             </div>
 
             {/* Post Script */}
-            {giftContent.letter.postScript && (
-              <div className={styles.postScript}>{giftContent.letter.postScript}</div>
+            {letter.postScript && (
+              <div className={styles.postScript}>{letter.postScript}</div>
             )}
           </div>
 
@@ -267,7 +278,9 @@ export const FinalLetterSection: React.FC<FinalLetterSectionProps> = ({
 
             <button
               type="button"
-              onClick={() => setIsOpen(false)}
+              onClick={() =>
+                setOpenedByChapter((prev) => ({ ...prev, [chapter.id]: false }))
+              }
               className={styles.secondaryActionBtn}
             >
               <RotateCcw className="w-3.5 h-3.5" />
@@ -292,6 +305,14 @@ export const FinalLetterSection: React.FC<FinalLetterSectionProps> = ({
             </div>
           )}
         </div>
+      )}
+
+      {onSelectChapter && (
+        <ChapterSelectorStrip
+          chapters={chapters}
+          selectedChapterId={selectedChapterId}
+          onSelectChapter={onSelectChapter}
+        />
       )}
     </section>
   );

@@ -1,14 +1,28 @@
 import React, { useState } from 'react';
 import { Sparkles, CheckCircle2, X } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { giftContent, type FlowerNoteItem } from '../data/giftContent';
+import { type FlowerNoteItem } from '../data/giftContent';
+import { getActiveChapter, type GardenChapter } from '../data/chapters';
 import { soundEngine } from '../utils/audio';
 import { GardenHeartButton } from './garden/GardenHeartButton';
 import styles from './FlowerNotesSection.module.css';
 
-export const FlowerNotesSection: React.FC = () => {
+interface FlowerNotesSectionProps {
+  chapter?: GardenChapter;
+}
+
+export const FlowerNotesSection: React.FC<FlowerNotesSectionProps> = ({
+  chapter = getActiveChapter(),
+}) => {
   const [unlockedIds, setUnlockedIds] = useState<string[]>([]);
-  const [activeNote, setActiveNote] = useState<FlowerNoteItem | null>(null);
+  const [activeNoteState, setActiveNoteState] = useState<{
+    chapterId: string;
+    note: FlowerNoteItem;
+  } | null>(null);
+
+  const chapterNotes = chapter.flowerNotes.notes;
+  const activeNote =
+    activeNoteState && activeNoteState.chapterId === chapter.id ? activeNoteState.note : null;
 
   const handleFlowerClick = (flower: FlowerNoteItem) => {
     soundEngine.playSparkle();
@@ -17,7 +31,8 @@ export const FlowerNotesSection: React.FC = () => {
       const nextUnlocked = [...unlockedIds, flower.id];
       setUnlockedIds(nextUnlocked);
 
-      if (nextUnlocked.length === giftContent.flowerNotes.length) {
+      const unlockedInChapter = chapterNotes.filter((n) => nextUnlocked.includes(n.id)).length;
+      if (unlockedInChapter === chapterNotes.length) {
         soundEngine.playHarpStrum();
         confetti({
           particleCount: 70,
@@ -28,13 +43,13 @@ export const FlowerNotesSection: React.FC = () => {
       }
     }
 
-    setActiveNote(flower);
+    setActiveNoteState({ chapterId: chapter.id, note: flower });
   };
 
-  const handleClose = () => setActiveNote(null);
+  const handleClose = () => setActiveNoteState(null);
 
-  const unlockedCount = unlockedIds.length;
-  const totalCount = giftContent.flowerNotes.length;
+  const unlockedCount = chapterNotes.filter((n) => unlockedIds.includes(n.id)).length;
+  const totalCount = chapterNotes.length;
 
   return (
     <section id="notes" className={styles.section}>
@@ -42,13 +57,13 @@ export const FlowerNotesSection: React.FC = () => {
       <div className={styles.header}>
         <div className={styles.topBadge}>
           <Sparkles className="w-3.5 h-3.5" />
-          <span>Little Whispers</span>
+          <span>{chapter.flowerNotes.badge}</span>
         </div>
         <h2 className={styles.title}>
-          The Flower Notes
+          {chapter.flowerNotes.title}
         </h2>
         <p className={styles.subtitle}>
-          Tap each blossom along the path to unfurl a gentle reason why you are cherished.
+          {chapter.flowerNotes.subtitle}
         </p>
 
         {/* Discovery Tracker */}
@@ -67,7 +82,7 @@ export const FlowerNotesSection: React.FC = () => {
 
       {/* Interactive Flowers Trail */}
       <div className={styles.grid}>
-        {giftContent.flowerNotes.map((flower) => {
+        {chapterNotes.map((flower) => {
           const isUnlocked = unlockedIds.includes(flower.id);
 
           return (

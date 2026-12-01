@@ -2,12 +2,24 @@ import React, { useState } from 'react';
 import confetti from 'canvas-confetti';
 import { Sparkles, Gift, Check, Award, Flame, Heart, Send, Copy, RotateCcw, CheckCheck } from 'lucide-react';
 import { giftContent, type PerkOption } from '../data/giftContent';
+import { getActiveChapter, type GardenChapter } from '../data/chapters';
 import { soundEngine } from '../utils/audio';
 import styles from './HiddenSurpriseSection.module.css';
 
-export const HiddenSurpriseSection: React.FC = () => {
+interface HiddenSurpriseSectionProps {
+  chapter?: GardenChapter;
+}
+
+export const HiddenSurpriseSection: React.FC<HiddenSurpriseSectionProps> = ({
+  chapter = getActiveChapter(),
+}) => {
+  const surprise = {
+    ...giftContent.surprise,
+    ...chapter.surpriseOverride,
+    perkOptions: chapter.surpriseOverride?.perkOptions || giftContent.surprise.perkOptions,
+  };
   const [isRevealed, setIsRevealed] = useState<boolean>(false);
-  const [selectedPerkId, setSelectedPerkId] = useState<string>('food-run');
+  const [selectedPerkId, setSelectedPerkId] = useState<string>(surprise.perkOptions[0]?.id || 'food-run');
   const [customNote, setCustomNote] = useState<string>('');
   const [redeemedPerk, setRedeemedPerk] = useState<{
     perk: PerkOption;
@@ -37,7 +49,7 @@ export const HiddenSurpriseSection: React.FC = () => {
   };
 
   const handleRedeem = () => {
-    const chosenPerk = giftContent.surprise.perkOptions.find((p) => p.id === selectedPerkId) || giftContent.surprise.perkOptions[0];
+    const chosenPerk = surprise.perkOptions.find((p) => p.id === selectedPerkId) || surprise.perkOptions[0];
     
     soundEngine.playHarpStrum();
 
@@ -73,7 +85,7 @@ export const HiddenSurpriseSection: React.FC = () => {
 
   const generateClaimText = () => {
     if (!redeemedPerk) return '';
-    return `Hey Solomon! 🌷 Just redeemed my "Noella Gets Her Way" VIP Pass!\n\n👑 Perk: ${redeemedPerk.perk.title}\n💬 Details: ${redeemedPerk.perk.description}\n${redeemedPerk.note ? `📝 Note: "${redeemedPerk.note}"\n` : ''}🎟️ Verification Code: ${giftContent.surprise.couponCode} (${redeemedPerk.certificateId})\n📅 Date: ${redeemedPerk.date}\n\nTime to honor your promise! 😄✨`;
+    return `Hey Solomon! 🌷 Just redeemed my "Noella Gets Her Way" VIP Pass!\n\n👑 Perk: ${redeemedPerk.perk.title}\n💬 Details: ${redeemedPerk.perk.description}\n${redeemedPerk.note ? `📝 Note: "${redeemedPerk.note}"\n` : ''}🎟️ Verification Code: ${surprise.couponCode} (${redeemedPerk.certificateId})\n📅 Date: ${redeemedPerk.date}\n\nTime to honor your promise! 😄✨`;
   };
 
   const handleCopyClaim = () => {
@@ -140,7 +152,7 @@ export const HiddenSurpriseSection: React.FC = () => {
             <div className={styles.cardHeader}>
               <div className={styles.cardBadgePill}>
                 <Award className="w-4 h-4 shrink-0" />
-                <span>{giftContent.surprise.badge}</span>
+                <span>{surprise.badge}</span>
               </div>
               <span className={styles.serialBadge}>
                 NO. 0001-VIP
@@ -150,10 +162,10 @@ export const HiddenSurpriseSection: React.FC = () => {
             {/* Title */}
             <div className={styles.heroBlock}>
               <h3 className={styles.heroTitle}>
-                {giftContent.surprise.title}
+                {surprise.title}
               </h3>
               <p className={styles.heroSubtitle}>
-                {giftContent.surprise.subtitle}
+                {surprise.subtitle}
               </p>
             </div>
 
@@ -172,7 +184,7 @@ export const HiddenSurpriseSection: React.FC = () => {
                   </div>
 
                   <div className={styles.perkList}>
-                    {giftContent.surprise.perkOptions.map((perk) => {
+                    {surprise.perkOptions.map((perk) => {
                       const isSelected = selectedPerkId === perk.id;
                       return (
                         <div
@@ -240,10 +252,10 @@ export const HiddenSurpriseSection: React.FC = () => {
                       Verification Code:
                     </div>
                     <div className={styles.codeValue}>
-                      {giftContent.surprise.couponCode}
+                      {surprise.couponCode}
                     </div>
                     <div className={styles.codeValidity}>
-                      {giftContent.surprise.validity}
+                      {surprise.validity}
                     </div>
                   </div>
 

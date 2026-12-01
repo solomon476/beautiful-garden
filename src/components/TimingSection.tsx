@@ -1,11 +1,24 @@
 import React from 'react';
 import { Clock, Sparkles, BookOpen, Quote } from 'lucide-react';
-import { giftContent } from '../data/giftContent';
+import { getActiveChapter, type GardenChapter } from '../data/chapters';
+import { ChapterSelectorStrip } from './ChapterSelectorStrip';
 import { soundEngine } from '../utils/audio';
 import styles from './TimingSection.module.css';
 
-export const TimingSection: React.FC = () => {
-  const { timing } = giftContent;
+interface TimingSectionProps {
+  chapter?: GardenChapter;
+  chapters?: GardenChapter[];
+  selectedChapterId?: string;
+  onSelectChapter?: (chapterId: string) => void;
+}
+
+export const TimingSection: React.FC<TimingSectionProps> = ({
+  chapter = getActiveChapter(),
+  chapters = [],
+  selectedChapterId = chapter.id,
+  onSelectChapter,
+}) => {
+  const { timing } = chapter;
 
   const handleInteractiveTouch = () => {
     soundEngine.playChime(440, 1.8, 0.08);
@@ -21,6 +34,14 @@ export const TimingSection: React.FC = () => {
         </div>
         <h2 className={styles.headline}>{timing.headline}</h2>
         <p className={styles.subtitle}>{timing.originalContext}</p>
+        {onSelectChapter && (
+          <ChapterSelectorStrip
+            chapters={chapters}
+            selectedChapterId={selectedChapterId}
+            onSelectChapter={onSelectChapter}
+            compact
+          />
+        )}
       </div>
 
       {/* Journal Page Card */}
@@ -34,11 +55,11 @@ export const TimingSection: React.FC = () => {
         <div className={styles.cardHeader}>
           <div className={styles.cardTitleGroup}>
             <BookOpen className="w-4 h-4 shrink-0" />
-            <span>Solomon’s Journal</span>
+            <span>{timing.cardTitle}</span>
           </div>
           <div className={styles.cardTagPill}>
             <Quote className="w-3 h-3 shrink-0" />
-            <span>Private Note</span>
+            <span>{timing.cardTag}</span>
           </div>
         </div>
 

@@ -2,6 +2,8 @@ export interface MemoryItem {
   id: string;
   title: string;
   date: string;
+  dateTaken?: string;
+  createdAt?: string;
   caption: string;
   tag: string;
   accentColor: string;

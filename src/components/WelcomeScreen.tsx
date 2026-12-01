@@ -1,18 +1,32 @@
-import React, { useState, useEffect } from 'react';
-import { Sparkles, Heart, ChevronDown, Music2 } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Sparkles, Heart, ChevronDown, Music2, CalendarDays } from 'lucide-react';
 import { giftContent } from '../data/giftContent';
+import {
+  getActiveChapter,
+  type GardenChapter,
+} from '../data/chapters';
 import {
   soundEngine,
   AMBIENT_TRACKS,
   type AmbientTrackId,
 } from '../utils/audio';
+import { hangoutService } from '../services/gardenService';
+import type { HangoutEntry } from '../types/garden';
+import { getHangoutTimingState } from '../utils/dateParser';
 import { PwaInstallPrompt } from './garden/PwaInstallPrompt';
+import { ChapterSelectorStrip } from './ChapterSelectorStrip';
 import { type InviteUserKey } from '../utils/pwaSetup';
 import styles from './WelcomeScreen.module.css';
 
 interface WelcomeScreenProps {
   onEnter: () => void;
   onOpenOurGarden?: () => void;
+  onOpenTime?: () => void;
+  onOpenSound?: () => void;
+  chapter?: GardenChapter;
+  chapters?: GardenChapter[];
+  selectedChapterId?: string;
+  onSelectChapter?: (chapterId: string) => void;
   invitedUser?: InviteUserKey | null;
   currentUsername?: string;
   isAuthenticated?: boolean;
@@ -54,6 +68,12 @@ const CornerVineFlourish: React.FC<{ className?: string }> = ({ className }) => 
 export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   onEnter,
   onOpenOurGarden,
+  onOpenTime,
+  onOpenSound,
+  chapter = getActiveChapter(),
+  chapters = [],
+  selectedChapterId = chapter.id,
+  onSelectChapter,
   invitedUser = null,
   currentUsername = 'solomon',
   isAuthenticated = false,
@@ -62,15 +82,70 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
 }) => {
   const [isPlaying, setIsPlaying] = useState<boolean>(soundEngine.getIsPlaying());
   const [track, setTrack] = useState<AmbientTrackId>(soundEngine.getCurrentTrack());
+  const [hangouts, setHangouts] = useState<HangoutEntry[]>(() =>
+    hangoutService.getCachedHangouts()
+  );
+  const [renderNowMs] = useState<number>(() => Date.now());
 
   useEffect(() => {
     const unsubPlay = soundEngine.subscribe(setIsPlaying);
     const unsubTrack = soundEngine.subscribeTrack(setTrack);
+    let mounted = true;
+
+    const refreshHangouts = () => {
+      hangoutService
+        .getHangouts()
+        .then((list) => {
+          if (mounted) setHangouts(list);
+        })
+        .catch(() => {});
+    };
+    refreshHangouts();
+    window.addEventListener('garden-hangouts-updated', refreshHangouts);
+
     return () => {
+      mounted = false;
       unsubPlay();
       unsubTrack();
+      window.removeEventListener('garden-hangouts-updated', refreshHangouts);
     };
   }, []);
+
+  const upcomingDateTeaser = useMemo(() => {
+    const now = new Date(renderNowMs);
+    const candidates = hangouts
+      .filter((h) => !h.id.startsWith('seed-') && h.status !== 'completed' && h.status !== 'declined')
+      .map((h) => ({
+        hangout: h,
+        timing: getHangoutTimingState(h.proposedDate, now, {
+          title: h.title,
+          createdAt: h.createdAt,
+        }),
+      }))
+      .filter((item) => item.timing.phase === 'happening_now' || item.timing.phase === 'upcoming')
+      .sort(
+        (a, b) =>
+          (a.timing.targetDate?.getTime() || Number.MAX_SAFE_INTEGER) -
+          (b.timing.targetDate?.getTime() || Number.MAX_SAFE_INTEGER)
+      );
+
+    if (candidates.length === 0) return null;
+    const next = candidates[0];
+    if (next.timing.phase === 'happening_now') {
+      return { title: next.hangout.title, whenLabel: 'Today ✨' };
+    }
+    const target = next.timing.targetDate;
+    const daysLeft = target
+      ? Math.max(0, Math.ceil((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)))
+      : null;
+    const dateShort = target
+      ? target.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+      : next.hangout.proposedDate || '';
+    return {
+      title: next.hangout.title,
+      whenLabel: daysLeft === 0 ? 'Today ✨' : daysLeft === 1 ? 'Tomorrow' : `${dateShort}${daysLeft ? ` • in ${daysLeft}d` : ''}`,
+    };
+  }, [hangouts, renderNowMs]);
 
   const handleEnterClick = async () => {
     await soundEngine.start();
@@ -93,10 +168,14 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
           <CornerVineFlourish className={styles.cornerFlourishTopLeft} />
           <CornerVineFlourish className={styles.cornerFlourishBottomRight} />
 
-          {/* Celebratory Birthday & Keepsake Badge */}
+          {chapter.newChapterBanner && chapters.length > 1 && (
+            <div className={styles.newChapterBanner}>{chapter.newChapterBanner}</div>
+          )}
+
+          {/* Chapter / Sanctuary Badge */}
           <div className={styles.celebrationBadge}>
             <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-            <span>🎂 Birthday Sanctuary • {giftContent.welcome.badge}</span>
+            <span>{chapter.welcome.badge}</span>
             <Sparkles className="w-3.5 h-3.5 text-pink-300 shrink-0" />
           </div>
 
@@ -113,13 +192,15 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
           </div>
 
           {/* Welcoming Copy */}
-          <p className={styles.subtitle}>{giftContent.welcome.subtitle}</p>
+          <p className={styles.subtitle}>{chapter.welcome.subtitle}</p>
 
-          {/* Compact Birthday & Shared Moments Feature Ribbon */}
+          {/* Compact Chapter & Shared Moments Feature Ribbon */}
           <div className={styles.highlightsStrip}>
-            <span className={styles.highlightChip}>🎂 Birthday Keepsake</span>
-            <span className={styles.highlightChip}>📸 Shared Moments</span>
-            <span className={styles.highlightChip}>💌 Private Letters</span>
+            {chapter.welcome.chips.map((chip, idx) => (
+              <span key={idx} className={styles.highlightChip}>
+                {chip}
+              </span>
+            ))}
           </div>
 
           {/* Grand Entry & Quick Garden Actions */}
@@ -130,7 +211,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
               className={styles.primaryCta}
             >
               <Heart className="w-5 h-5 fill-white/85 shrink-0" />
-              <span>{giftContent.welcome.enterButtonText}</span>
+              <span>{chapter.welcome.enterButtonText}</span>
             </button>
 
             {onOpenOurGarden && (
@@ -164,7 +245,48 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
             >
               Switch track
             </button>
+            {chapter.welcome.featuredSongHint && onOpenSound && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playSparkle();
+                  onOpenSound();
+                }}
+                className={styles.soundSwitchLink}
+                title={chapter.welcome.featuredSongHint.note}
+              >
+                • {chapter.welcome.featuredSongHint.title} 🎵
+              </button>
+            )}
           </div>
+
+          {/* Dynamic Pre-Event Next Date Teaser (only shown when a real upcoming plan exists in Our Time) */}
+          {upcomingDateTeaser && onOpenTime && (
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playSparkle();
+                onOpenTime();
+              }}
+              className={styles.upcomingTeaserBtn}
+              title="View upcoming date in Our Time"
+            >
+              <CalendarDays className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+              <span>
+                Next Up: <strong>{upcomingDateTeaser.title}</strong> ({upcomingDateTeaser.whenLabel})
+              </span>
+            </button>
+          )}
+
+          {/* Multi-Chapter Switcher (activates automatically once Chapter 2+ is added) */}
+          {onSelectChapter && (
+            <ChapterSelectorStrip
+              chapters={chapters}
+              selectedChapterId={selectedChapterId}
+              onSelectChapter={onSelectChapter}
+              compact
+            />
+          )}
         </div>
 
         {/* Down indicator */}

@@ -26,10 +26,16 @@ import {
   type InviteUserKey,
 } from './utils/pwaSetup';
 import { giftContent } from './data/giftContent';
+import {
+  ACTIVE_CHAPTER_ID,
+  getChapterById,
+  getChaptersNewestFirst,
+} from './data/chapters';
 import { Sparkles } from 'lucide-react';
 
 export const App: React.FC = () => {
   const [activeSection, setActiveSection] = useState<string>('welcome');
+  const [selectedChapterId, setSelectedChapterId] = useState<string>(ACTIVE_CHAPTER_ID);
   const [isOurGardenOpen, setIsOurGardenOpen] = useState<boolean>(false);
   const [gardenInitialTab, setGardenInitialTab] = useState<any>('garden');
   const [invitedUser, setInvitedUser] = useState<InviteUserKey | null>(() => syncInviteParamFromUrl());
@@ -126,6 +132,9 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  const chaptersList = getChaptersNewestFirst();
+  const activeChapter = getChapterById(selectedChapterId);
+
   return (
     <div className="relative min-h-screen text-slate-100 flex flex-col selection:bg-pink-500/30 selection:text-pink-100">
       {/* Visual Ambiance: Background + Particles */}
@@ -178,6 +187,18 @@ export const App: React.FC = () => {
             setGardenInitialTab('garden');
             setIsOurGardenOpen(true);
           }}
+          onOpenTime={() => {
+            setGardenInitialTab('time');
+            setIsOurGardenOpen(true);
+          }}
+          onOpenSound={() => {
+            setGardenInitialTab('sound');
+            setIsOurGardenOpen(true);
+          }}
+          chapter={activeChapter}
+          chapters={chaptersList}
+          selectedChapterId={selectedChapterId}
+          onSelectChapter={setSelectedChapterId}
           invitedUser={invitedUser}
           currentUsername={currentUser.username}
           isAuthenticated={isAuthenticated}
@@ -191,11 +212,17 @@ export const App: React.FC = () => {
           }}
         />
 
-        {/* Step 2: Timing Section — Journal Message */}
-        <TimingSection />
+        {/* Step 2: Timing Section — Chapter Story / Journal Message */}
+        <TimingSection
+          chapter={activeChapter}
+          chapters={chaptersList}
+          selectedChapterId={selectedChapterId}
+          onSelectChapter={setSelectedChapterId}
+        />
 
-        {/* Step 3: The Memories Scrapbook */}
+        {/* Step 3: The Memories Scrapbook (Chapter Spotlight + Archive Fallback) */}
         <ScrapbookSection
+          chapter={activeChapter}
           onOpenArchive={() => {
             setGardenInitialTab('archive');
             setIsOurGardenOpen(true);
@@ -203,13 +230,17 @@ export const App: React.FC = () => {
         />
 
         {/* Step 4: Interactive Flower Notes */}
-        <FlowerNotesSection />
+        <FlowerNotesSection chapter={activeChapter} />
 
         {/* Step 5: Playful VIP Perk Card */}
-        <HiddenSurpriseSection />
+        <HiddenSurpriseSection chapter={activeChapter} />
 
         {/* Step 6: The Final Letter */}
         <FinalLetterSection
+          chapter={activeChapter}
+          chapters={chaptersList}
+          selectedChapterId={selectedChapterId}
+          onSelectChapter={setSelectedChapterId}
           onScrollToTop={() => scrollToSection('welcome')}
           onWriteBack={() => {
             setGardenInitialTab('letters');

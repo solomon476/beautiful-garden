@@ -17,6 +17,8 @@ import {
   ArrowDown,
 } from 'lucide-react';
 import { giftContent, type MemoryItem } from '../data/giftContent';
+import { getActiveChapter, type GardenChapter } from '../data/chapters';
+import { prioritizeChapterMemories } from '../utils/chapterHelpers';
 import { PhotoLightbox } from './PhotoLightbox';
 import { soundEngine } from '../utils/audio';
 import { memoryArchiveService, authService } from '../services/gardenService';
@@ -26,6 +28,7 @@ import { formatMemoryDisplayTitle } from '../utils/memoryFormat';
 
 interface ScrapbookSectionProps {
   onOpenArchive?: () => void;
+  chapter?: GardenChapter;
 }
 
 function mapArchiveMemoryToItem(m: MemoryEntry): MemoryItem {
@@ -34,6 +37,8 @@ function mapArchiveMemoryToItem(m: MemoryEntry): MemoryItem {
     id: m.id,
     title: displayTitle,
     date: m.dateTaken || 'Keepsake Date',
+    dateTaken: m.dateTaken,
+    createdAt: m.createdAt,
     caption: m.caption || m.description || 'Pinned in our garden album.',
     tag: m.contributorName ? `Pinned by ${m.contributorName}` : 'Pinned',
     accentColor: 'from-pink-500/20 to-purple-500/20',
@@ -55,13 +60,27 @@ function getVisibleCachedMemoryItems(): MemoryItem[] {
     .map(mapArchiveMemoryToItem);
 }
 
-export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({ onOpenArchive }) => {
-  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({
+  onOpenArchive,
+  chapter = getActiveChapter(),
+}) => {
+  const [selectedState, setSelectedState] = useState<{ chapterId: string; index: number } | null>(null);
   const [archiveMemories, setArchiveMemories] = useState<MemoryItem[]>(() =>
     getVisibleCachedMemoryItems()
   );
   const [viewMode, setViewMode] = useState<'cards' | 'grid'>('grid');
-  const [showAllMoments, setShowAllMoments] = useState<boolean>(false);
+  const [expandedByChapter, setExpandedByChapter] = useState<Record<string, boolean>>({});
+  const showAllMoments = Boolean(expandedByChapter[chapter.id]);
+  const selectedIndex = selectedState?.chapterId === chapter.id ? selectedState.index : null;
+  const setShowAllMoments = (updater: (prev: boolean) => boolean) => {
+    setExpandedByChapter((prev) => ({
+      ...prev,
+      [chapter.id]: updater(Boolean(prev[chapter.id])),
+    }));
+  };
+  const setSelectedIndex = (index: number | null) => {
+    setSelectedState(index === null ? null : { chapterId: chapter.id, index });
+  };
   const [likedCards, setLikedCards] = useState<Record<string, boolean>>(() =>
     likesService.getLikedMemoryMap()
   );
@@ -115,19 +134,34 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({ onOpenArchiv
   // Deduplicate by memory ID and distinct media so photos never multiply yet never collide
   const seenIds = new Set<string>();
   const seenMedia = new Set<string>();
-  const allMemories: MemoryItem[] = [];
-  // User-uploaded archive memories come first; fallback to giftContent memories only if none uploaded
-  const sourceList = archiveMemories.length > 0 ? archiveMemories : giftContent.memories;
+  const dedupedMemories: MemoryItem[] = [];
+  // User-uploaded archive memories come first; fallback to chapter / giftContent memories if none uploaded
+  const fallbackMemories = chapter.fallbackMemories || giftContent.memories;
+  const sourceList = archiveMemories.length > 0 ? archiveMemories : fallbackMemories;
   for (const m of sourceList) {
     const mediaKey = m.videoMediaId || m.videoUrl || m.photoUrl || m.id;
     if (!seenIds.has(m.id) && !seenMedia.has(mediaKey) && !deletedIds.has(m.id)) {
       seenIds.add(m.id);
       seenMedia.add(mediaKey);
-      allMemories.push(m);
+      dedupedMemories.push(m);
     }
   }
 
-  const collapsedLimit = viewMode === 'grid' ? 6 : 4;
+  const spotlight = prioritizeChapterMemories(dedupedMemories, chapter.memoriesSpotlight);
+  const allMemories = spotlight.orderedAll;
+
+  const baseLimit =
+    viewMode === 'grid'
+      ? (chapter.memoriesSpotlight.spotlightLimit ?? 6)
+      : Math.min(4, chapter.memoriesSpotlight.spotlightLimit ?? 4);
+
+  const isEventSpotlightActive = Boolean(
+    chapter.memoriesSpotlight.strictSpotlight && spotlight.hasSpotlightMatch
+  );
+  const collapsedLimit = isEventSpotlightActive
+    ? Math.min(spotlight.featured.length, baseLimit)
+    : baseLimit;
+
   const visibleMemories = showAllMoments ? allMemories : allMemories.slice(0, collapsedLimit);
   const hiddenCount = Math.max(0, allMemories.length - visibleMemories.length);
 
@@ -215,6 +249,23 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({ onOpenArchiv
           </p>
         </div>
       </div>
+
+      {/* Chapter Spotlight Kicker when section meta or event filtering is active */}
+      {chapter.memoriesSpotlight.sectionKicker && (
+        <div className="text-center mt-5 mb-2">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-pink-500/15 border border-pink-400/30 text-[11px] font-semibold uppercase tracking-wider text-pink-200">
+            <span>📸 {chapter.memoriesSpotlight.sectionKicker}</span>
+            {isEventSpotlightActive && spotlight.remaining.length > 0 && (
+              <span className="text-amber-200/90">• {spotlight.featured.length} spotlighted</span>
+            )}
+          </div>
+          {chapter.memoriesSpotlight.sectionSubtitle && (
+            <p className="text-xs text-slate-300/85 mt-1.5 max-w-md mx-auto">
+              {chapter.memoriesSpotlight.sectionSubtitle}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* View Switcher Tabs — Matching Mockup Reference */}
       <div className="archive-tabs">
@@ -518,12 +569,20 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({ onOpenArchiv
             {showAllMoments ? (
               <>
                 <ChevronUp className="w-4 h-4 text-pink-300" />
-                <span>Show Latest {collapsedLimit} Only</span>
+                <span>
+                  {isEventSpotlightActive
+                    ? `Show ${chapter.shortLabel} Highlights Only`
+                    : `Show Latest ${collapsedLimit} Only`}
+                </span>
               </>
             ) : (
               <>
                 <ChevronDown className="w-4 h-4 text-pink-300" />
-                <span>View All {allMemories.length} Moments (+{hiddenCount} more)</span>
+                <span>
+                  {isEventSpotlightActive
+                    ? `View All ${allMemories.length} Moments (+${hiddenCount} earlier)`
+                    : `View All ${allMemories.length} Moments (+${hiddenCount} more)`}
+                </span>
               </>
             )}
           </button>
