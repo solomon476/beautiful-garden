@@ -11,7 +11,7 @@ import {
 } from './utils/appSync'
 import { triggerSafeChunkRecovery } from './utils/lazyRecovery'
 
-const APP_VERSION = '5.55.0';
+const APP_VERSION = '5.56.0';
 
 if (typeof window !== 'undefined') {
   stripSyncQueryParam();
@@ -23,7 +23,53 @@ if (typeof window !== 'undefined') {
   });
 }
 
-if (typeof window !== 'undefined' && 'serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+if (typeof window !== 'undefined' && import.meta.env.DEV) {
+  void (async () => {
+    let hadSwOrCache = Boolean(
+      'serviceWorker' in navigator && navigator.serviceWorker.controller
+    );
+    if ('serviceWorker' in navigator) {
+      try {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        if (regs.length > 0) {
+          hadSwOrCache = true;
+          await Promise.all(regs.map((r) => r.unregister()));
+        }
+      } catch {
+        // ignore
+      }
+    }
+    if ('caches' in window) {
+      try {
+        const keys = await caches.keys();
+        if (keys.length > 0) {
+          hadSwOrCache = true;
+          await Promise.all(keys.map((k) => caches.delete(k)));
+        }
+      } catch {
+        // ignore
+      }
+    }
+    if (hadSwOrCache) {
+      try {
+        const flagKey = 'garden_dev_sw_escaped_v77';
+        if (!sessionStorage.getItem(flagKey)) {
+          sessionStorage.setItem(flagKey, '1');
+          window.location.reload();
+        }
+      } catch {
+        // ignore
+      }
+    }
+  })();
+}
+
+if (
+  typeof window !== 'undefined' &&
+  'serviceWorker' in navigator &&
+  window.location.protocol.startsWith('http') &&
+  import.meta.env.PROD
+) {
   // Check server version quietly after initial paint so network/startup stays snappy
   window.setTimeout(() => {
     fetch('/version.json?t=' + Date.now(), { cache: 'no-store' })

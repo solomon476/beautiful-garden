@@ -5,7 +5,8 @@ import {
   type PerkOption,
 } from './giftContent';
 import type { ChapterSpotlightConfig } from '../utils/chapterHelpers';
-import type { AmbientTrackId } from '../utils/audio';
+import { filterUnlockedChapters } from '../utils/chapterHelpers';
+import type { AmbientTrackId, ChapterMusicConfig } from '../utils/audio';
 
 export interface ChapterWelcomeContent {
   badge: string;
@@ -15,6 +16,20 @@ export interface ChapterWelcomeContent {
   enterButtonText: string;
   soundPromptText: string;
   recommendedTrackId?: AmbientTrackId;
+  customMusic?: ChapterMusicConfig;
+  backdropPhoto?: {
+    url: string;
+    objectPosition?: string;
+    monochrome?: boolean;
+  };
+  scheduledBackdrop?: {
+    activateAt: string;
+    backdrop: {
+      url: string;
+      objectPosition?: string;
+      monochrome?: boolean;
+    };
+  };
   featuredSongHint?: {
     title: string;
     note: string;
@@ -66,12 +81,17 @@ export interface ChapterSurpriseOverride {
   couponCode?: string;
 }
 
+export type ChapterAccentTheme = 'rose' | 'velvet-date';
+
 export interface GardenChapter {
   id: string;
   chapterNumber: number;
   shortLabel: string;
   occasionLabel: string;
   eventDateLabel: string;
+  accentTheme?: ChapterAccentTheme;
+  activateAt?: string; // Optional YYYY-MM-DD or ISO timestamp gating visibility until event morning
+  requiresManualUnlock?: boolean; // Stays locked behind in-app Solomon/Noella cloud switch until activated
   newChapterBanner?: string;
   welcome: ChapterWelcomeContent;
   timing: ChapterTimingContent;
@@ -104,6 +124,19 @@ export const CHAPTERS: GardenChapter[] = [
       enterButtonText: giftContent.welcome.enterButtonText,
       soundPromptText: giftContent.welcome.soundPromptText,
       recommendedTrackId: 'piano',
+      backdropPhoto: {
+        url: '/assets/memories/photo-goofy-laugh.jpg',
+        objectPosition: '50% 38%',
+        monochrome: false,
+      },
+      scheduledBackdrop: {
+        activateAt: '2026-12-12',
+        backdrop: {
+          url: '/assets/memories/photo-holding-hands.jpg',
+          objectPosition: '34% 44%',
+          monochrome: true,
+        },
+      },
     },
     timing: {
       badge: giftContent.timing.badge,
@@ -142,6 +175,172 @@ export const CHAPTERS: GardenChapter[] = [
       postScript: giftContent.letter.postScript,
     },
   },
+  {
+    id: 'december-linkup-2026',
+    chapterNumber: 2,
+    shortLabel: '✨ Chapter 2',
+    occasionLabel: 'Link-Up Edition',
+    eventDateLabel: 'Chapter 2',
+    accentTheme: 'velvet-date',
+    activateAt: '2026-12-12',
+    requiresManualUnlock: true,
+    newChapterBanner:
+      '✨ Chapter 2 unlocked — upload today’s photos in Our Archive and they highlight right on Home.',
+    welcome: {
+      badge: 'Chapter 02 • Link-Up Edition',
+      headline: 'Still Smiling About Today, Noella ✨',
+      subtitle:
+        'Another chapter, another reason to smile — snapshots, shared songs, and quick notes from linking up.',
+      chips: ['✨ Chapter 2', '📸 Link-Up Pictorial', '💌 Sealed Note'],
+      enterButtonText: 'Open Chapter 2 ✨',
+      soundPromptText: 'Tap anywhere to begin with music',
+      recommendedTrackId: 'piano',
+      backdropPhoto: {
+        url: '/assets/memories/photo-holding-hands.jpg',
+        objectPosition: '34% 44%',
+        monochrome: true,
+      },
+    },
+    timing: {
+      badge: 'Chapter 2 • Moments & Vibes',
+      headline: 'Worth Making Time For',
+      originalContext: 'Written for linking up and making good memories together',
+      cardTitle: 'After We Linked Up',
+      cardTag: 'Chapter 2 Note',
+      journalExcerpt: [
+        'Some moments work simply because the vibe between two people is effortless.',
+        'Glad we took the time to actually link up — good energy, easy laughs, and zero need to force anything.',
+      ],
+      reflection:
+        'Everything uploaded from today steps straight to the front here while every Birthday memory stays safely kept in Chapter 1.',
+      coreThemes: [
+        {
+          icon: '✨',
+          label: 'Effortless Vibe',
+          description: 'No scripts or awkward pressure — just genuinely good company.',
+        },
+        {
+          icon: '📸',
+          label: 'The Pictorial',
+          description: 'Every snapshot & video from the day stays grouped right at the front.',
+        },
+        {
+          icon: '🎵',
+          label: 'Right Soundtrack',
+          description: 'Ready for whatever song owns this chapter next.',
+        },
+      ],
+    },
+    memoriesSpotlight: {
+      sectionKicker: 'Chapter 2 Pictorial',
+      sectionSubtitle:
+        'Snapshots & clips uploaded from linking up lead at the top — Birthday memories stay preserved right under View All.',
+      spotlightFromDate: '2026-12-12',
+      featuredKeywords: ['december 12', 'dec 12', 'link-up', 'linkup', 'chapter 2'],
+      spotlightLimit: 8,
+      strictSpotlight: true,
+    },
+    flowerNotes: {
+      badge: 'Chapter 2 Notes',
+      title: 'Five Quick Notes',
+      subtitle: 'Tap each flower to read a short note saved for this chapter.',
+      notes: [
+        {
+          id: 'ch2-flower-1',
+          emoji: '🌹',
+          name: 'Red Rose',
+          title: 'Zero Awkwardness',
+          note: 'Best part about linking up with you is how easy everything feels right from hello.',
+          color: '#fb7185',
+          petalCount: 5,
+        },
+        {
+          id: 'ch2-flower-2',
+          emoji: '🌷',
+          name: 'Pink Tulip',
+          title: 'Best Vibes Only',
+          note: 'Simple plans always turn into my favorite part of the week when it is with you.',
+          color: '#f472b6',
+          petalCount: 6,
+        },
+        {
+          id: 'ch2-flower-3',
+          emoji: '🌼',
+          name: 'Gold Daisy',
+          title: 'Inside Jokes',
+          note: 'Still laughing at how fast small conversations turn into jokes only we get.',
+          color: '#fbbf24',
+          petalCount: 8,
+        },
+        {
+          id: 'ch2-flower-4',
+          emoji: '🪷',
+          name: 'Lotus Bloom',
+          title: 'Good Company',
+          note: 'No empty clichés — just real presence and appreciating you right as you are.',
+          color: '#38bdf8',
+          petalCount: 7,
+        },
+        {
+          id: 'ch2-flower-5',
+          emoji: '🪻',
+          name: 'Lavender',
+          title: 'Next Time',
+          note: 'Consider this your standing invite whenever you are up for round two.',
+          color: '#c084fc',
+          petalCount: 5,
+        },
+      ],
+    },
+    surpriseOverride: {
+      badge: 'Chapter 2 Perks',
+      title: 'Link-Up Passes ✨',
+      headline: 'Redeem Anytime Next',
+      subtitle: 'Pick your pass for our next hangout — zero expiration.',
+      perkOptions: [
+        {
+          id: 'ch2-perk-1',
+          emoji: '🎛️',
+          title: 'Full Aux Control',
+          description: 'You pick the entire soundtrack while we cruise or chill.',
+          category: 'Music Pass',
+        },
+        {
+          id: 'ch2-perk-2',
+          emoji: '🍨',
+          title: 'First Round / Dessert On Me',
+          description: 'Whatever snack, coffee, or dessert hits the spot next time.',
+          category: 'Treat Pass',
+        },
+        {
+          id: 'ch2-perk-3',
+          emoji: '🧭',
+          title: 'Wildcard Spot',
+          description: 'Call any spot you want to check out next and we make it happen.',
+          category: 'Link-Up Pass',
+        },
+      ],
+      couponCode: 'CHAPTER-2-PASS',
+    },
+    letter: {
+      badge: 'Chapter 2 Sealed Note',
+      title: 'Just For You',
+      subtitle: 'A quiet note unlocked for Chapter 2.',
+      stampTop: 'CHAPTER 2',
+      stampBottom: 'NOELLA ✨',
+      parchmentKicker: 'Chapter 2 Edition • Crafted for Noella',
+      salutation: 'Hey Noella,',
+      paragraphs: [
+        'Some moments are perfect not because of what we do, but because it is you and me.',
+        'Thanks for being my beautiful chaos, bringing effortless energy every time we link up, and turning normal plans into highlights worth saving.',
+        'This is just the beginning.',
+      ],
+      closing: 'Good vibes always,',
+      signature: 'Solomon ✨',
+      postScript:
+        'P.S. Every snapshot you add in Our Archive from today highlights automatically above in Chapter 2.',
+    },
+  },
 ];
 
 /*
@@ -159,33 +358,45 @@ export const CHAPTERS: GardenChapter[] = [
  * {
  *   id: 'december-date-2026',
  *   chapterNumber: 2,
- *   shortLabel: '✨ December Date',
- *   occasionLabel: 'December Date Edition',
- *   eventDateLabel: 'Dec 12, 2026',
- *   newChapterBanner: '✨ Chapter 2 just bloomed from our date — fresh memories & a sealed letter await.',
+ *   shortLabel: '✨ Link-Up',
+ *   occasionLabel: 'Link-Up Edition',
+ *   eventDateLabel: 'Dec 2026',
+ *   activateAt: '2026-12-12T07:00:00', // Stays hidden until this morning arrives
+ *   newChapterBanner: '✨ Chapter 2 just bloomed — fresh notes, snapshots & a sealed note await.',
  *   welcome: {
- *     badge: '✨ New Chapter • December Date Keepsake',
- *     headline: 'Still Thinking About Us, Noella ✨',
- *     subtitle: 'A dedicated spotlight preserving the laughs, photos, and favorite moments from our date.',
- *     chips: ['🕯️ Date Recap', '📸 Fresh Snapshots', '💌 New Letter'],
- *     enterButtonText: 'Relive the Date ✨',
- *     soundPromptText: 'Tap anywhere to begin with ambient sound',
- *     recommendedTrackId: 'vocal',
+ *     badge: '✨ New Chapter • Link-Up Edition',
+ *     headline: 'Still Smiling About Today, Noella ✨',
+ *     subtitle: 'Another chapter, another reason to smile — favorite shots, shared tracks & notes from linking up.',
+ *     chips: ['🎶 New Soundtrack', '📸 Fresh Snapshots', '💌 New Note'],
+ *     enterButtonText: 'Open This Chapter ✨',
+ *     soundPromptText: 'Tap anywhere to start with music',
+ *     backdropPhoto: {
+ *       url: '/assets/memories/photo-twilight-date.jpg', // Swap to new link-up B&W backdrop shot
+ *       objectPosition: 'center center',
+ *       monochrome: true,
+ *     },
+ *     customMusic: {
+ *       audioUrl: '/assets/chapter-2-song.mp3', // Drop your post-date song MP3 in public/assets/
+ *       label: 'New Song Title',
+ *       shortLabel: 'New Track',
+ *       artist: 'Artist Name',
+ *       icon: '🎵',
+ *     },
  *     featuredSongHint: { title: 'Song of the Night', note: 'Playing in Sound Garden ✨' },
  *   },
  *   timing: {
  *     badge: 'Chapter 2 • Moments After',
  *     headline: 'Worth Every Second',
- *     originalContext: 'Written right after our December date',
- *     cardTitle: 'After Our Date',
+ *     originalContext: 'Written for our December link-up',
+ *     cardTitle: 'After We Linked Up',
  *     cardTag: 'Chapter 2 Note',
- *     journalExcerpt: ['...'],
- *     reflection: '...',
+ *     journalExcerpt: ['Another chapter, another reason to smile...'],
+ *     reflection: 'Good energy, easy laughs, zero rush.',
  *     coreThemes: [...],
  *   },
  *   memoriesSpotlight: {
- *     sectionKicker: 'December Date Spotlight',
- *     sectionSubtitle: 'Highlights uploaded from our date — all earlier memories remain safe in Our Archive.',
+ *     sectionKicker: 'December Spotlight',
+ *     sectionSubtitle: 'Highlights uploaded from our link-up — all earlier memories remain safe in Our Archive.',
  *     spotlightFromDate: '2026-12-12',
  *     featuredKeywords: ['december', 'date'],
  *     spotlightLimit: 6,
@@ -193,33 +404,70 @@ export const CHAPTERS: GardenChapter[] = [
  *   },
  *   flowerNotes: { badge: 'Date Highlights', title: '5 Little Things From Our Day', subtitle: '...', notes: [...] },
  *   letter: {
- *     badge: 'Chapter 2 Keepsake Letter',
- *     title: 'Sealed From Our Date',
- *     subtitle: 'Fresh thoughts sealed right after we got back.',
+ *     badge: 'Chapter 2 Note',
+ *     title: 'Just For You',
+ *     subtitle: 'A quick sealed note saved around our link-up.',
  *     stampTop: 'CHAPTER 2',
  *     stampBottom: 'DEC 2026',
- *     parchmentKicker: 'December Date Edition • Crafted for Noella',
+ *     parchmentKicker: 'Link-Up Edition • Crafted for Noella',
  *     salutation: 'Hey Noella,',
- *     paragraphs: ['...'],
- *     closing: 'Always yours in every chapter,',
+ *     paragraphs: [
+ *       'Some moments are perfect not because of what we do, but because it is you and me.',
+ *       'Thanks for being my beautiful chaos. This is just the beginning.',
+ *     ],
+ *     closing: 'Best vibes always,',
  *     signature: 'Solomon ✨',
  *   },
  * }
  */
 
-export function getActiveChapter(): GardenChapter {
-  return CHAPTERS.find((c) => c.id === ACTIVE_CHAPTER_ID) || CHAPTERS[0];
+export function getVisibleChapters(
+  referenceDate: Date = new Date(),
+  unlockedManualIds: string[] = []
+): GardenChapter[] {
+  return filterUnlockedChapters(CHAPTERS, referenceDate, unlockedManualIds);
 }
 
-export function getChapterById(chapterId?: string): GardenChapter {
+export function getActiveChapter(
+  referenceDate: Date = new Date(),
+  unlockedManualIds: string[] = []
+): GardenChapter {
+  const visible = getVisibleChapters(referenceDate, unlockedManualIds);
+  const latestManualUnlocked = [...visible]
+    .filter((c) => Boolean(c.requiresManualUnlock))
+    .sort((a, b) => b.chapterNumber - a.chapterNumber)[0];
+  if (latestManualUnlocked) {
+    return latestManualUnlocked;
+  }
+  const scheduledLatest = [...visible]
+    .filter((c) => Boolean(c.activateAt))
+    .sort((a, b) => b.chapterNumber - a.chapterNumber)[0];
+  if (scheduledLatest) {
+    return scheduledLatest;
+  }
+  const explicitActive = visible.find((c) => c.id === ACTIVE_CHAPTER_ID);
+  return explicitActive || visible[0] || CHAPTERS[0];
+}
+
+export function getChapterById(
+  chapterId?: string,
+  referenceDate: Date = new Date(),
+  unlockedManualIds: string[] = []
+): GardenChapter {
+  const visible = getVisibleChapters(referenceDate, unlockedManualIds);
   if (chapterId) {
-    const found = CHAPTERS.find((c) => c.id === chapterId);
+    const found = visible.find((c) => c.id === chapterId);
     if (found) return found;
   }
-  return getActiveChapter();
+  return getActiveChapter(referenceDate, unlockedManualIds);
 }
 
-export function getChaptersNewestFirst(): GardenChapter[] {
-  return [...CHAPTERS].sort((a, b) => b.chapterNumber - a.chapterNumber);
+export function getChaptersNewestFirst(
+  referenceDate: Date = new Date(),
+  unlockedManualIds: string[] = []
+): GardenChapter[] {
+  return [...getVisibleChapters(referenceDate, unlockedManualIds)].sort(
+    (a, b) => b.chapterNumber - a.chapterNumber
+  );
 }
 

@@ -31,7 +31,7 @@ import { SoundGardenSection } from './SoundGardenSection';
 import { ExchangeShelfSection } from './ExchangeShelfSection';
 import { LittleArchiveSection } from './LittleArchiveSection';
 import { PetalNotesSpace } from './PetalNotesSpace';
-import { OurTimeSection } from './OurTimeSection';
+import { OurTimeSection, type PlannedDateDraft } from './OurTimeSection';
 import { LittleQuestionsSection } from './LittleQuestionsSection';
 import { TimeCapsuleSection } from './TimeCapsuleSection';
 import { MoodGardenSection } from './MoodGardenSection';
@@ -42,6 +42,8 @@ interface OurGardenModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialTab?: TabKey;
+  activeChapterId?: string;
+  activeChapterLabel?: string;
 }
 
 type TabKey =
@@ -75,13 +77,20 @@ const TABS: { id: TabKey; label: string; icon: any; color: string }[] = [
   { id: 'security', label: 'Privacy Test', icon: ShieldCheck, color: 'from-emerald-400 to-teal-400' },
 ];
 
-export const OurGardenModal: React.FC<OurGardenModalProps> = ({ isOpen, onClose, initialTab = 'garden' }) => {
+export const OurGardenModal: React.FC<OurGardenModalProps> = ({
+  isOpen,
+  onClose,
+  initialTab = 'garden',
+  activeChapterId = 'birthday-2026',
+  activeChapterLabel = 'Ch.1',
+}) => {
   const [activeTab, setActiveTab] = useState<TabKey>(initialTab);
   const [currentUser, setCurrentUser] = useState<UserProfile>(authService.getCurrentUser());
   const [auditResults, setAuditResults] = useState<PrivacyTestResult[] | null>(null);
   const [testingAudit, setTestingAudit] = useState<boolean>(false);
   const [isQuickAddOpen, setIsQuickAddOpen] = useState<boolean>(false);
   const [quickAddType, setQuickAddType] = useState<QuickAddType>('photo');
+  const [plannedDateDraft, setPlannedDateDraft] = useState<PlannedDateDraft | null>(null);
   const mainScrollRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -128,85 +137,14 @@ export const OurGardenModal: React.FC<OurGardenModalProps> = ({ isOpen, onClose,
     };
   }, [isOpen]);
 
-  // Keyboard navigation
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
-        if (activeTab !== 'garden') {
-          setActiveTab('garden');
-        } else {
-          onClose();
-        }
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, activeTab, onClose]);
-
   const onCloseRef = React.useRef(onClose);
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
 
-  // Phone Back Button & Browser History Handling
-  useEffect(() => {
-    if (!isOpen) return;
-
-    let hasPushed = false;
-    if (typeof window !== 'undefined') {
-      try {
-        if (!window.history.state?.gardenModal) {
-          window.history.pushState({ gardenModal: true, tab: activeTab }, '');
-          hasPushed = true;
-        }
-      } catch {}
-    }
-
-    const handlePopState = (e: PopStateEvent) => {
-      if (!e.state || !e.state.gardenModal) {
-        // Phone back button pressed -> close modal back to main page cleanly
-        onCloseRef.current();
-      } else if (e.state.tab) {
-        setActiveTab(e.state.tab);
-      }
-    };
-
-    window.addEventListener('popstate', handlePopState);
-    return () => {
-      window.removeEventListener('popstate', handlePopState);
-      if (hasPushed && typeof window !== 'undefined' && window.history.state?.gardenModal) {
-        try {
-          window.history.back();
-        } catch {}
-      }
-    };
-  }, [isOpen]);
-
-  if (!isOpen) return null;
-
-  const handleSelectTab = (tab: TabKey) => {
-    soundEngine.playSparkle();
-    setActiveTab(tab);
-    if (typeof window !== 'undefined') {
-      try {
-        // Use replaceState to NEVER trap the user with endless history entries
-        window.history.replaceState({ gardenModal: true, tab }, '');
-      } catch {}
-    }
-  };
-
-  const handleGoBackToSanctuary = () => {
-    soundEngine.playSparkle();
-    setActiveTab('garden');
-    if (typeof window !== 'undefined') {
-      try {
-        window.history.replaceState({ gardenModal: true, tab: 'garden' }, '');
-      } catch {}
-    }
-  };
-
   const handleGoHome = () => {
     soundEngine.playSparkle();
+    setPlannedDateDraft(null);
     if (typeof window !== 'undefined') {
       try {
         if (window.history.state?.gardenModal) {
@@ -216,7 +154,95 @@ export const OurGardenModal: React.FC<OurGardenModalProps> = ({ isOpen, onClose,
       } catch {}
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-    onClose();
+    onCloseRef.current();
+  };
+
+  // Keyboard navigation
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isOpen) {
+        if (activeTab !== 'garden') {
+          setPlannedDateDraft(null);
+          setActiveTab('garden');
+        } else if (typeof window !== 'undefined' && window.history.state?.gardenModal) {
+          setPlannedDateDraft(null);
+          try {
+            window.history.back();
+          } catch {
+            onCloseRef.current();
+          }
+        } else {
+          setPlannedDateDraft(null);
+          onCloseRef.current();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, activeTab]);
+
+  // Phone Back Button & Browser History Handling (StrictMode-safe: never fire async history.back in cleanup)
+  useEffect(() => {
+    if (!isOpen) return;
+
+    if (typeof window !== 'undefined') {
+      try {
+        if (!window.history.state?.gardenModal) {
+          window.history.pushState({ gardenModal: true, tab: activeTab }, '');
+        }
+      } catch {}
+    }
+
+    const handlePopState = (e: PopStateEvent) => {
+      if (!e.state || !e.state.gardenModal) {
+        // Phone back button or explicit history.back() -> close modal cleanly
+        setPlannedDateDraft(null);
+        onCloseRef.current();
+      } else if (e.state.tab) {
+        if (e.state.tab !== 'time') {
+          setPlannedDateDraft(null);
+        }
+        setActiveTab(e.state.tab);
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleSelectTab = (tab: TabKey) => {
+    soundEngine.playSparkle();
+    if (tab !== 'time') {
+      setPlannedDateDraft(null);
+    }
+    setActiveTab(tab);
+    if (typeof window !== 'undefined') {
+      try {
+        // Use replaceState to NEVER trap the user with endless history entries
+        window.history.replaceState({ gardenModal: true, tab }, '');
+      } catch {}
+    }
+  };
+
+  const handlePlanDateFromShelf = (draft: PlannedDateDraft) => {
+    setPlannedDateDraft(draft);
+    handleSelectTab('time');
+  };
+
+  const handleGoBackToSanctuary = () => {
+    soundEngine.playSparkle();
+    setPlannedDateDraft(null);
+    setActiveTab('garden');
+    if (typeof window !== 'undefined') {
+      try {
+        window.history.replaceState({ gardenModal: true, tab: 'garden' }, '');
+      } catch {}
+    }
   };
 
   const handleRunSecurityAudit = async () => {
@@ -372,15 +398,26 @@ export const OurGardenModal: React.FC<OurGardenModalProps> = ({ isOpen, onClose,
                 onSelectTab={(tab: TabKey) => handleSelectTab(tab)}
                 currentUser={currentUser}
                 onOpenAddStudio={handleOpenQuickAdd}
+                onJumpToHome={handleGoHome}
               />
             )}
 
             {activeTab === 'letters' && <LettersSection />}
             {activeTab === 'sound' && <SoundGardenSection />}
-            {activeTab === 'shelf' && <ExchangeShelfSection />}
-            {activeTab === 'archive' && <LittleArchiveSection />}
+            {activeTab === 'shelf' && <ExchangeShelfSection onPlanDate={handlePlanDateFromShelf} />}
+            {activeTab === 'archive' && (
+              <LittleArchiveSection
+                activeChapterId={activeChapterId}
+                activeChapterLabel={activeChapterLabel}
+              />
+            )}
             {activeTab === 'petals' && <PetalNotesSpace />}
-            {activeTab === 'time' && <OurTimeSection />}
+            {activeTab === 'time' && (
+              <OurTimeSection
+                pendingDraft={plannedDateDraft}
+                onDraftConsumed={() => setPlannedDateDraft(null)}
+              />
+            )}
             {activeTab === 'questions' && <LittleQuestionsSection />}
             {activeTab === 'capsule' && <TimeCapsuleSection />}
             {activeTab === 'moods' && <MoodGardenSection />}
@@ -389,6 +426,7 @@ export const OurGardenModal: React.FC<OurGardenModalProps> = ({ isOpen, onClose,
               <MoreGardenSection
                 currentUser={currentUser}
                 onSelectTab={(tab: TabKey) => handleSelectTab(tab)}
+                onJumpToHome={handleGoHome}
               />
             )}
           </GardenErrorBoundary>

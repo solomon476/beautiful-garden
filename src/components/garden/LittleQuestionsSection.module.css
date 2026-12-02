@@ -510,6 +510,275 @@
   line-height: 1.5;
 }
 
+.waitingChip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(240, 68, 181, 0.16);
+  border: 1px solid rgba(255, 138, 203, 0.4);
+  color: var(--qst-pink-light);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.unlockedChip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.4);
+  color: #a7f3d0;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.partnerWhisperVeilCard {
+  background: rgba(240, 68, 181, 0.08);
+  border-color: rgba(240, 68, 181, 0.3);
+}
+
+.veilHeaderBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--qst-border);
+  color: var(--qst-muted);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+}
+
+.partnerWhisperVeilBox {
+  position: relative;
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: rgba(18, 5, 31, 0.55);
+  border: 1px dashed rgba(255, 138, 203, 0.35);
+  overflow: hidden;
+}
+
+.partnerWhisperBlurredPlaceholder {
+  margin: 0;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-style: italic;
+  font-size: 1rem;
+  color: #ffffff;
+  filter: blur(7px);
+  opacity: 0.35;
+  user-select: none;
+  pointer-events: none;
+}
+
+.partnerWhisperVeilOverlay {
+  position: relative;
+  margin-top: -20px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(31, 15, 53, 0.92);
+  border: 1px solid rgba(255, 138, 203, 0.38);
+  color: var(--qst-pink-light);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+/* ==========================================================================
+   4B. THIS OR THAT? QUICK VIBE CHECK STRIP
+   ========================================================================== */
+
+.vibeCheckPanel {
+  background: var(--qst-glass);
+  border: 1px solid var(--qst-border);
+  border-radius: var(--qst-radius-lg);
+  padding: 24px 28px;
+  box-shadow: var(--qst-shadow);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.vibeHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.vibeHeaderTitle {
+  margin: 0;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vibeHeaderSubtitle {
+  margin: 4px 0 0 0;
+  font-size: 0.85rem;
+  color: var(--qst-muted);
+}
+
+.vibeScorePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(240, 68, 181, 0.14);
+  border: 1px solid rgba(240, 68, 181, 0.35);
+  color: var(--qst-pink-light);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.vibeGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(265px, 1fr));
+  gap: 14px;
+}
+
+.vibeCard {
+  background: var(--qst-surface-card);
+  border: 1px solid var(--qst-border);
+  border-radius: 18px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.vibeCard:hover {
+  border-color: var(--qst-border-hover);
+  background: var(--qst-surface-hover);
+}
+
+.vibeCardTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vibePromptText {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: #ffffff;
+  line-height: 1.35;
+}
+
+.vibeBadgeMatch,
+.vibeBadgeSplit,
+.vibeBadgeHidden,
+.vibeBadgeWaiting,
+.vibeBadgeOpen {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.vibeBadgeMatch {
+  background: rgba(16, 185, 129, 0.18);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  color: #a7f3d0;
+}
+
+.vibeBadgeSplit {
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  color: #fde68a;
+}
+
+.vibeBadgeHidden {
+  background: rgba(240, 68, 181, 0.18);
+  border: 1px solid rgba(255, 138, 203, 0.45);
+  color: var(--qst-pink-light);
+}
+
+.vibeBadgeWaiting {
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(125, 211, 252, 0.35);
+  color: var(--qst-sky-light);
+}
+
+.vibeBadgeOpen {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: var(--qst-muted);
+}
+
+.vibeOptionsStack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vibeOptionBtn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(18, 5, 31, 0.72);
+  border: 1px solid rgba(218, 160, 255, 0.18);
+  color: var(--qst-text);
+  font-size: 0.86rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.vibeOptionBtn:hover:not(:disabled) {
+  border-color: var(--qst-pink-light);
+  background: rgba(240, 68, 181, 0.12);
+}
+
+.vibeOptionBtn:disabled {
+  cursor: default;
+}
+
+.vibeOptionSelected {
+  background: linear-gradient(110deg, rgba(237, 50, 168, 0.28) 0%, rgba(163, 60, 225, 0.28) 100%);
+  border-color: rgba(240, 68, 181, 0.8);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(240, 68, 181, 0.18);
+}
+
+.vibeOptionPartnerTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--qst-sky-light);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 /* Modal for Asking New Custom Question */
 .modalOverlay {
   position: fixed;

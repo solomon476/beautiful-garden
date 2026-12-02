@@ -19,18 +19,21 @@ import type { UserProfile } from '../../types/garden';
 import { UserSwitcher } from './UserSwitcher';
 import type { QuickAddType } from './QuickAddStudioModal';
 import { LoveMilestoneWidget } from './LoveMilestoneWidget';
+import { ChapterUnlockControl } from './ChapterUnlockControl';
 import styles from './GardenDashboardOverview.module.css';
 
 interface GardenDashboardOverviewProps {
   onSelectTab: (tab: any) => void;
   currentUser: UserProfile;
   onOpenAddStudio?: (type: QuickAddType) => void;
+  onJumpToHome?: () => void;
 }
 
 export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = ({
   onSelectTab,
   currentUser,
   onOpenAddStudio,
+  onJumpToHome,
 }) => {
   const [selectedMoodMessage, setSelectedMoodMessage] = useState<string | null>(null);
 
@@ -260,6 +263,9 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
         {/* 2.5 Love Milestone & Next Date Countdown Widget */}
         <LoveMilestoneWidget onSelectTab={onSelectTab} />
 
+        {/* Manual Cloud Story Switch for Chapter 2 */}
+        <ChapterUnlockControl compact onJumpToHome={onJumpToHome} />
+
         {/* 3. Spacious Two-Column Botanical Feature Grid */}
         <div className={styles.mobilePrimaryGrid}>
           {mobilePrimarySpaces.map((space) => {
@@ -422,6 +428,9 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
 
         {/* 1.5 Love Milestone & Next Date Countdown Widget */}
         <LoveMilestoneWidget onSelectTab={onSelectTab} />
+
+        {/* Manual Cloud Story Switch for Chapter 2 */}
+        <ChapterUnlockControl compact onJumpToHome={onJumpToHome} />
 
       {/* ============================================================== */}
       {/* 2. EIGHT MAIN KEEPSAKE FEATURE CARDS (4x2 Balanced Grid)       */}

@@ -1637,11 +1637,15 @@ button:hover { opacity: 0.95; }
   left: 0;
   right: 0;
   z-index: 2000;
-  background: rgba(255, 255, 255, 0.98) !important;
+  background: linear-gradient(
+    180deg,
+    rgba(16, 11, 34, 0.88) 0%,
+    rgba(8, 7, 20, 0.96) 100%
+  ) !important;
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
-  border-top: 1px solid rgba(220, 195, 240, 0.8) !important;
-  box-shadow: 0 -4px 20px rgba(45, 15, 70, 0.12);
+  border-top: 1px solid rgba(244, 114, 182, 0.24) !important;
+  box-shadow: 0 -10px 30px rgba(4, 2, 14, 0.55);
   display: flex;
   align-items: center;
   justify-content: space-around;
@@ -1669,9 +1673,9 @@ button:hover { opacity: 0.95; }
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 3px;
   padding: 4px 2px;
-  color: #6d4b88;
+  color: rgba(203, 213, 225, 0.86);
   font-size: 11px;
   font-weight: 500;
   transition: all 0.2s ease;
@@ -1682,14 +1686,46 @@ button:hover { opacity: 0.95; }
 }
 
 .mobile-bottom-nav-item.active {
-  color: #8b25a8 !important;
-  font-weight: 700 !important;
-  transform: scale(1.04);
+  color: #f9a8d4 !important;
+  font-weight: 600 !important;
+  transform: scale(1.03);
+}
+
+.mobile-bottom-nav-icon-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mobile-bottom-nav-icon {
+  width: 21px;
+  height: 21px;
+}
+
+.mobile-bottom-nav-item.active .mobile-bottom-nav-icon {
+  color: #f472b6;
+}
+
+.mobile-bottom-nav-badge {
+  position: absolute;
+  top: -2px;
+  right: -6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: #f472b6;
+  box-shadow: 0 0 8px rgba(244, 114, 182, 0.95);
+}
+
+.mobile-bottom-nav-label {
+  font-size: 11px;
+  line-height: 1.15;
 }
 
 .mobile-bottom-nav-item svg {
-  width: 22px;
-  height: 22px;
+  width: 21px;
+  height: 21px;
 }
 
 .polaroid-caption {

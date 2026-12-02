@@ -184,3 +184,157 @@ export function prioritizeChapterMemories<T extends ChapterMemoryShape>(
   };
 }
 
+/**
+ * Returns true when an optional chapter schedule string (`YYYY-MM-DD` or ISO timestamp)
+ * has arrived by `referenceDate`. Chapters without `activateAt` are always unlocked.
+ */
+export function isChapterActivated(
+  activateAt?: string,
+  referenceDate: Date = new Date()
+): boolean {
+  if (!activateAt || typeof activateAt !== 'string' || !activateAt.trim()) {
+    return true;
+  }
+
+  const trimmed = activateAt.trim();
+  const dayOnly = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (dayOnly) {
+    const startOfDay = new Date(
+      Number(dayOnly[1]),
+      Number(dayOnly[2]) - 1,
+      Number(dayOnly[3]),
+      0,
+      0,
+      0,
+      0
+    );
+    return referenceDate.getTime() >= startOfDay.getTime();
+  }
+
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) {
+    return false;
+  }
+  return referenceDate.getTime() >= parsed.getTime();
+}
+
+export interface ChapterUnlockRecord {
+  chapterId: string;
+  unlocked: boolean;
+  updatedAt: string;
+  updatedBy: string;
+  updatedByName: string;
+}
+
+/**
+ * Merges cloud and local unlock records per chapter using newest-timestamp-wins
+ * so toggles from either Solomon or Noella never collide across user rows.
+ */
+export function mergeChapterUnlockRecords(
+  records: ChapterUnlockRecord[]
+): Record<string, ChapterUnlockRecord> {
+  const byChapter: Record<string, ChapterUnlockRecord> = {};
+  for (const rec of records) {
+    if (!rec || !rec.chapterId) continue;
+    const prev = byChapter[rec.chapterId];
+    if (!prev) {
+      byChapter[rec.chapterId] = rec;
+      continue;
+    }
+    const prevTs = Date.parse(prev.updatedAt) || 0;
+    const nextTs = Date.parse(rec.updatedAt) || 0;
+    if (nextTs >= prevTs) {
+      byChapter[rec.chapterId] = rec;
+    }
+  }
+  return byChapter;
+}
+
+/**
+ * Filters a list of chapters down to those whose `activateAt` schedule has arrived
+ * and, when `requiresManualUnlock` is true, whose ID is present in `unlockedManualIds`.
+ */
+export function filterUnlockedChapters<
+  T extends { id: string; activateAt?: string; requiresManualUnlock?: boolean }
+>(
+  chapters: T[],
+  referenceDate: Date = new Date(),
+  unlockedManualIds: string[] = []
+): T[] {
+  const unlockedSet = new Set(unlockedManualIds);
+  const visible = chapters.filter(
+    (c) =>
+      isChapterActivated(c.activateAt, referenceDate) &&
+      (!c.requiresManualUnlock || unlockedSet.has(c.id))
+  );
+  return visible.length > 0 ? visible : chapters.slice(0, 1);
+}
+
+export interface ChapterHeroRecord {
+  chapterId: string;
+  photoUrl: string; // Empty string clears override back to chapter default backdrop
+  memoryId?: string;
+  monochrome?: boolean;
+  updatedAt: string;
+  updatedBy: string;
+  updatedByName: string;
+}
+
+export interface ChapterBackdropSpec {
+  url: string;
+  objectPosition?: string;
+  monochrome?: boolean;
+}
+
+/**
+ * Merges cloud and local chapter hero photo overrides using newest-timestamp-wins
+ * per chapter so both phones stay aligned on the latest chosen hero snapshot.
+ */
+export function mergeChapterHeroRecords(
+  records: ChapterHeroRecord[]
+): Record<string, ChapterHeroRecord> {
+  const byChapter: Record<string, ChapterHeroRecord> = {};
+  for (const rec of records) {
+    if (!rec || !rec.chapterId) continue;
+    const prev = byChapter[rec.chapterId];
+    if (!prev) {
+      byChapter[rec.chapterId] = rec;
+      continue;
+    }
+    const prevTs = Date.parse(prev.updatedAt) || 0;
+    const nextTs = Date.parse(rec.updatedAt) || 0;
+    if (nextTs >= prevTs) {
+      byChapter[rec.chapterId] = rec;
+    }
+  }
+  return byChapter;
+}
+
+/**
+ * Resolves the effective hero backdrop for a chapter by checking:
+ *   1. Manual cloud/local override ("Set as Hero")
+ *   2. Optional date-scheduled backdrop override (e.g. holding-hands on Dec 12)
+ *   3. Chapter's default backdrop
+ */
+export function resolveChapterHeroBackdrop(
+  defaultBackdrop: ChapterBackdropSpec | undefined,
+  override?: ChapterHeroRecord | null,
+  scheduledBackdrop?: { activateAt: string; backdrop: ChapterBackdropSpec } | null,
+  referenceDate: Date = new Date()
+): ChapterBackdropSpec | undefined {
+  if (override && typeof override.photoUrl === 'string' && override.photoUrl.trim()) {
+    return {
+      url: override.photoUrl.trim(),
+      objectPosition: 'center center',
+      monochrome: override.monochrome ?? false,
+    };
+  }
+  if (
+    scheduledBackdrop &&
+    isChapterActivated(scheduledBackdrop.activateAt, referenceDate)
+  ) {
+    return scheduledBackdrop.backdrop;
+  }
+  return defaultBackdrop;
+}
+

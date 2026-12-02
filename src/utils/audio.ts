@@ -2,7 +2,15 @@
 // Features "Flying" (Piano & Vocal) by Tom Odell, a gentle synthesized Twilight Music Box lullaby,
 // smooth volume fades, Web Audio chimes, and automatic foreground audio/video ducking.
 
-export type AmbientTrackId = 'piano' | 'vocal' | 'musicbox';
+export type AmbientTrackId = 'piano' | 'vocal' | 'musicbox' | 'chapter';
+
+export interface ChapterMusicConfig {
+  audioUrl: string;
+  label: string;
+  shortLabel?: string;
+  artist: string;
+  icon?: string;
+}
 
 export interface AmbientTrackMeta {
   id: AmbientTrackId;
@@ -39,6 +47,14 @@ export const AMBIENT_TRACKS: Record<AmbientTrackId, AmbientTrackMeta> = {
     artist: 'Twilight Celesta',
     description: 'Soft warm keepsake chimes',
     icon: '✨',
+  },
+  chapter: {
+    id: 'chapter',
+    label: 'Chapter Track',
+    shortLabel: 'Chapter',
+    artist: 'Soundtrack',
+    description: 'Chapter soundtrack',
+    icon: '🎶',
   },
 };
 
@@ -80,18 +96,33 @@ export class AmbientSoundEngine {
   private musicBoxStep: number = 0;
   private activeForegroundSources: Set<string> = new Set();
   private pausedByForeground: boolean = false;
+  private chapterMusic: ChapterMusicConfig | null = null;
 
   private audioUrls: Record<'piano' | 'vocal', string> = {
     piano: '/assets/music.mp3',
     vocal: '/assets/tom_odell_flying_vocal.mp3',
   };
 
+  private getAudioUrlForTrack(track: AmbientTrackId): string | null {
+    if (track === 'chapter') {
+      return this.chapterMusic?.audioUrl || null;
+    }
+    if (track === 'piano' || track === 'vocal') {
+      return this.audioUrls[track];
+    }
+    return null;
+  }
+
+  public getAvailableTrackOrder(): AmbientTrackId[] {
+    return this.chapterMusic ? ['chapter', ...AMBIENT_TRACK_ORDER] : AMBIENT_TRACK_ORDER;
+  }
+
   constructor() {
     if (typeof window !== 'undefined' && typeof Audio !== 'undefined') {
       try {
         this.customAudio = new Audio(this.audioUrls.piano);
         this.customAudio.loop = true;
-        this.customAudio.preload = 'none';
+        this.customAudio.preload = 'metadata';
         this.customAudio.volume = 0;
       } catch {
         this.customAudio = null;
@@ -275,7 +306,11 @@ export class AmbientSoundEngine {
     }
 
     this.stopMusicBoxLoop();
-    const audioUrl = this.audioUrls[this.currentTrack];
+    const audioUrl = this.getAudioUrlForTrack(this.currentTrack);
+    if (!audioUrl) {
+      this.startMusicBoxLoop();
+      return true;
+    }
     if (!this.customAudio && typeof window !== 'undefined' && typeof Audio !== 'undefined') {
       this.customAudio = new Audio(audioUrl);
       this.customAudio.loop = true;
@@ -340,39 +375,88 @@ export class AmbientSoundEngine {
   }
 
   public setTrack(track: AmbientTrackId) {
-    this.currentTrack = track;
+    const resolvedTrack: AmbientTrackId =
+      track === 'chapter' && !this.chapterMusic ? 'piano' : track;
+    this.currentTrack = resolvedTrack;
     this.notifyTrack();
     const shouldPlay = this.isPlaying && !this.pausedByForeground && this.activeForegroundSources.size === 0;
 
     this.stopMusicBoxLoop();
+    const audioUrl = this.getAudioUrlForTrack(resolvedTrack);
     if (this.customAudio) {
       this.clearFadeTimer();
       this.customAudio.pause();
-      if (track === 'piano' || track === 'vocal') {
-        this.customAudio.src = this.audioUrls[track];
-        this.customAudio.load();
+      if (audioUrl) {
+        const needsSrcUpdate = !this.customAudio.src || !this.customAudio.src.endsWith(audioUrl);
+        if (needsSrcUpdate) {
+          this.customAudio.src = audioUrl;
+          this.customAudio.load();
+        }
       }
     }
 
     if (shouldPlay) {
-      if (track === 'musicbox') {
+      if (resolvedTrack === 'musicbox' || !audioUrl) {
         this.musicBoxStep = 0;
         this.startMusicBoxLoop();
       } else if (this.customAudio) {
-        this.customAudio.volume = 0;
-        this.customAudio
+        const audioEl = this.customAudio;
+        audioEl.volume = 0.08;
+        audioEl
           .play()
           .then(() => {
-            this.fadeAudioTo(TARGET_AMBIENT_VOLUME, 750);
+            this.fadeAudioTo(TARGET_AMBIENT_VOLUME, 650);
           })
-          .catch(() => {});
+          .catch(() => {
+            audioEl.addEventListener(
+              'canplay',
+              () => {
+                if (this.isPlaying && this.currentTrack === resolvedTrack && !this.pausedByForeground) {
+                  audioEl
+                    .play()
+                    .then(() => {
+                      this.fadeAudioTo(TARGET_AMBIENT_VOLUME, 650);
+                    })
+                    .catch(() => {});
+                }
+              },
+              { once: true }
+            );
+          });
       }
     }
   }
 
+  public setChapterMusic(
+    config: ChapterMusicConfig | null,
+    fallbackTrack: AmbientTrackId = 'piano',
+    applyRecommendedFallback: boolean = false
+  ) {
+    const prevUrl = this.chapterMusic?.audioUrl || null;
+    const nextUrl = config?.audioUrl?.trim() ? config.audioUrl.trim() : null;
+    this.chapterMusic = nextUrl && config ? { ...config, audioUrl: nextUrl } : null;
+
+    if (this.chapterMusic) {
+      if (prevUrl !== nextUrl || this.currentTrack !== 'chapter') {
+        this.setTrack('chapter');
+      } else {
+        this.notifyTrack();
+      }
+      return;
+    }
+
+    const nextFallback = fallbackTrack === 'chapter' ? 'piano' : fallbackTrack;
+    if (this.currentTrack === 'chapter' || (applyRecommendedFallback && this.currentTrack !== nextFallback)) {
+      this.setTrack(nextFallback);
+    } else {
+      this.notifyTrack();
+    }
+  }
+
   public cycleTrack(): AmbientTrackId {
-    const idx = AMBIENT_TRACK_ORDER.indexOf(this.currentTrack);
-    const next = AMBIENT_TRACK_ORDER[(idx + 1) % AMBIENT_TRACK_ORDER.length];
+    const order = this.getAvailableTrackOrder();
+    const idx = order.indexOf(this.currentTrack);
+    const next = order[(idx + 1) % order.length];
     this.setTrack(next);
     return next;
   }
@@ -381,8 +465,22 @@ export class AmbientSoundEngine {
     return this.currentTrack;
   }
 
+  public getTrackMeta(trackId: AmbientTrackId = this.currentTrack): AmbientTrackMeta {
+    if (trackId === 'chapter' && this.chapterMusic) {
+      return {
+        id: 'chapter',
+        label: this.chapterMusic.label,
+        shortLabel: this.chapterMusic.shortLabel || this.chapterMusic.label,
+        artist: this.chapterMusic.artist,
+        description: 'Chapter soundtrack',
+        icon: this.chapterMusic.icon || '🎶',
+      };
+    }
+    return AMBIENT_TRACKS[trackId] || AMBIENT_TRACKS.piano;
+  }
+
   public getCurrentTrackMeta(): AmbientTrackMeta {
-    return AMBIENT_TRACKS[this.currentTrack];
+    return this.getTrackMeta(this.currentTrack);
   }
 
   public getIsPlaying(): boolean {

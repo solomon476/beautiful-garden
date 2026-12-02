@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { Volume2, VolumeX, Heart, Disc3, Sparkles } from 'lucide-react';
 import {
   soundEngine,
-  AMBIENT_TRACKS,
   type AmbientTrackId,
 } from '../utils/audio';
 import { notificationService } from '../services/notificationService';
@@ -73,9 +72,12 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({
     e.stopPropagation();
     const nextTrack = soundEngine.cycleTrack();
     setTrack(nextTrack);
+    if (!soundEngine.getIsPlaying()) {
+      void soundEngine.start();
+    }
   };
 
-  const trackMeta = AMBIENT_TRACKS[track];
+  const trackMeta = soundEngine.getTrackMeta(track);
 
   const navItems = [
     { id: 'timing', label: 'Timing' },
@@ -99,7 +101,7 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({
             <Heart className="w-4 h-4 fill-white" />
           </div>
           <span className={styles.brandTitle}>
-            <span>Perfect Time</span>
+            <span className={styles.brandTitleText}>Perfect Time</span>
             <span className={styles.brandTulip} aria-hidden="true">🌷</span>
           </span>
         </button>
@@ -141,7 +143,7 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({
             aria-label="Open Our Garden"
           >
             <Sparkles className="w-3 h-3 text-pink-300 shrink-0" />
-            <span>Garden 🌿</span>
+            <span>Garden</span>
             {unreadCount > 0 && <span className={styles.unreadDot} />}
           </button>
 
@@ -160,7 +162,10 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({
               <>
                 <Volume2 className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                 <span className={styles.soundLabel}>
-                  {trackMeta.label} {trackMeta.icon}
+                  <span className={styles.soundLabelFull}>
+                    {trackMeta.label} {trackMeta.icon}
+                  </span>
+                  <span className={styles.soundLabelCompact}>On</span>
                 </span>
                 <span className={styles.eqBars} aria-hidden="true">
                   <span className={styles.eqBar} style={{ animationDelay: '0s' }} />
@@ -171,7 +176,10 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({
             ) : (
               <>
                 <VolumeX className="w-3.5 h-3.5 shrink-0" />
-                <span className={styles.soundLabel}>Play {trackMeta.shortLabel}</span>
+                <span className={styles.soundLabel}>
+                  <span className={styles.soundLabelFull}>Play {trackMeta.shortLabel}</span>
+                  <span className={styles.soundLabelCompact}>Play</span>
+                </span>
               </>
             )}
           </button>

@@ -7,7 +7,6 @@ import {
 } from '../data/chapters';
 import {
   soundEngine,
-  AMBIENT_TRACKS,
   type AmbientTrackId,
 } from '../utils/audio';
 import { hangoutService } from '../services/gardenService';
@@ -158,12 +157,33 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
     onOpenOurGarden?.();
   };
 
-  const trackMeta = AMBIENT_TRACKS[track];
+  const trackMeta = soundEngine.getTrackMeta(track);
+  const backdropPhoto = chapter.welcome.backdropPhoto;
+  const isVelvetTheme = chapter.accentTheme === 'velvet-date';
 
   return (
     <section id="welcome" className={styles.section}>
       <div className={styles.container}>
-        <div className={styles.sanctuaryStage}>
+        <div
+          className={`${styles.sanctuaryStage} ${
+            isVelvetTheme ? styles.themeVelvetDate : ''
+          }`}
+        >
+          {backdropPhoto && (
+            <div className={styles.heroBackdropLayer} aria-hidden="true">
+              <img
+                src={backdropPhoto.url}
+                alt=""
+                className={`${styles.heroBackdropImg} ${
+                  backdropPhoto.monochrome !== false
+                    ? styles.heroBackdropMonochrome
+                    : styles.heroBackdropSoft
+                }`}
+                style={{ objectPosition: backdropPhoto.objectPosition || 'center center' }}
+              />
+              <div className={styles.heroBackdropVignette} />
+            </div>
+          )}
           <div className={styles.topHalo} aria-hidden="true" />
           <CornerVineFlourish className={styles.cornerFlourishTopLeft} />
           <CornerVineFlourish className={styles.cornerFlourishBottomRight} />

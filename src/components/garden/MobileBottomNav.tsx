@@ -1,24 +1,48 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Home,
   Sparkles,
   Music2,
-  BookOpen,
+  Camera,
   Heart,
 } from 'lucide-react';
 import { soundEngine } from '../../utils/audio';
+import { notificationService } from '../../services/notificationService';
+import { authService } from '../../services/gardenService';
 
 interface MobileBottomNavProps {
   currentView: 'home' | 'garden' | 'music' | 'archive' | 'more' | string;
   onNavigate: (target: 'home' | 'garden' | 'music' | 'archive' | 'more' | string) => void;
   isGardenOpen: boolean;
+  unreadCount?: number;
 }
 
 export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   currentView,
   onNavigate,
   isGardenOpen,
+  unreadCount: controlledUnreadCount,
 }) => {
+  const [liveUnreadCount, setLiveUnreadCount] = useState<number>(() =>
+    notificationService.getUnreadCount(authService.getCurrentUser().id)
+  );
+
+  useEffect(() => {
+    if (controlledUnreadCount !== undefined) return;
+    const refresh = () => {
+      setLiveUnreadCount(notificationService.getUnreadCount(authService.getCurrentUser().id));
+    };
+    refresh();
+    const unsubNotif = notificationService.subscribe(refresh);
+    const unsubUser = authService.subscribeUser(refresh);
+    return () => {
+      unsubNotif();
+      unsubUser();
+    };
+  }, [controlledUnreadCount]);
+
+  const unreadCount = controlledUnreadCount ?? liveUnreadCount;
+
   const handleNavClick = (target: 'home' | 'garden' | 'music' | 'archive' | 'more') => {
     soundEngine.playSparkle();
     onNavigate(target);
@@ -26,37 +50,42 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
   const navItems = [
     {
-      id: 'home',
+      id: 'home' as const,
       label: 'Home',
       icon: Home,
       isActive: !isGardenOpen && (currentView === 'home' || currentView === 'welcome' || !currentView),
+      hasUnread: false,
     },
     {
-      id: 'garden',
+      id: 'archive' as const,
+      label: 'Moments',
+      icon: Camera,
+      isActive: isGardenOpen ? currentView === 'archive' : currentView === 'memories',
+      hasUnread: false,
+    },
+    {
+      id: 'garden' as const,
       label: 'Our Garden',
       icon: Sparkles,
       isActive: isGardenOpen && (currentView === 'garden' || currentView === 'overview'),
+      hasUnread: unreadCount > 0,
     },
     {
-      id: 'music',
+      id: 'music' as const,
       label: 'Music',
       icon: Music2,
       isActive: isGardenOpen && currentView === 'sound',
+      hasUnread: false,
     },
     {
-      id: 'archive',
-      label: 'Archive',
-      icon: BookOpen,
-      isActive: isGardenOpen ? currentView === 'archive' : currentView === 'memories',
-    },
-    {
-      id: 'more',
+      id: 'more' as const,
       label: 'More',
       icon: Heart,
       isActive:
         isGardenOpen &&
         (currentView === 'more' ||
           ['letters', 'petals', 'shelf', 'capsule', 'world', 'time', 'questions', 'moods', 'security'].includes(currentView)),
+      hasUnread: false,
     },
   ];
 
@@ -74,25 +103,23 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           <button
             key={item.id}
             type="button"
-            onClick={() => handleNavClick(item.id as any)}
+            onClick={() => handleNavClick(item.id)}
             className={`mobile-bottom-nav-item ${isActive ? 'active' : ''}`}
             aria-current={isActive ? 'page' : undefined}
           >
-            <div className="relative">
+            <div className="mobile-bottom-nav-icon-wrap">
               <Icon
-                className={`w-5 h-5 ${isActive ? 'stroke-[2.2] text-[#8b25a8]' : 'text-[#65487d]'
-                  }`}
+                className="mobile-bottom-nav-icon"
+                strokeWidth={isActive ? 2.2 : 1.85}
               />
-              {isActive && (
-                <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-[#8b25a8]" />
+              {item.hasUnread && (
+                <span
+                  aria-label={`${unreadCount} unread updates`}
+                  className="mobile-bottom-nav-badge"
+                />
               )}
             </div>
-            <span
-              className={`text-[10px] font-sans ${isActive ? 'font-bold text-[#8b25a8]' : 'text-[#65487d]'
-                }`}
-            >
-              {item.label}
-            </span>
+            <span className="mobile-bottom-nav-label">{item.label}</span>
           </button>
         );
       })}

@@ -38,6 +38,16 @@ export const SPECIAL_CELEBRATIONS: SpecialCelebration[] = [
     badgeColor: 'border-purple-400/50 text-purple-200 bg-purple-500/20',
   },
   {
+    id: 'december-12',
+    title: 'December 12th ✨',
+    subtitle: 'Here for good energy, easy laughs, and whatever today brings ✨',
+    emoji: '✨',
+    month: 11, // December
+    day: 12,
+    person: 'both',
+    badgeColor: 'border-pink-400/50 text-pink-200 bg-pink-500/20',
+  },
+  {
     id: 'christmas',
     title: "Christmas Magic 🎄",
     subtitle: "Cozy holiday hugs, laughter, and winter warmth ❄️",

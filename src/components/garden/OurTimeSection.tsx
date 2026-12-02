@@ -58,7 +58,23 @@ const STATUS_MAP: Record<HangoutStatus, { label: string; icon: string; badge: st
   },
 };
 
-export const OurTimeSection: React.FC = () => {
+export interface PlannedDateDraft {
+  id: string;
+  title: string;
+  description?: string;
+  location?: string;
+  sourceLabel?: string;
+}
+
+interface OurTimeSectionProps {
+  pendingDraft?: PlannedDateDraft | null;
+  onDraftConsumed?: () => void;
+}
+
+export const OurTimeSection: React.FC<OurTimeSectionProps> = ({
+  pendingDraft = null,
+  onDraftConsumed,
+}) => {
   const [plans, setPlans] = useState<HangoutEntry[]>(() => hangoutService.getCachedHangouts());
   const [, setLoading] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<UserProfile>(authService.getCurrentUser());
@@ -67,15 +83,18 @@ export const OurTimeSection: React.FC = () => {
   const [activeFilter, setActiveFilter] = useState<'all' | HangoutStatus>('all');
 
   // Modal states
-  const [isAdding, setIsAdding] = useState<boolean>(false);
+  const [isAdding, setIsAdding] = useState<boolean>(() => Boolean(pendingDraft));
   const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
   const [selectedPlan, setSelectedPlan] = useState<HangoutEntry | null>(null);
+  const [draftSourceLabel, setDraftSourceLabel] = useState<string | null>(
+    () => pendingDraft?.sourceLabel || null
+  );
 
   // Form
-  const [title, setTitle] = useState<string>('');
-  const [description, setDescription] = useState<string>('');
+  const [title, setTitle] = useState<string>(() => pendingDraft?.title || '');
+  const [description, setDescription] = useState<string>(() => pendingDraft?.description || '');
   const [proposedDate, setProposedDate] = useState<string>('');
-  const [location, setLocation] = useState<string>('');
+  const [location, setLocation] = useState<string>(() => pendingDraft?.location || '');
   const [reminderEnabled, setReminderEnabled] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [now, setNow] = useState<Date>(() => new Date());
@@ -107,15 +126,25 @@ export const OurTimeSection: React.FC = () => {
     return unsubscribe;
   }, []);
 
+  const handleCloseFormModal = () => {
+    setIsAdding(false);
+    setEditingPlanId(null);
+    setDraftSourceLabel(null);
+    setErrorMsg(null);
+    onDraftConsumed?.();
+  };
+
   const handleOpenAdd = () => {
     soundEngine.playSparkle();
     setEditingPlanId(null);
+    setDraftSourceLabel(null);
     setTitle('');
     setDescription('');
     setProposedDate('');
     setLocation('');
     setReminderEnabled(true);
     setErrorMsg(null);
+    onDraftConsumed?.();
     setIsAdding(true);
   };
 
@@ -124,12 +153,14 @@ export const OurTimeSection: React.FC = () => {
   const handlePlanCelebration = (c: UpcomingCelebration) => {
     soundEngine.playSparkle();
     setEditingPlanId(null);
+    setDraftSourceLabel(null);
     setTitle(`${c.title} Date 🌹`);
     setDescription(`Special celebration for ${c.title}! ${c.subtitle}`);
     setProposedDate(`${c.formattedDate}, ${c.targetDate.getFullYear()} 6:00 PM`);
     setLocation('');
     setReminderEnabled(true);
     setErrorMsg(null);
+    onDraftConsumed?.();
     setIsAdding(true);
   };
 
@@ -190,6 +221,8 @@ export const OurTimeSection: React.FC = () => {
 
       soundEngine.playChime(587.33, 1.2, 0.08);
       setIsAdding(false);
+      setDraftSourceLabel(null);
+      onDraftConsumed?.();
       await loadPlans();
       window.dispatchEvent(new Event('garden-hangouts-updated'));
     } catch (err: any) {
@@ -834,7 +867,7 @@ export const OurTimeSection: React.FC = () => {
       {isAdding && (
         <div
           className={styles.modalBackdrop}
-          onClick={() => setIsAdding(false)}
+          onClick={handleCloseFormModal}
         >
           <div
             className={styles.modalCard}
@@ -857,13 +890,17 @@ export const OurTimeSection: React.FC = () => {
                     {editingPlanId ? 'Edit Date Idea' : 'Plan an Adventure or Date'}
                   </h4>
                   <p style={{ fontSize: '11px', fontFamily: 'ui-monospace, monospace', textTransform: 'uppercase', color: 'var(--tim-teal-light)', opacity: 0.8, margin: '2px 0 0 0' }}>
-                    {editingPlanId ? 'Editable within your 30-minute window' : 'Suggest a cozy date, dinner, or road trip'}
+                    {editingPlanId
+                      ? 'Editable within your 30-minute window'
+                      : draftSourceLabel
+                        ? `Pre-filled from ${draftSourceLabel} ✨`
+                        : 'Suggest a cozy date, dinner, or road trip'}
                   </p>
                 </div>
               </div>
               <button
                 type="button"
-                onClick={() => setIsAdding(false)}
+                onClick={handleCloseFormModal}
                 className={styles.modalCloseBtn}
                 aria-label="Cancel"
               >
@@ -989,7 +1026,7 @@ export const OurTimeSection: React.FC = () => {
               <div className={styles.formFooter}>
                 <button
                   type="button"
-                  onClick={() => setIsAdding(false)}
+                  onClick={handleCloseFormModal}
                   className={styles.cancelBtn}
                 >
                   Cancel

@@ -541,6 +541,29 @@
   filter: brightness(1.1);
 }
 
+.planLinkUpBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: var(--shf-radius-pill);
+  background: rgba(20, 184, 166, 0.16);
+  border: 1px solid rgba(45, 212, 191, 0.42);
+  color: #99f6e4;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 180ms ease;
+  white-space: nowrap;
+}
+
+.planLinkUpBtn:hover {
+  transform: translateY(-1.5px);
+  background: rgba(20, 184, 166, 0.3);
+  border-color: rgba(94, 234, 212, 0.72);
+  color: #ffffff;
+}
+
 /* Empty State Card */
 .emptyStateCard {
   background: linear-gradient(150deg, #24140c 0%, #120804 100%);

@@ -9,6 +9,8 @@ import {
   Lock,
   Globe2,
   Trash2,
+  Check,
+  Zap,
 } from 'lucide-react';
 import {
   questionsService,
@@ -29,6 +31,46 @@ interface CustomPrompt {
   author?: string;
   date?: string;
 }
+
+interface QuickVibeItem {
+  id: string;
+  prompt: string;
+  optionA: string;
+  optionB: string;
+}
+
+const QUICK_VIBE_CHECKS: QuickVibeItem[] = [
+  {
+    id: 'vibe-linkup-time',
+    prompt: 'Ideal link-up energy?',
+    optionA: 'Daytime coffee & walk ☕',
+    optionB: 'Late-night drive & views 🌙',
+  },
+  {
+    id: 'vibe-food-move',
+    prompt: 'Date food move?',
+    optionA: 'Sit-down spot & talk 🍽️',
+    optionB: 'Street bites & exploring 🌮',
+  },
+  {
+    id: 'vibe-weekend-pace',
+    prompt: 'Best kind of weekend?',
+    optionA: 'Spontaneous last-minute plan ⚡',
+    optionB: 'Locked in ahead of time 📅',
+  },
+  {
+    id: 'vibe-night-in',
+    prompt: 'Chilling indoors?',
+    optionA: 'Movie queue + snacks 🍿',
+    optionB: 'Music, games & talking 🎧',
+  },
+  {
+    id: 'vibe-music-aux',
+    prompt: 'Aux duty on the way there?',
+    optionA: 'Old-school R&B & throwbacks 🎶',
+    optionB: 'Current favourites on shuffle 🔥',
+  },
+];
 
 export const LittleQuestionsSection: React.FC = () => {
   const [prompts, setPrompts] = useState<CustomPrompt[]>([
@@ -57,14 +99,20 @@ export const LittleQuestionsSection: React.FC = () => {
   const [isAskingOpen, setIsAskingOpen] = useState<boolean>(false);
   const [newQuestionText, setNewQuestionText] = useState<string>('');
   const [saveSuccess, setSaveSuccess] = useState<boolean>(false);
+  const [savingVibeId, setSavingVibeId] = useState<string | null>(null);
 
   const partner = authService.getPartner();
   const currentPrompt = prompts[activePromptIndex] || prompts[0];
 
+  const refreshResponsesOnly = async (): Promise<QuestionResponseEntry[]> => {
+    const list = await questionsService.getResponses();
+    setResponses(list);
+    return list;
+  };
+
   const loadData = async () => {
     try {
-      const list = await questionsService.getResponses();
-      setResponses(list);
+      const list = await refreshResponsesOnly();
 
       // Check if user already answered current prompt
       const existing = list.find(
@@ -156,9 +204,60 @@ export const LittleQuestionsSection: React.FC = () => {
     }
   };
 
-  // Get partner's answer if shared
+  // Get partner's answer if shared (blind veil until user saves their own response)
   const partnerResponse = responses.find(
     (r) => r.questionId === currentPrompt.id && r.userId !== currentUser.id && r.isShared
+  );
+  const canRevealPartnerAnswer = Boolean(myExistingResponse);
+
+  const handleSelectVibeChoice = async (item: QuickVibeItem, choice: string) => {
+    const existingMine = responses.find(
+      (r) => r.questionId === item.id && r.userId === currentUser.id
+    );
+    if (existingMine) {
+      const lock = getKeepsakeLockStatus({
+        id: existingMine.id,
+        createdAt: existingMine.createdAt,
+        isShared: true,
+      });
+      if (lock.isLocked) {
+        return;
+      }
+      if (existingMine.answer === choice) {
+        return;
+      }
+    }
+
+    setSavingVibeId(item.id);
+    try {
+      await questionsService.saveResponse(item.id, choice, true);
+      soundEngine.playChime(659.25, 0.9, 0.06);
+      await refreshResponsesOnly();
+    } catch (err: any) {
+      window.alert(err?.message || 'Could not save quick pick.');
+    } finally {
+      setSavingVibeId(null);
+    }
+  };
+
+  const vibeStats = QUICK_VIBE_CHECKS.reduce(
+    (acc, item) => {
+      const mine = responses.find(
+        (r) => r.questionId === item.id && r.userId === currentUser.id
+      );
+      const theirs = responses.find(
+        (r) => r.questionId === item.id && r.userId !== currentUser.id && r.isShared
+      );
+      if (mine) acc.myCount += 1;
+      if (mine && theirs) {
+        acc.bothCount += 1;
+        if (mine.answer === theirs.answer) {
+          acc.matchCount += 1;
+        }
+      }
+      return acc;
+    },
+    { myCount: 0, bothCount: 0, matchCount: 0 }
   );
 
   return (
@@ -217,6 +316,16 @@ export const LittleQuestionsSection: React.FC = () => {
                 <span className={styles.questionCategoryBadge}>
                   {currentPrompt.category}
                 </span>
+                {partnerResponse && !canRevealPartnerAnswer && (
+                  <span className={styles.waitingChip}>
+                    🤫 {partner.displayName} answered
+                  </span>
+                )}
+                {partnerResponse && canRevealPartnerAnswer && (
+                  <span className={styles.unlockedChip}>
+                    ✨ Both answered
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -229,7 +338,13 @@ export const LittleQuestionsSection: React.FC = () => {
             }}
             className={styles.viewAnswersBtn}
           >
-            <span>{isAnsweringOpen ? 'Hide Answers' : 'View Answers'}</span>
+            <span>
+              {isAnsweringOpen
+                ? 'Hide Answers'
+                : partnerResponse && !canRevealPartnerAnswer
+                  ? 'Answer & Reveal ✨'
+                  : 'View Answers'}
+            </span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
@@ -284,25 +399,51 @@ export const LittleQuestionsSection: React.FC = () => {
               </button>
             </div>
 
-            {/* Partner's answer if available */}
+            {/* Partner's answer if available (Blind Reveal until user answers first) */}
             {partnerResponse && (
-              <div className={styles.partnerWhisperCard}>
-                <div className={styles.partnerWhisperHeader} style={{ justifyContent: 'space-between' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <MessageCircle className="w-4 h-4" />
-                    <span>{partner.displayName}'s Shared Response</span>
+              canRevealPartnerAnswer ? (
+                <div className={styles.partnerWhisperCard}>
+                  <div className={styles.partnerWhisperHeader} style={{ justifyContent: 'space-between' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <MessageCircle className="w-4 h-4" />
+                      <span>{partner.displayName}'s Shared Response</span>
+                    </div>
+                    <GardenHeartButton
+                      kind="question"
+                      itemId={partnerResponse.id || `${currentPrompt.id}-resp`}
+                      title={partnerResponse.answer.slice(0, 35)}
+                      targetTab="questions"
+                    />
                   </div>
-                  <GardenHeartButton
-                    kind="question"
-                    itemId={partnerResponse.id || `${currentPrompt.id}-resp`}
-                    title={partnerResponse.answer.slice(0, 35)}
-                    targetTab="questions"
-                  />
+                  <p className={styles.partnerWhisperText}>
+                    “{partnerResponse.answer}”
+                  </p>
                 </div>
-                <p className={styles.partnerWhisperText}>
-                  “{partnerResponse.answer}”
-                </p>
-              </div>
+              ) : (
+                <div className={`${styles.partnerWhisperCard} ${styles.partnerWhisperVeilCard}`}>
+                  <div className={styles.partnerWhisperHeader} style={{ justifyContent: 'space-between' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <MessageCircle className="w-4 h-4" />
+                      <span>{partner.displayName}'s Answer Is Ready</span>
+                    </div>
+                    <span className={styles.veilHeaderBadge}>
+                      <Lock className="w-3 h-3" />
+                      <span>Blind Reveal</span>
+                    </span>
+                  </div>
+                  <div className={styles.partnerWhisperVeilBox}>
+                    <p className={styles.partnerWhisperBlurredPlaceholder} aria-hidden="true">
+                      “Saved right here until you drop your honest thought first...”
+                    </p>
+                    <div className={styles.partnerWhisperVeilOverlay}>
+                      <Lock className="w-4 h-4" style={{ flexShrink: 0 }} />
+                      <span>
+                        Save your own answer below to reveal what {partner.displayName} said 👀
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )
             )}
 
             {/* User's Answer Form */}
@@ -414,6 +555,97 @@ export const LittleQuestionsSection: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* 4B. Quick "This or That?" Vibe Check Strip */}
+      <section className={styles.vibeCheckPanel}>
+        <div className={styles.vibeHeader}>
+          <div>
+            <h3 className={styles.vibeHeaderTitle}>
+              <Zap className="w-4 h-4 text-pink-400" />
+              <span>This or That?</span>
+            </h3>
+            <p className={styles.vibeHeaderSubtitle}>
+              Quick-tap your vibe — {partner.displayName}&apos;s pick reveals once you choose yours.
+            </p>
+          </div>
+          <span className={styles.vibeScorePill}>
+            {vibeStats.bothCount > 0
+              ? `${vibeStats.matchCount}/${vibeStats.bothCount} Aligned ✨`
+              : `${vibeStats.myCount}/${QUICK_VIBE_CHECKS.length} Picked`}
+          </span>
+        </div>
+
+        <div className={styles.vibeGrid}>
+          {QUICK_VIBE_CHECKS.map((item) => {
+            const mine = responses.find(
+              (r) => r.questionId === item.id && r.userId === currentUser.id
+            );
+            const theirs = responses.find(
+              (r) => r.questionId === item.id && r.userId !== currentUser.id && r.isShared
+            );
+            const isLocked = mine
+              ? getKeepsakeLockStatus({
+                  id: mine.id,
+                  createdAt: mine.createdAt,
+                  isShared: true,
+                }).isLocked
+              : false;
+            const revealTheirs = Boolean(mine && theirs);
+            const isMatch = revealTheirs && mine!.answer === theirs!.answer;
+
+            return (
+              <div key={item.id} className={styles.vibeCard}>
+                <div className={styles.vibeCardTop}>
+                  <p className={styles.vibePromptText}>{item.prompt}</p>
+                  {revealTheirs ? (
+                    <span className={isMatch ? styles.vibeBadgeMatch : styles.vibeBadgeSplit}>
+                      {isMatch ? 'Aligned ✓' : 'Split 😂'}
+                    </span>
+                  ) : theirs ? (
+                    <span className={styles.vibeBadgeHidden}>
+                      🤫 {partner.displayName} picked
+                    </span>
+                  ) : mine ? (
+                    <span className={styles.vibeBadgeWaiting}>
+                      Waiting on {partner.displayName}
+                    </span>
+                  ) : (
+                    <span className={styles.vibeBadgeOpen}>Tap 1</span>
+                  )}
+                </div>
+
+                <div className={styles.vibeOptionsStack}>
+                  {[item.optionA, item.optionB].map((option) => {
+                    const isMine = mine?.answer === option;
+                    const isTheirs = revealTheirs && theirs?.answer === option;
+                    const busy = savingVibeId === item.id;
+                    return (
+                      <button
+                        key={option}
+                        type="button"
+                        disabled={busy || isLocked}
+                        onClick={() => handleSelectVibeChoice(item, option)}
+                        className={`${styles.vibeOptionBtn} ${isMine ? styles.vibeOptionSelected : ''}`}
+                        title={isLocked ? 'Pick saved & locked after 30 minutes' : 'Tap to pick this vibe'}
+                      >
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+                          {isMine && <Check className="w-3.5 h-3.5" style={{ flexShrink: 0 }} />}
+                          <span>{option}</span>
+                        </span>
+                        {isTheirs && (
+                          <span className={styles.vibeOptionPartnerTag}>
+                            {partner.displayName}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
       {/* 5. Modal for Asking New Custom Question */}
       {isAskingOpen && (

@@ -33,7 +33,7 @@ export const ChapterSelectorStrip: React.FC<ChapterSelectorStripProps> = ({
       </span>
       {chapters.map((ch) => {
         const isSelected = ch.id === selectedChapterId;
-        const isCurrentSpotlight = ch.id === ACTIVE_CHAPTER_ID;
+        const isCurrentSpotlight = ch.id === (chapters[0]?.id ?? ACTIVE_CHAPTER_ID);
         return (
           <button
             key={ch.id}

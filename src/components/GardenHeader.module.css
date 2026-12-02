@@ -46,13 +46,14 @@
 .brandBtn {
   display: inline-flex;
   align-items: center;
-  gap: 0.38rem;
+  gap: 0.35rem;
   text-align: left;
   background: transparent;
   border: 0;
   cursor: pointer;
   flex-shrink: 1;
   min-width: 0;
+  overflow: hidden;
   white-space: nowrap;
   padding: 0.05rem 0.1rem;
   transition: transform 0.2s ease;
@@ -67,8 +68,8 @@
 }
 
 .brandIcon {
-  width: 1.65rem;
-  height: 1.65rem;
+  width: 1.55rem;
+  height: 1.55rem;
   border-radius: 9999px;
   background: linear-gradient(135deg, #ec4899 0%, #fb7185 60%, #fbbf24 100%);
   display: flex;
@@ -88,7 +89,7 @@
 }
 
 .brandTitle {
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   font-weight: 600;
   letter-spacing: 0.01em;
   color: #fce7f3;
@@ -96,6 +97,14 @@
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.brandTitleText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @media (min-width: 640px) {
@@ -219,10 +228,12 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  padding: 0.34rem 0.56rem;
+  justify-content: center;
+  height: 29px;
+  gap: 0.22rem;
+  padding: 0 0.52rem;
   border-radius: 9999px;
-  font-size: 0.68rem;
+  font-size: 0.67rem;
   font-weight: 600;
   white-space: nowrap;
   flex-shrink: 0;
@@ -246,14 +257,16 @@
 .soundToggleBtn {
   display: inline-flex;
   align-items: center;
-  gap: 0.32rem;
-  padding: 0.36rem 0.56rem;
+  justify-content: center;
+  height: 29px;
+  gap: 0.24rem;
+  padding: 0 0.52rem;
   border-radius: 9999px;
-  font-size: 0.68rem;
+  font-size: 0.67rem;
   font-weight: 500;
   white-space: nowrap;
   flex-shrink: 0;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(255, 255, 255, 0.06);
   color: #cbd5e1;
   cursor: pointer;
@@ -262,9 +275,10 @@
 
 @media (min-width: 640px) {
   .soundToggleBtn {
+    height: 32px;
     gap: 0.38rem;
-    padding: 0.38rem 0.68rem;
-    font-size: 0.7rem;
+    padding: 0 0.72rem;
+    font-size: 0.72rem;
   }
 }
 
@@ -286,21 +300,39 @@
 }
 
 .soundLabel {
-  display: none;
+  display: inline-flex;
+  align-items: center;
   white-space: nowrap;
 }
 
-@media (min-width: 480px) {
-  .soundLabel {
+.soundLabelFull {
+  display: none;
+}
+
+.soundLabelCompact {
+  display: inline;
+}
+
+@media (min-width: 640px) {
+  .soundLabelFull {
     display: inline;
+  }
+  .soundLabelCompact {
+    display: none;
   }
 }
 
 .eqBars {
-  display: inline-flex;
+  display: none;
   align-items: flex-end;
   gap: 2px;
   height: 11px;
+}
+
+@media (min-width: 640px) {
+  .eqBars {
+    display: inline-flex;
+  }
 }
 
 .eqBar {
@@ -318,15 +350,16 @@
 .trackBtn {
   display: inline-flex;
   align-items: center;
-  gap: 0.24rem;
-  padding: 0.34rem 0.5rem;
+  justify-content: center;
+  height: 29px;
+  gap: 0.22rem;
+  padding: 0 0.5rem;
   border-radius: 9999px;
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
+  font-size: 0.67rem;
   font-weight: 500;
   white-space: nowrap;
   flex-shrink: 0;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(255, 255, 255, 0.06);
   color: #e2e8f0;
   cursor: pointer;
@@ -335,9 +368,10 @@
 
 @media (min-width: 640px) {
   .trackBtn {
+    height: 32px;
     gap: 0.32rem;
-    padding: 0.38rem 0.65rem;
-    font-size: 0.66rem;
+    padding: 0 0.72rem;
+    font-size: 0.7rem;
   }
 }
 

@@ -37,6 +37,7 @@ import { KeepsakeLockBadge } from './KeepsakeLockBadge';
 import { getKeepsakeLockStatus } from '../../utils/keepsakeLock';
 import {
   extractMusicUrl,
+  extractSpotifyTrackId,
   isSpotifyUrl,
   openSpotifyApp,
   SpotifyIcon,
@@ -1789,6 +1790,19 @@ export const SoundGardenSection: React.FC = () => {
                   title={selectedSong.title}
                   subtitle={selectedSong.artist}
                   isVoiceNote={selectedSong.isVoiceNote}
+                />
+              </div>
+            ) : extractSpotifyTrackId(selectedSong.musicUrl) ? (
+              <div className="pt-2">
+                <iframe
+                  title={`Spotify Embed: ${selectedSong.title}`}
+                  src={`https://open.spotify.com/embed/track/${extractSpotifyTrackId(selectedSong.musicUrl)}?utm_source=generator&theme=0`}
+                  width="100%"
+                  height="80"
+                  frameBorder="0"
+                  allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                  loading="lazy"
+                  style={{ borderRadius: '12px', border: 0 }}
                 />
               </div>
             ) : selectedSong.isVoiceNote ? (

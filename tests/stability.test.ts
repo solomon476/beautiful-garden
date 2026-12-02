@@ -52,6 +52,11 @@ import { handlePushRequest } from '../api/push.ts';
 import {
   prioritizeChapterMemories,
   resolveMemoryDate,
+  isChapterActivated,
+  mergeChapterUnlockRecords,
+  filterUnlockedChapters,
+  mergeChapterHeroRecords,
+  resolveChapterHeroBackdrop,
 } from '../src/utils/chapterHelpers.ts';
 
 test('dateParser parses flexible hangout date strings and arrival phases', () => {
@@ -483,6 +488,25 @@ test('chapterHelpers prioritizes event photos by date window, keyword, and pinne
   assert.deepEqual(eventFocus.remaining.map((m) => m.id), ['old-1']);
   assert.deepEqual(eventFocus.orderedAll.map((m) => m.id), ['old-2', 'dec-2', 'dec-1', 'old-1']);
 
+  // Earlier archive items whose fallback date string contains "Keepsake Date" must NOT leak
+  // into Chapter 2's strict Dec 12 pictorial spotlight
+  const keepsakeSample = [
+    ...sample,
+    { id: 'old-keepsake-date', title: 'Early Smile', date: 'Keepsake Date', createdAt: '2026-11-05T12:00:00Z' },
+  ];
+  const dec12Spotlight = prioritizeChapterMemories(
+    keepsakeSample,
+    {
+      spotlightFromDate: '2026-12-12',
+      featuredKeywords: ['december 12', 'dec 12', 'link-up', 'linkup', 'chapter 2'],
+      strictSpotlight: true,
+    },
+    ref
+  );
+  assert.equal(dec12Spotlight.hasSpotlightMatch, true);
+  assert.deepEqual(dec12Spotlight.featured.map((m) => m.id), ['dec-1', 'dec-2']);
+  assert.equal(dec12Spotlight.remaining.some((m) => m.id === 'old-keepsake-date'), true);
+
   // Fallback gracefully if no photo matches yet for an upcoming chapter
   const noMatchYet = prioritizeChapterMemories(
     sample,
@@ -492,4 +516,180 @@ test('chapterHelpers prioritizes event photos by date window, keyword, and pinne
   assert.equal(noMatchYet.hasSpotlightMatch, false);
   assert.equal(noMatchYet.featured.length, 4);
   assert.equal(noMatchYet.remaining.length, 0);
+});
+
+test('isChapterActivated gates scheduled chapters and AmbientSoundEngine supports per-chapter custom music', () => {
+  assert.equal(isChapterActivated(undefined, new Date(2026, 11, 2, 10, 0)), true);
+  assert.equal(isChapterActivated('2026-12-12', new Date(2026, 11, 11, 23, 59)), false);
+  assert.equal(isChapterActivated('2026-12-12', new Date(2026, 11, 12, 0, 1)), true);
+  assert.equal(isChapterActivated('2026-12-12T07:00:00Z', new Date('2026-12-12T06:59:59Z')), false);
+  assert.equal(isChapterActivated('2026-12-12T07:00:00Z', new Date('2026-12-12T07:00:00Z')), true);
+
+  const engine = new AmbientSoundEngine();
+  engine.setChapterMusic({
+    audioUrl: '/assets/chapter-2-song.mp3',
+    label: 'Chapter Two Track',
+    shortLabel: 'Chapter 2',
+    artist: 'Featured Artist',
+  });
+  assert.equal(engine.getCurrentTrack(), 'chapter');
+  assert.equal(engine.getCurrentTrackMeta().label, 'Chapter Two Track');
+  assert.equal(engine.cycleTrack(), 'piano');
+  engine.setChapterMusic(null, 'piano');
+  assert.equal(engine.getCurrentTrack(), 'piano');
+  engine.setChapterMusic(null, 'vocal', true);
+  assert.equal(engine.getCurrentTrack(), 'vocal');
+
+  // Dec 12 celebration activates automatically on Dec 12 independently of manual Chapter 2
+  const dec12List = getUpcomingCelebrations(new Date(2026, 11, 12, 10, 0, 0));
+  assert.equal(dec12List[0].id, 'december-12');
+  assert.equal(dec12List[0].isToday, true);
+
+  // Manual Chapter 2 is gated by both Dec 12 schedule AND manual unlock tap
+  const testChapters = [
+    { id: 'birthday-2026' },
+    { id: 'december-linkup-2026', activateAt: '2026-12-12', requiresManualUnlock: true },
+  ];
+  // Before Dec 12: Chapter 2 & unlock control remain hidden even if pre-toggled in local cache
+  assert.equal(isChapterActivated('2026-12-12', new Date(2026, 11, 2, 16, 40, 0)), false);
+  assert.deepEqual(
+    filterUnlockedChapters(testChapters, new Date(2026, 11, 2, 16, 40, 0), ['december-linkup-2026']).map(
+      (c) => c.id
+    ),
+    ['birthday-2026']
+  );
+  // On Dec 12: unlock switch appears (isChapterActivated === true), while Chapter 2 still waits for manual tap
+  assert.equal(isChapterActivated('2026-12-12', new Date(2026, 11, 12, 8, 0, 0)), true);
+  assert.deepEqual(
+    filterUnlockedChapters(testChapters, new Date(2026, 11, 12, 10, 0, 0), []).map((c) => c.id),
+    ['birthday-2026']
+  );
+
+  const merged = mergeChapterUnlockRecords([
+    {
+      chapterId: 'december-linkup-2026',
+      unlocked: true,
+      updatedAt: '2026-12-12T18:00:00.000Z',
+      updatedBy: 'user-solomon-uuid',
+      updatedByName: 'Solomon',
+    },
+    {
+      chapterId: 'december-linkup-2026',
+      unlocked: false,
+      updatedAt: '2026-12-12T18:05:00.000Z',
+      updatedBy: 'user-noella-uuid',
+      updatedByName: 'Noella',
+    },
+  ]);
+  assert.equal(merged['december-linkup-2026'].unlocked, false);
+
+  const mergedUnlocked = mergeChapterUnlockRecords([
+    merged['december-linkup-2026'],
+    {
+      chapterId: 'december-linkup-2026',
+      unlocked: true,
+      updatedAt: '2026-12-12T19:00:00.000Z',
+      updatedBy: 'user-solomon-uuid',
+      updatedByName: 'Solomon',
+    },
+  ]);
+  const unlockedIds = Object.values(mergedUnlocked)
+    .filter((r) => r.unlocked)
+    .map((r) => r.chapterId);
+  assert.deepEqual(
+    filterUnlockedChapters(testChapters, new Date(2026, 11, 12, 19, 0, 0), unlockedIds).map(
+      (c) => c.id
+    ),
+    ['birthday-2026', 'december-linkup-2026']
+  );
+
+  // Pre-Dec-12 shows real couple snapshot, Dec 12 switches automatically to B&W holding-hands,
+  // and cloud-synced Set as Hero override takes highest priority when chosen from photos
+  const preDec12Backdrop = {
+    url: '/assets/memories/photo-goofy-laugh.jpg',
+    objectPosition: '50% 38%',
+    monochrome: false,
+  };
+  const scheduledDec12Backdrop = {
+    activateAt: '2026-12-12',
+    backdrop: {
+      url: '/assets/memories/photo-holding-hands.jpg',
+      objectPosition: '34% 44%',
+      monochrome: true,
+    },
+  };
+  assert.deepEqual(
+    resolveChapterHeroBackdrop(
+      preDec12Backdrop,
+      undefined,
+      scheduledDec12Backdrop,
+      new Date(2026, 11, 2, 16, 40, 0)
+    ),
+    preDec12Backdrop
+  );
+  assert.deepEqual(
+    resolveChapterHeroBackdrop(
+      preDec12Backdrop,
+      undefined,
+      scheduledDec12Backdrop,
+      new Date(2026, 11, 12, 8, 0, 0)
+    ),
+    scheduledDec12Backdrop.backdrop
+  );
+
+  const mergedHero = mergeChapterHeroRecords([
+    {
+      chapterId: 'december-linkup-2026',
+      photoUrl: '/assets/memories/photo-twilight-date.jpg',
+      memoryId: 'mem-1',
+      monochrome: false,
+      updatedAt: '2026-12-12T20:00:00.000Z',
+      updatedBy: 'user-solomon-uuid',
+      updatedByName: 'Solomon',
+    },
+    {
+      chapterId: 'december-linkup-2026',
+      photoUrl: '/assets/memories/photo-balcony-peace.jpg',
+      memoryId: 'mem-2',
+      monochrome: false,
+      updatedAt: '2026-12-12T20:10:00.000Z',
+      updatedBy: 'user-noella-uuid',
+      updatedByName: 'Noella',
+    },
+  ]);
+  assert.equal(
+    resolveChapterHeroBackdrop(
+      scheduledDec12Backdrop.backdrop,
+      mergedHero['december-linkup-2026']
+    )?.url,
+    '/assets/memories/photo-balcony-peace.jpg'
+  );
+  assert.equal(
+    resolveChapterHeroBackdrop(
+      scheduledDec12Backdrop.backdrop,
+      mergedHero['december-linkup-2026']
+    )?.monochrome,
+    false
+  );
+
+  const resetHero = mergeChapterHeroRecords([
+    mergedHero['december-linkup-2026'],
+    {
+      chapterId: 'december-linkup-2026',
+      photoUrl: '',
+      monochrome: false,
+      updatedAt: '2026-12-12T20:20:00.000Z',
+      updatedBy: 'user-solomon-uuid',
+      updatedByName: 'Solomon',
+    },
+  ]);
+  assert.deepEqual(
+    resolveChapterHeroBackdrop(
+      preDec12Backdrop,
+      resetHero['december-linkup-2026'],
+      scheduledDec12Backdrop,
+      new Date(2026, 11, 12, 20, 20, 0)
+    ),
+    scheduledDec12Backdrop.backdrop
+  );
 });

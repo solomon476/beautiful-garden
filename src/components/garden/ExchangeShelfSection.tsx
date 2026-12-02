@@ -16,9 +16,11 @@ import {
   Image as ImageIcon,
   Mic,
   BookOpen,
+  CalendarDays,
 } from 'lucide-react';
 import { shelfService, authService } from '../../services/gardenService';
 import type { ShelfEntry, ShelfCategory, UserProfile } from '../../types/garden';
+import type { PlannedDateDraft } from './OurTimeSection';
 import { soundEngine } from '../../utils/audio';
 import { mediaStorage } from '../../utils/mediaStorage';
 import { VoiceNoteRecorder } from './VoiceNoteRecorder';
@@ -68,7 +70,44 @@ const CATEGORY_MAP: Record<ShelfCategory, { label: string; icon: any; color: str
   },
 };
 
-export const ExchangeShelfSection: React.FC = () => {
+function buildDateDraftFromShelfItem(item: ShelfEntry): PlannedDateDraft {
+  const categoryLabel = CATEGORY_MAP[item.category]?.label || item.category;
+  let title = item.title;
+  let location = '';
+
+  if (item.category === 'places') {
+    location = item.title;
+  } else if (item.category === 'films') {
+    title = `Watch "${item.title}" together`;
+  } else if (item.category === 'food') {
+    title = `Try ${item.title} together`;
+  } else if (item.category === 'music') {
+    title = `Listen session: ${item.title}`;
+  } else if (item.category === 'books') {
+    title = `Read & talk: ${item.title}`;
+  }
+
+  const trimmedNotes = item.description?.trim();
+  const description = trimmedNotes
+    ? `${trimmedNotes}${item.link ? ` (${item.link})` : ''}`
+    : item.link
+      ? `Link from shelf: ${item.link}`
+      : `Picked from our Exchange Shelf (${categoryLabel})`;
+
+  return {
+    id: `shelf-${item.id}-${Date.now()}`,
+    title,
+    description,
+    location,
+    sourceLabel: 'Exchange Shelf',
+  };
+}
+
+interface ExchangeShelfSectionProps {
+  onPlanDate?: (draft: PlannedDateDraft) => void;
+}
+
+export const ExchangeShelfSection: React.FC<ExchangeShelfSectionProps> = ({ onPlanDate }) => {
   const [items, setItems] = useState<ShelfEntry[]>(() => shelfService.getCachedItems());
   const [selectedCategory, setSelectedCategory] = useState<ShelfCategory | 'all'>('all');
   const [, setLoading] = useState<boolean>(false);
@@ -521,6 +560,21 @@ export const ExchangeShelfSection: React.FC = () => {
                       </a>
                     )}
 
+                    {onPlanDate && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playSparkle();
+                          onPlanDate(buildDateDraftFromShelfItem(item));
+                        }}
+                        className={styles.planLinkUpBtn}
+                        title="Turn this shelf pick into a link-up plan"
+                      >
+                        <CalendarDays className="w-3.5 h-3.5" />
+                        <span>Plan Link-Up</span>
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       onClick={() => setSelectedItem(item)}
@@ -810,13 +864,32 @@ export const ExchangeShelfSection: React.FC = () => {
                 );
               })()}
 
-              <button
-                type="button"
-                onClick={() => setSelectedItem(null)}
-                className={styles.cancelBtn}
-              >
-                <span>Done</span>
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                {onPlanDate && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const draft = buildDateDraftFromShelfItem(selectedItem);
+                      soundEngine.playSparkle();
+                      setSelectedItem(null);
+                      onPlanDate(draft);
+                    }}
+                    className={styles.planLinkUpBtn}
+                    style={{ padding: '8px 14px', fontSize: '12px' }}
+                  >
+                    <CalendarDays className="w-3.5 h-3.5" />
+                    <span>Plan Link-Up</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedItem(null)}
+                  className={styles.cancelBtn}
+                >
+                  <span>Done</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>

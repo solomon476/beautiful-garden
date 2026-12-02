@@ -5,6 +5,11 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   base: '/',
   plugins: [react()],
+  server: {
+    headers: {
+      'Cache-Control': 'no-store',
+    },
+  },
   build: {
     rollupOptions: {
       output: {

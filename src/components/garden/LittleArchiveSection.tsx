@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { memoryArchiveService, soundGardenService, authService } from '../../services/gardenService';
 import { likesService } from '../../services/likesService';
+import { chapterHeroService, type ChapterHeroRecord } from '../../services/chapterHeroService';
 import type { MemoryEntry, UserProfile, SongEntry } from '../../types/garden';
 import { soundEngine } from '../../utils/audio';
 import { compressImageWithStats, extractVideoThumbnail, type CompressionResult } from '../../utils/imageCompressor';
@@ -57,7 +58,15 @@ import {
   formatMemoryDisplayCaption,
 } from '../../utils/memoryFormat';
 
-export const LittleArchiveSection: React.FC = () => {
+interface LittleArchiveSectionProps {
+  activeChapterId?: string;
+  activeChapterLabel?: string;
+}
+
+export const LittleArchiveSection: React.FC<LittleArchiveSectionProps> = ({
+  activeChapterId = 'december-linkup-2026',
+  activeChapterLabel = 'Ch.2',
+}) => {
   const [memories, setMemories] = useState<MemoryEntry[]>(() => {
     const cached = memoryArchiveService.getCachedMemories();
     if (cached.length > 0) {
@@ -74,11 +83,23 @@ export const LittleArchiveSection: React.FC = () => {
   const [isGeneratingAi, setIsGeneratingAi] = useState<boolean>(false);
   const [likedCards, setLikedCards] = useState<Record<string, boolean>>(() => likesService.getLikedMemoryMap());
   const [likeCounts, setLikeCounts] = useState<Record<string, number>>({});
+  const [heroMap, setHeroMap] = useState<Record<string, ChapterHeroRecord>>(() =>
+    chapterHeroService.getHeroMap()
+  );
+  const [isUpdatingHero, setIsUpdatingHero] = useState<boolean>(false);
+  const [heroFeedback, setHeroFeedback] = useState<string | null>(null);
 
   useEffect(() => {
-    return likesService.subscribe(() => {
+    void chapterHeroService.syncFromCloud();
+    const refreshHero = () => setHeroMap(chapterHeroService.getHeroMap());
+    const unsubHero = chapterHeroService.subscribe(refreshHero);
+    const unsubLikes = likesService.subscribe(() => {
       setLikedCards(likesService.getLikedMemoryMap());
     });
+    return () => {
+      unsubHero();
+      unsubLikes();
+    };
   }, []);
 
   // Soundtrack / Music state
@@ -279,6 +300,7 @@ export const LittleArchiveSection: React.FC = () => {
 
   const handleOpenLightbox = (mem: MemoryEntry) => {
     soundEngine.playSparkle();
+    setHeroFeedback(null);
     setLightboxMemory(mem);
     if (typeof window !== 'undefined') {
       try {
@@ -294,6 +316,7 @@ export const LittleArchiveSection: React.FC = () => {
     soundEngine.resumeFromForeground('archive-soundtrack');
     soundEngine.resumeFromForeground('archive-video');
     setIsPlayingSoundtrack(false);
+    setHeroFeedback(null);
     setLightboxMemory(null);
     setActiveVideoUrl(null);
     setIsVideoLoading(false);
@@ -307,7 +330,37 @@ export const LittleArchiveSection: React.FC = () => {
     soundEngine.resumeFromForeground('archive-video');
     setIsPlayingSoundtrack(false);
     soundEngine.playSparkle();
+    setHeroFeedback(null);
     setLightboxMemory(mem);
+  };
+
+  const activeChapterHero = heroMap[activeChapterId];
+  const isMemoryChapterHero = (mem: MemoryEntry | null): boolean => {
+    if (!mem || !activeChapterHero?.photoUrl) return false;
+    return activeChapterHero.memoryId === mem.id || activeChapterHero.photoUrl === mem.photoUrl;
+  };
+
+  const handleToggleChapterHero = async (mem: MemoryEntry) => {
+    if (!mem.isShared || isVideoMoment(mem) || !mem.photoUrl || mem.photoUrl.startsWith('blob:') || isUpdatingHero) return;
+    setIsUpdatingHero(true);
+    try {
+      if (isMemoryChapterHero(mem)) {
+        await chapterHeroService.resetChapterHero(activeChapterId);
+        soundEngine.playSparkle();
+        setHeroFeedback(`Reset ${activeChapterLabel} Home backdrop to default.`);
+      } else {
+        await chapterHeroService.setChapterHeroPhoto(activeChapterId, mem.photoUrl, {
+          memoryId: mem.id,
+          monochrome: false,
+        });
+        soundEngine.playChime(659.25, 1.0, 0.08);
+        setHeroFeedback(`Set as ${activeChapterLabel} Home Hero photo ✨`);
+      }
+    } catch (err: any) {
+      setHeroFeedback(err?.message || 'Could not update hero backdrop.');
+    } finally {
+      setIsUpdatingHero(false);
+    }
   };
 
   // Video resolution hook: guarantees live playable Blob URLs from IndexedDB for any video keepsake
@@ -1648,6 +1701,22 @@ export const LittleArchiveSection: React.FC = () => {
                 </div>
               )}
 
+              {heroFeedback && (
+                <p
+                  style={{
+                    margin: 0,
+                    padding: '8px 12px',
+                    borderRadius: '10px',
+                    background: 'rgba(16, 185, 129, 0.14)',
+                    border: '1px solid rgba(52, 211, 153, 0.35)',
+                    color: '#a7f3d0',
+                    fontSize: '12px',
+                  }}
+                >
+                  {heroFeedback}
+                </p>
+              )}
+
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10 text-xs">
                 <div className="flex items-center gap-2 flex-wrap">
                   <KeepsakeLockBadge
@@ -1657,6 +1726,35 @@ export const LittleArchiveSection: React.FC = () => {
                     isAuthor={lightboxMemory.contributorId === currentUser.id}
                     compact
                   />
+                  {lightboxMemory.isShared &&
+                    !isVideoMoment(lightboxMemory) &&
+                    Boolean(lightboxMemory.photoUrl && !lightboxMemory.photoUrl.startsWith('blob:')) && (
+                      <button
+                        type="button"
+                        disabled={isUpdatingHero}
+                        onClick={() => {
+                          void handleToggleChapterHero(lightboxMemory);
+                        }}
+                        className="px-3 py-1.5 rounded-xl font-medium flex items-center gap-1.5 cursor-pointer transition-colors"
+                        style={{
+                          background: isMemoryChapterHero(lightboxMemory)
+                            ? 'rgba(16, 185, 129, 0.2)'
+                            : 'rgba(236, 72, 153, 0.16)',
+                          border: isMemoryChapterHero(lightboxMemory)
+                            ? '1px solid rgba(52, 211, 153, 0.45)'
+                            : '1px solid rgba(244, 114, 182, 0.4)',
+                          color: isMemoryChapterHero(lightboxMemory) ? '#a7f3d0' : '#fbcfe8',
+                        }}
+                        title={`Use this photo as the ${activeChapterLabel} Welcome Hero background`}
+                      >
+                        <ImageIcon className="w-3.5 h-3.5" />
+                        <span>
+                          {isMemoryChapterHero(lightboxMemory)
+                            ? `${activeChapterLabel} Hero ✓ · Reset`
+                            : `Set as ${activeChapterLabel} Hero ✨`}
+                        </span>
+                      </button>
+                    )}
                   {lightboxMemory.contributorId === currentUser.id &&
                     (!lightboxMemory.isShared ||
                       !getKeepsakeLockStatus({

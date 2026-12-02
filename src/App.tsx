@@ -20,6 +20,9 @@ import { authService } from './services/authService';
 import { memoryArchiveService } from './services/gardenService';
 import { notificationService } from './services/notificationService';
 import { ensurePushSubscription } from './services/pushService';
+import { chapterUnlockService } from './services/chapterUnlockService';
+import { chapterHeroService, type ChapterHeroRecord } from './services/chapterHeroService';
+import { soundEngine } from './utils/audio';
 import {
   syncInviteParamFromUrl,
   clearRememberedInviteUser,
@@ -27,17 +30,63 @@ import {
 } from './utils/pwaSetup';
 import { giftContent } from './data/giftContent';
 import {
-  ACTIVE_CHAPTER_ID,
+  getActiveChapter,
   getChapterById,
   getChaptersNewestFirst,
+  getVisibleChapters,
+  type GardenChapter,
 } from './data/chapters';
+import { resolveChapterHeroBackdrop } from './utils/chapterHelpers';
+
+function syncChapterSoundtrack(chapter: GardenChapter) {
+  soundEngine.setChapterMusic(
+    chapter.welcome.customMusic ?? null,
+    chapter.welcome.recommendedTrackId ?? 'piano',
+    true
+  );
+}
 import { Sparkles } from 'lucide-react';
 
+function getInitialUrlState(): { chapterId: string; openGarden: boolean; initialTab: string } {
+  const unlockedIds = chapterUnlockService.getUnlockedChapterIds();
+  if (typeof window !== 'undefined') {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const chapterParam = params.get('chapter');
+      const tabParam = params.get('tab');
+      const validChapter =
+        chapterParam && getVisibleChapters(new Date(), unlockedIds).some((c) => c.id === chapterParam)
+          ? chapterParam
+          : getActiveChapter(new Date(), unlockedIds).id;
+      return {
+        chapterId: validChapter,
+        openGarden: Boolean(tabParam),
+        initialTab: tabParam || 'garden',
+      };
+    } catch {
+      // ignore
+    }
+  }
+  return {
+    chapterId: getActiveChapter(new Date(), unlockedIds).id,
+    openGarden: false,
+    initialTab: 'garden',
+  };
+}
+
 export const App: React.FC = () => {
+  const [referenceDate, setReferenceDate] = useState<Date>(() => new Date());
+  const [initialUrlState] = useState(getInitialUrlState);
   const [activeSection, setActiveSection] = useState<string>('welcome');
-  const [selectedChapterId, setSelectedChapterId] = useState<string>(ACTIVE_CHAPTER_ID);
-  const [isOurGardenOpen, setIsOurGardenOpen] = useState<boolean>(false);
-  const [gardenInitialTab, setGardenInitialTab] = useState<any>('garden');
+  const [unlockedManualIds, setUnlockedManualIds] = useState<string[]>(() =>
+    chapterUnlockService.getUnlockedChapterIds()
+  );
+  const [heroOverrides, setHeroOverrides] = useState<Record<string, ChapterHeroRecord>>(() =>
+    chapterHeroService.getHeroMap()
+  );
+  const [selectedChapterId, setSelectedChapterId] = useState<string>(initialUrlState.chapterId);
+  const [isOurGardenOpen, setIsOurGardenOpen] = useState<boolean>(initialUrlState.openGarden);
+  const [gardenInitialTab, setGardenInitialTab] = useState<any>(initialUrlState.initialTab);
   const [invitedUser, setInvitedUser] = useState<InviteUserKey | null>(() => syncInviteParamFromUrl());
   const [currentUser, setCurrentUser] = useState(() => authService.getCurrentUser());
   const [isAuthenticated, setIsAuthenticated] = useState(() => authService.isAuthenticated());
@@ -46,6 +95,33 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     const cleanupAutoAlerts = notificationService.enableAutoNotifications();
+    void chapterUnlockService.syncFromCloud();
+    void chapterHeroService.syncFromCloud();
+    const cleanupChapterRealtime = chapterUnlockService.initRealtime();
+    const cleanupHeroRealtime = chapterHeroService.initRealtime();
+
+    const unsubHero = chapterHeroService.subscribe(() => {
+      setHeroOverrides(chapterHeroService.getHeroMap());
+    });
+
+    const unsubChapters = chapterUnlockService.subscribe(() => {
+      const nextUnlocked = chapterUnlockService.getUnlockedChapterIds();
+      setUnlockedManualIds((prevUnlocked) => {
+        const newlyAdded = nextUnlocked.find((id) => !prevUnlocked.includes(id));
+        if (newlyAdded) {
+          setSelectedChapterId(newlyAdded);
+        } else {
+          setSelectedChapterId((currentSelected) => {
+            const visible = getVisibleChapters(new Date(), nextUnlocked);
+            return visible.some((c) => c.id === currentSelected)
+              ? currentSelected
+              : getActiveChapter(new Date(), nextUnlocked).id;
+          });
+        }
+        return nextUnlocked;
+      });
+    });
+
     if (authService.isAuthenticated()) {
       void ensurePushSubscription();
     }
@@ -57,11 +133,31 @@ export const App: React.FC = () => {
         clearRememberedInviteUser();
         setInvitedUser(null);
         void ensurePushSubscription(true);
+        void chapterUnlockService.syncFromCloud();
+        void chapterHeroService.syncFromCloud();
       }
     });
+    const checkDateBoundary = () => {
+      const next = new Date();
+      setReferenceDate((prev) =>
+        prev.getFullYear() === next.getFullYear() &&
+        prev.getMonth() === next.getMonth() &&
+        prev.getDate() === next.getDate()
+          ? prev
+          : next
+      );
+    };
+    const dateTimer = window.setInterval(checkDateBoundary, 60_000);
+    document.addEventListener('visibilitychange', checkDateBoundary);
     return () => {
       unsub();
+      unsubChapters();
+      unsubHero();
+      cleanupChapterRealtime();
+      cleanupHeroRealtime();
       cleanupAutoAlerts();
+      window.clearInterval(dateTimer);
+      document.removeEventListener('visibilitychange', checkDateBoundary);
     };
   }, []);
 
@@ -81,19 +177,6 @@ export const App: React.FC = () => {
     }
     const timer = window.setTimeout(warm, 120);
     return () => window.clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const tabParam = params.get('tab');
-      if (tabParam) {
-        setGardenInitialTab(tabParam);
-        setIsOurGardenOpen(true);
-      }
-    } catch {
-      // ignore
-    }
   }, []);
 
   const scrollToSection = (sectionId: string) => {
@@ -132,8 +215,36 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  const chaptersList = getChaptersNewestFirst();
-  const activeChapter = getChapterById(selectedChapterId);
+  const chaptersList = getChaptersNewestFirst(referenceDate, unlockedManualIds);
+  const rawActiveChapter = getChapterById(selectedChapterId, referenceDate, unlockedManualIds);
+  const resolvedBackdrop = resolveChapterHeroBackdrop(
+    rawActiveChapter.welcome.backdropPhoto,
+    heroOverrides[rawActiveChapter.id],
+    rawActiveChapter.welcome.scheduledBackdrop,
+    referenceDate
+  );
+  const activeChapter: GardenChapter =
+    resolvedBackdrop !== rawActiveChapter.welcome.backdropPhoto
+      ? {
+          ...rawActiveChapter,
+          welcome: {
+            ...rawActiveChapter.welcome,
+            backdropPhoto: resolvedBackdrop,
+          },
+        }
+      : rawActiveChapter;
+
+  // Trigger chapter soundtrack change synchronously inside the tap gesture so mobile browsers
+  // allow immediate track switching, while useEffect below handles initial mount & cloud sync.
+  const handleSelectChapter = (chapterId: string) => {
+    setSelectedChapterId(chapterId);
+    const nextChapter = getChapterById(chapterId, referenceDate, unlockedManualIds);
+    syncChapterSoundtrack(nextChapter);
+  };
+
+  useEffect(() => {
+    syncChapterSoundtrack(rawActiveChapter);
+  }, [rawActiveChapter]);
 
   return (
     <div className="relative min-h-screen text-slate-100 flex flex-col selection:bg-pink-500/30 selection:text-pink-100">
@@ -175,6 +286,8 @@ export const App: React.FC = () => {
               setActiveSection('welcome');
             }}
             initialTab={gardenInitialTab}
+            activeChapterId={activeChapter.id}
+            activeChapterLabel={`Ch.${activeChapter.chapterNumber}`}
           />
       )}
 
@@ -198,7 +311,7 @@ export const App: React.FC = () => {
           chapter={activeChapter}
           chapters={chaptersList}
           selectedChapterId={selectedChapterId}
-          onSelectChapter={setSelectedChapterId}
+          onSelectChapter={handleSelectChapter}
           invitedUser={invitedUser}
           currentUsername={currentUser.username}
           isAuthenticated={isAuthenticated}
@@ -217,7 +330,7 @@ export const App: React.FC = () => {
           chapter={activeChapter}
           chapters={chaptersList}
           selectedChapterId={selectedChapterId}
-          onSelectChapter={setSelectedChapterId}
+          onSelectChapter={handleSelectChapter}
         />
 
         {/* Step 3: The Memories Scrapbook (Chapter Spotlight + Archive Fallback) */}
@@ -240,7 +353,7 @@ export const App: React.FC = () => {
           chapter={activeChapter}
           chapters={chaptersList}
           selectedChapterId={selectedChapterId}
-          onSelectChapter={setSelectedChapterId}
+          onSelectChapter={handleSelectChapter}
           onScrollToTop={() => scrollToSection('welcome')}
           onWriteBack={() => {
             setGardenInitialTab('letters');

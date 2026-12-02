@@ -42,6 +42,7 @@ import {
   getPushStatusSummary,
   type PushRegistrationStatus,
 } from '../../services/pushService';
+import { ChapterUnlockControl } from './ChapterUnlockControl';
 import type { UserProfile } from '../../types/garden';
 import styles from './MoreGardenPanel.module.css';
 
@@ -58,11 +59,13 @@ const AuthModal = lazyNamedWithRetry<any>(() => import('./AuthModal'), 'AuthModa
 interface MoreGardenSectionProps {
   currentUser: UserProfile;
   onSelectTab: (tab: any) => void;
+  onJumpToHome?: () => void;
 }
 
 export const MoreGardenSection: React.FC<MoreGardenSectionProps> = ({
   currentUser: propUser,
   onSelectTab,
+  onJumpToHome,
 }) => {
   const [currentUser, setCurrentUser] = useState<UserProfile>(() =>
     authService.getCurrentUser() || propUser
@@ -260,7 +263,7 @@ export const MoreGardenSection: React.FC<MoreGardenSectionProps> = ({
           <div>
             <h4 className="text-sm font-bold text-white flex items-center gap-2 flex-wrap">
               <span>App Updates</span>
-              <span className={styles.hubBadge}>v5.54.0</span>
+              <span className={styles.hubBadge}>v5.56.0</span>
             </h4>
             <p className="text-xs text-pink-200/75 mt-0.5">
               Tap refresh anytime if anything feels out of date
@@ -278,6 +281,9 @@ export const MoreGardenSection: React.FC<MoreGardenSectionProps> = ({
           Refresh ✨
         </button>
       </div>
+
+      {/* Story Chapter 2 Activation Switch */}
+      <ChapterUnlockControl onJumpToHome={onJumpToHome} />
 
       {/* Phone App Install, Alerts & Partner Invite Hub */}
       <div className={styles.shareHubCard}>
