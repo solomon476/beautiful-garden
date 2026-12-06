@@ -39,8 +39,8 @@ export const SPECIAL_CELEBRATIONS: SpecialCelebration[] = [
   },
   {
     id: 'december-12',
-    title: 'Dec 12 · Planned Lunch',
-    subtitle: 'A quiet table saved in thought for today — looking forward to lunch whenever the day lines up ✨',
+    title: 'Dec 12 · Tentative Lunch Note',
+    subtitle: 'Looking forward to a quiet lunch if the day aligns — zero expectations if plans shift ✨',
     emoji: '🕯️',
     month: 11, // December
     day: 12,

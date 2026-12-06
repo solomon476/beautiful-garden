@@ -429,8 +429,12 @@ export const OurTimeSection: React.FC<OurTimeSectionProps> = ({
                   fontWeight: 'bold',
                 }}>
                   {upcomingPhase === 'happening_now'
-                    ? 'Happening Today • It’s Date Time! 🎉'
-                    : 'Next Garden Adventure ✨'}
+                    ? upcomingDate.status === 'confirmed'
+                      ? 'Happening Today • It’s Date Time! 🎉'
+                      : 'Tentative Idea • Noted for Today'
+                    : upcomingDate.status === 'confirmed'
+                    ? 'Confirmed Plan ✨'
+                    : 'Tentative Garden Idea ✨'}
                 </span>
                 <span style={{ fontSize: '12px' }}>{STATUS_MAP[upcomingDate.status]?.icon}</span>
               </div>
@@ -438,7 +442,9 @@ export const OurTimeSection: React.FC<OurTimeSectionProps> = ({
                 {upcomingDate.title}
               </h4>
               <p className={styles.spotlightSub}>
-                {upcomingDate.proposedDate ? `Scheduled for: ${upcomingDate.proposedDate}` : 'Date in planning'}
+                {upcomingDate.proposedDate
+                  ? `${upcomingDate.status === 'confirmed' ? 'Scheduled for:' : 'Tentatively noted for:'} ${upcomingDate.proposedDate}`
+                  : 'Idea in planning'}
                 {upcomingDate.location ? ` • ${upcomingDate.location}` : ''}
               </p>
             </div>

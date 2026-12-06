@@ -1387,15 +1387,13 @@ export const notificationService = {
           },
           !isPlannedLunchDate
         );
-      } else if (c.daysUntil === 1) {
+      } else if (c.daysUntil === 1 && !isPlannedLunchDate) {
         enqueueReminder(
           {
             id: `rem-cel-eve-${c.id}-${todayKey}`,
             type: 'date',
             title: `${cleanCelebrationTitle} is Tomorrow`,
-            message: isPlannedLunchDate
-              ? `${c.formattedDate} · looking forward to lunch if the day aligns`
-              : `${c.formattedDate} · ready to celebrate together?`,
+            message: `${c.formattedDate} · ready to celebrate together?`,
             targetTab: 'time',
             senderId: 'garden',
             senderName: 'Our Calendar',
@@ -1405,9 +1403,9 @@ export const notificationService = {
             isPrivate: false,
             entityId: c.id,
           },
-          !isPlannedLunchDate
+          true
         );
-      } else if (c.daysUntil <= 10) {
+      } else if (c.daysUntil <= 10 && !isPlannedLunchDate) {
         const ymd = `${c.targetDate.getFullYear()}-${c.targetDate.getMonth() + 1}-${c.targetDate.getDate()}`;
         const id = `rem-cel-soon-${c.id}-${ymd}`;
         enqueueReminder(
@@ -1439,13 +1437,14 @@ export const notificationService = {
         createdAt: h.createdAt,
       });
 
+      const isProposedOnly = h.status === 'proposed';
       if (timing.phase === 'happening_now') {
         const id = `rem-date-now-${h.id}-${todayKey}`;
         enqueueReminder(
           {
             id,
             type: 'date',
-            title: "Today's Date",
+            title: isProposedOnly ? 'Tentative Idea for Today' : "Today's Date",
             message: `${h.title}${h.proposedDate ? ` · ${h.proposedDate}` : ''}`,
             targetTab: 'time',
             senderId: 'garden',
@@ -1456,9 +1455,9 @@ export const notificationService = {
             isPrivate: false,
             entityId: h.id,
           },
-          true
+          !isProposedOnly
         );
-      } else if (timing.phase === 'upcoming' && timing.diffMs > 0 && timing.diffMs <= 36 * 60 * 60 * 1000) {
+      } else if (timing.phase === 'upcoming' && timing.diffMs > 0 && timing.diffMs <= 36 * 60 * 60 * 1000 && !isProposedOnly) {
         const hoursLeft = Math.max(1, Math.round(timing.diffMs / (60 * 60 * 1000)));
         const id = `rem-date-soon-${h.id}-${todayKey}`;
         enqueueReminder(
