@@ -12,6 +12,7 @@ import {
 import confetti from 'canvas-confetti';
 import { giftContent } from '../data/giftContent';
 import { getActiveChapter, type GardenChapter } from '../data/chapters';
+import { chapterStateService } from '../services/chapterStateService';
 import { ChapterSelectorStrip } from './ChapterSelectorStrip';
 import { soundEngine } from '../utils/audio';
 import {
@@ -111,15 +112,23 @@ export const FinalLetterSection: React.FC<FinalLetterSectionProps> = ({
   selectedChapterId = chapter.id,
   onSelectChapter,
 }) => {
-  const [openedByChapter, setOpenedByChapter] = useState<Record<string, boolean>>({});
+  const [uiState, setUiState] = useState(() => chapterStateService.getState());
   const [pwaState, setPwaState] = useState<PwaStateSnapshot>(() => getPwaStateSnapshot());
   const [showInstallHint, setShowInstallHint] = useState<boolean>(false);
 
-  const isOpen = Boolean(openedByChapter[chapter.id]);
+  const isOpen = Boolean(uiState.openedLettersByChapter[chapter.id]);
   const { letter } = chapter;
+  const isShoreline = chapter.accentTheme === 'shoreline';
 
   useEffect(() => {
-    return subscribePwaState(setPwaState);
+    const unsubPwa = subscribePwaState(setPwaState);
+    const unsubChapterState = chapterStateService.subscribe(() => {
+      setUiState(chapterStateService.getState());
+    });
+    return () => {
+      unsubPwa();
+      unsubChapterState();
+    };
   }, []);
 
   const handleOpenLetter = () => {
@@ -128,9 +137,11 @@ export const FinalLetterSection: React.FC<FinalLetterSectionProps> = ({
       particleCount: 55,
       spread: 65,
       origin: { y: 0.7 },
-      colors: ['#fda4af', '#f472b6', '#ffffff', '#fde047'],
+      colors: isShoreline
+        ? ['#7dd3fc', '#bae6fd', '#ffffff', '#fde68a']
+        : ['#fda4af', '#f472b6', '#ffffff', '#fde047'],
     });
-    setOpenedByChapter((prev) => ({ ...prev, [chapter.id]: true }));
+    chapterStateService.setLetterOpened(chapter.id, true);
   };
 
   const handleInstallApp = async () => {
@@ -141,7 +152,10 @@ export const FinalLetterSection: React.FC<FinalLetterSectionProps> = ({
   };
 
   return (
-    <section id="letter" className={styles.section}>
+    <section
+      id="letter"
+      className={`${styles.section} ${isShoreline ? styles.shorelineTheme : ''}`}
+    >
       {/* Section Header */}
       <div className={styles.header}>
         <div className={styles.topBadge}>
@@ -278,9 +292,7 @@ export const FinalLetterSection: React.FC<FinalLetterSectionProps> = ({
 
             <button
               type="button"
-              onClick={() =>
-                setOpenedByChapter((prev) => ({ ...prev, [chapter.id]: false }))
-              }
+              onClick={() => chapterStateService.setLetterOpened(chapter.id, false)}
               className={styles.secondaryActionBtn}
             >
               <RotateCcw className="w-3.5 h-3.5" />

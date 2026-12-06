@@ -381,6 +381,31 @@
   color: #ffffff;
 }
 
+.headerPillShoreline {
+  background: linear-gradient(
+    180deg,
+    rgba(11, 23, 47, 0.86) 0%,
+    rgba(6, 13, 30, 0.9) 100%
+  );
+  border-color: rgba(125, 211, 252, 0.28);
+}
+
+.brandIconShoreline {
+  background: linear-gradient(135deg, #0ea5e9 0%, #38bdf8 55%, #fde68a 100%);
+  box-shadow: 0 4px 14px rgba(56, 189, 248, 0.35);
+}
+
+.soundToggleBtnUnset {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(125, 211, 252, 0.34);
+  color: #bae6fd;
+}
+
+.soundToggleBtnUnset:hover {
+  background: rgba(56, 189, 248, 0.24);
+  color: #f0f9ff;
+}
+
 .spinDisc {
   animation: spinSlow 4s linear infinite;
 }

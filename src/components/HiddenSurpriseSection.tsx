@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import confetti from 'canvas-confetti';
 import { Sparkles, Gift, Check, Award, Flame, Heart, Send, Copy, RotateCcw, CheckCheck } from 'lucide-react';
-import { giftContent, type PerkOption } from '../data/giftContent';
+import { giftContent } from '../data/giftContent';
 import { getActiveChapter, type GardenChapter } from '../data/chapters';
+import { chapterStateService } from '../services/chapterStateService';
 import { soundEngine } from '../utils/audio';
 import styles from './HiddenSurpriseSection.module.css';
 
@@ -18,46 +19,75 @@ export const HiddenSurpriseSection: React.FC<HiddenSurpriseSectionProps> = ({
     ...chapter.surpriseOverride,
     perkOptions: chapter.surpriseOverride?.perkOptions || giftContent.surprise.perkOptions,
   };
-  const [isRevealed, setIsRevealed] = useState<boolean>(false);
-  const [selectedPerkId, setSelectedPerkId] = useState<string>(surprise.perkOptions[0]?.id || 'food-run');
-  const [customNote, setCustomNote] = useState<string>('');
-  const [redeemedPerk, setRedeemedPerk] = useState<{
-    perk: PerkOption;
-    date: string;
-    certificateId: string;
-    note: string;
-  } | null>(null);
+  const isShoreline = chapter.accentTheme === 'shoreline';
+  const [uiState, setUiState] = useState(() => chapterStateService.getState());
+  const [customNoteByChapter, setCustomNoteByChapter] = useState<Record<string, string>>({});
   const [copied, setCopied] = useState<boolean>(false);
+
+  useEffect(() => {
+    return chapterStateService.subscribe(() => {
+      setUiState(chapterStateService.getState());
+    });
+  }, []);
+
+  const isRevealed = Boolean(uiState.revealedSurpriseByChapter[chapter.id]);
+  const selectedPerkId =
+    uiState.selectedPerkByChapter[chapter.id] || surprise.perkOptions[0]?.id || 'food-run';
+  const customNote = customNoteByChapter[chapter.id] || '';
+  const redeemedRecord = uiState.redeemedPerkByChapter[chapter.id] || null;
+  const redeemedPerk = redeemedRecord
+    ? {
+        perk:
+          surprise.perkOptions.find((p) => p.id === redeemedRecord.perkId) || {
+            id: redeemedRecord.perkId,
+            title: redeemedRecord.title,
+            description: redeemedRecord.description,
+            emoji: redeemedRecord.emoji,
+            category: redeemedRecord.category,
+          },
+        date: redeemedRecord.date,
+        certificateId: redeemedRecord.certificateId,
+        note: redeemedRecord.note,
+      }
+    : null;
+
+  const setCustomNote = (value: string) => {
+    setCustomNoteByChapter((prev) => ({ ...prev, [chapter.id]: value }));
+  };
 
   const handleReveal = () => {
     soundEngine.playSparkle();
 
-    // Confetti celebration
     confetti({
       particleCount: 80,
       spread: 70,
       origin: { y: 0.7 },
-      colors: ['#fbbf24', '#f472b6', '#f59e0b', '#ffffff'],
+      colors: isShoreline
+        ? ['#7dd3fc', '#bae6fd', '#fde68a', '#ffffff']
+        : ['#fbbf24', '#f472b6', '#f59e0b', '#ffffff'],
     });
 
-    setIsRevealed(true);
+    chapterStateService.setSurpriseRevealed(chapter.id, true);
   };
 
   const handleSelectPerk = (id: string) => {
     soundEngine.playChime(587.33, 1.0, 0.1);
-    setSelectedPerkId(id);
+    chapterStateService.setSelectedPerk(chapter.id, id);
   };
 
   const handleRedeem = () => {
     const chosenPerk = surprise.perkOptions.find((p) => p.id === selectedPerkId) || surprise.perkOptions[0];
-    
+    if (!chosenPerk) return;
+
     soundEngine.playHarpStrum();
 
     confetti({
       particleCount: 100,
       spread: 80,
       origin: { y: 0.6 },
-      colors: ['#fbbf24', '#f59e0b', '#10b981', '#ffffff', '#f472b6'],
+      colors: isShoreline
+        ? ['#38bdf8', '#7dd3fc', '#fde68a', '#ffffff']
+        : ['#fbbf24', '#f59e0b', '#10b981', '#ffffff', '#f472b6'],
     });
 
     const now = new Date();
@@ -69,10 +99,14 @@ export const HiddenSurpriseSection: React.FC<HiddenSurpriseSectionProps> = ({
       minute: '2-digit',
     });
 
-    const certId = `VIP-${Math.floor(1000 + Math.random() * 9000)}-${chosenPerk.id.toUpperCase().slice(0, 4)}`;
+    const certId = `CH${chapter.chapterNumber}-${Math.floor(1000 + Math.random() * 9000)}-${chosenPerk.id.toUpperCase().slice(0, 4)}`;
 
-    setRedeemedPerk({
-      perk: chosenPerk,
+    chapterStateService.setRedeemedPerk(chapter.id, {
+      perkId: chosenPerk.id,
+      title: chosenPerk.title,
+      description: chosenPerk.description,
+      emoji: chosenPerk.emoji,
+      category: chosenPerk.category,
       date: formattedDate,
       certificateId: certId,
       note: customNote,
@@ -80,12 +114,14 @@ export const HiddenSurpriseSection: React.FC<HiddenSurpriseSectionProps> = ({
   };
 
   const handleResetRedemption = () => {
-    setRedeemedPerk(null);
+    chapterStateService.setRedeemedPerk(chapter.id, null);
   };
 
   const generateClaimText = () => {
     if (!redeemedPerk) return '';
-    return `Hey Solomon! 🌷 Just redeemed my "Noella Gets Her Way" VIP Pass!\n\n👑 Perk: ${redeemedPerk.perk.title}\n💬 Details: ${redeemedPerk.perk.description}\n${redeemedPerk.note ? `📝 Note: "${redeemedPerk.note}"\n` : ''}🎟️ Verification Code: ${surprise.couponCode} (${redeemedPerk.certificateId})\n📅 Date: ${redeemedPerk.date}\n\nTime to honor your promise! 😄✨`;
+    const intro = surprise.claimIntro || `Hey ${giftContent.senderName}! Just redeemed a pass from ${chapter.shortLabel}:`;
+    const outro = surprise.claimOutro || 'Saved in our Garden.';
+    return `${intro}\n\n👑 Perk: ${redeemedPerk.perk.title}\n💬 Details: ${redeemedPerk.perk.description}\n${redeemedPerk.note ? `📝 Note: "${redeemedPerk.note}"\n` : ''}🎟️ Code: ${surprise.couponCode} (${redeemedPerk.certificateId})\n📅 Date: ${redeemedPerk.date}\n\n${outro}`;
   };
 
   const handleCopyClaim = () => {
@@ -103,7 +139,10 @@ export const HiddenSurpriseSection: React.FC<HiddenSurpriseSectionProps> = ({
   };
 
   return (
-    <section id="surprise" className={styles.section}>
+    <section
+      id="surprise"
+      className={`${styles.section} ${isShoreline ? styles.shorelineTheme : ''}`}
+    >
       {/* Teaser state before unlocking */}
       {!isRevealed ? (
         <div className={styles.teaserCard}>
@@ -119,7 +158,9 @@ export const HiddenSurpriseSection: React.FC<HiddenSurpriseSectionProps> = ({
               aria-label="Unlock hidden surprise"
             >
               <div className={styles.beaconInner}>
-                <Gift className="w-8 h-8 text-amber-300 animate-pulse" />
+                <Gift
+                  className={`w-8 h-8 ${isShoreline ? 'text-sky-300' : 'text-amber-300'} animate-pulse`}
+                />
               </div>
             </button>
             <span className={styles.beaconPingDot}>
@@ -129,10 +170,12 @@ export const HiddenSurpriseSection: React.FC<HiddenSurpriseSectionProps> = ({
           </div>
 
           <h3 className={styles.teaserTitle}>
-            A Secret Along the Pathway...
+            {isShoreline ? 'A Lantern by the Shoreline...' : 'A Secret Along the Pathway...'}
           </h3>
           <p className={styles.teaserSubtitle}>
-            There’s something glowing between the garden leaves. Tap the golden beacon to discover what is hidden.
+            {isShoreline
+              ? 'There is a quiet Shoreline Pass resting by the tide. Tap the glowing lantern to open it whenever you feel like it.'
+              : 'There’s something glowing between the garden leaves. Tap the golden beacon to discover what is hidden.'}
           </p>
 
           <button
@@ -155,7 +198,7 @@ export const HiddenSurpriseSection: React.FC<HiddenSurpriseSectionProps> = ({
                 <span>{surprise.badge}</span>
               </div>
               <span className={styles.serialBadge}>
-                NO. 0001-VIP
+                {surprise.serialBadge || `CH0${chapter.chapterNumber}-PASS`}
               </span>
             </div>
 
@@ -239,7 +282,9 @@ export const HiddenSurpriseSection: React.FC<HiddenSurpriseSectionProps> = ({
                       type="text"
                       value={customNote}
                       onChange={(e) => setCustomNote(e.target.value)}
-                      placeholder="e.g., Boba run, tacos, or Saturday hangout!"
+                      placeholder={
+                        surprise.pickerNotePlaceholder || 'Add a short note or time idea (optional)'
+                      }
                       className={styles.noteInput}
                     />
                   </div>
@@ -311,7 +356,7 @@ export const HiddenSurpriseSection: React.FC<HiddenSurpriseSectionProps> = ({
                     className={styles.whatsappBtn}
                   >
                     <Send className="w-4 h-4" />
-                    <span>Claim with Solomon on WhatsApp</span>
+                    <span>{surprise.shareCtaLabel || `Share with ${giftContent.senderName}`}</span>
                   </button>
 
                   <button

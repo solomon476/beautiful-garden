@@ -29,6 +29,9 @@ import { GardenHeartButton } from './GardenHeartButton';
 import { likesService } from '../../services/likesService';
 import { KeepsakeLockBadge } from './KeepsakeLockBadge';
 import { getKeepsakeLockStatus } from '../../utils/keepsakeLock';
+import { useChapterOwnership } from '../../hooks/useChapterOwnership';
+import { filterItemsForChapter, resolveItemChapterId } from '../../utils/chapterOwnership';
+import { ChapterItemBadges, ChapterScopeBar, ChapterTargetSelect } from './ChapterOwnershipControls';
 import styles from './ExchangeShelfSection.module.css';
 
 const CATEGORY_MAP: Record<ShelfCategory, { label: string; icon: any; color: string; badge: string }> = {
@@ -105,13 +108,24 @@ function buildDateDraftFromShelfItem(item: ShelfEntry): PlannedDateDraft {
 
 interface ExchangeShelfSectionProps {
   onPlanDate?: (draft: PlannedDateDraft) => void;
+  activeChapterId?: string;
+  activeChapterLabel?: string;
 }
 
-export const ExchangeShelfSection: React.FC<ExchangeShelfSectionProps> = ({ onPlanDate }) => {
+export const ExchangeShelfSection: React.FC<ExchangeShelfSectionProps> = ({
+  onPlanDate,
+  activeChapterId = 'birthday-2026',
+  activeChapterLabel = 'Ch.1',
+}) => {
   const [items, setItems] = useState<ShelfEntry[]>(() => shelfService.getCachedItems());
   const [selectedCategory, setSelectedCategory] = useState<ShelfCategory | 'all'>('all');
   const [, setLoading] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<UserProfile>(authService.getCurrentUser());
+  const { shares, ownershipMap, allChapters, assignChapter, shareToChapter, unshareFromChapter } =
+    useChapterOwnership();
+  const [chapterScope, setChapterScope] = useState<'chapter' | 'all'>('chapter');
+  const [targetChapterOverride, setTargetChapterOverride] = useState<string | null>(null);
+  const effectiveTargetChapterId = targetChapterOverride || activeChapterId;
 
   // Form state
   const [isAdding, setIsAdding] = useState<boolean>(false);
@@ -166,6 +180,7 @@ export const ExchangeShelfSection: React.FC<ExchangeShelfSectionProps> = ({ onPl
     setPhotoUrl(undefined);
     setVoiceNoteUrl(undefined);
     setShowRecorder(false);
+    setTargetChapterOverride(null);
     setErrorMsg(null);
     setIsAdding(true);
   };
@@ -228,6 +243,7 @@ export const ExchangeShelfSection: React.FC<ExchangeShelfSectionProps> = ({ onPl
     setCategory(item.category || 'books');
     setDescription(item.description || '');
     setLink(item.link || '');
+    setTargetChapterOverride(resolveItemChapterId(item, ownershipMap));
     setErrorMsg(null);
     setSelectedItem(null);
     setIsAdding(true);
@@ -248,14 +264,16 @@ export const ExchangeShelfSection: React.FC<ExchangeShelfSectionProps> = ({ onPl
           description,
           link: link.trim() || undefined,
         });
+        await assignChapter('recommendation', editingItemId, effectiveTargetChapterId);
         soundEngine.playChime(523.25, 1.2, 0.08);
         setEditingItemId(null);
+        setTargetChapterOverride(null);
         setIsAdding(false);
         await loadItems();
         return;
       }
 
-      await shelfService.addItem({
+      const created = await shelfService.addItem({
         title,
         category,
         description,
@@ -266,8 +284,10 @@ export const ExchangeShelfSection: React.FC<ExchangeShelfSectionProps> = ({ onPl
         photoUrl,
         voiceNoteUrl,
       });
+      await assignChapter('recommendation', created.id, effectiveTargetChapterId);
 
       soundEngine.playChime(523.25, 1.2, 0.08);
+      setTargetChapterOverride(null);
       setIsAdding(false);
       await loadItems();
     } catch (err: any) {
@@ -321,7 +341,24 @@ export const ExchangeShelfSection: React.FC<ExchangeShelfSectionProps> = ({ onPl
     }
   };
 
-  const filteredItems = items.filter((i) => {
+  const chapterItems = filterItemsForChapter(
+    items,
+    activeChapterId,
+    shares,
+    'recommendation',
+    ownershipMap,
+    'chapter'
+  );
+  const scopedItems = filterItemsForChapter(
+    items,
+    activeChapterId,
+    shares,
+    'recommendation',
+    ownershipMap,
+    chapterScope
+  );
+
+  const filteredItems = scopedItems.filter(({ item: i }) => {
     if (selectedCategory === 'all') return true;
     return i.category === selectedCategory;
   });
@@ -403,6 +440,14 @@ export const ExchangeShelfSection: React.FC<ExchangeShelfSectionProps> = ({ onPl
       </section>
 
       {/* 2. Shelf Recommendations Grid */}
+      <ChapterScopeBar
+        scope={chapterScope}
+        onScopeChange={setChapterScope}
+        activeChapterLabel={activeChapterLabel}
+        itemCount={chapterItems.length}
+        totalCount={items.length}
+      />
+
       {filteredItems.length === 0 ? (
         <div className={styles.emptyStateCard}>
           <div style={{
@@ -437,7 +482,8 @@ export const ExchangeShelfSection: React.FC<ExchangeShelfSectionProps> = ({ onPl
         </div>
       ) : (
         <div className={styles.itemsGrid}>
-          {filteredItems.map((item) => {
+          {filteredItems.map((scoped) => {
+            const item = scoped.item;
             const isAddedByMe = item.contributorId === currentUser.id;
             const cat = CATEGORY_MAP[item.category] || CATEGORY_MAP.books;
             const Icon = cat.icon;
@@ -501,6 +547,18 @@ export const ExchangeShelfSection: React.FC<ExchangeShelfSectionProps> = ({ onPl
                         Recommended for our shared journey...
                       </p>
                     )}
+
+                    <ChapterItemBadges
+                      entityType="recommendation"
+                      entityId={item.id}
+                      ownerChapterId={scoped.ownerChapterId}
+                      isSharedReference={scoped.isSharedReference}
+                      sharedInChapterIds={scoped.sharedInChapterIds}
+                      activeChapterId={activeChapterId}
+                      chapters={allChapters}
+                      onShareToChapter={shareToChapter}
+                      onUnshareFromChapter={unshareFromChapter}
+                    />
                   </div>
                 </div>
 
@@ -1145,6 +1203,13 @@ export const ExchangeShelfSection: React.FC<ExchangeShelfSectionProps> = ({ onPl
                   className={styles.formInput}
                 />
               </div>
+
+              <ChapterTargetSelect
+                value={effectiveTargetChapterId}
+                onChange={setTargetChapterOverride}
+                chapters={allChapters}
+                label="Save to Chapter"
+              />
 
               {errorMsg && (
                 <p style={{

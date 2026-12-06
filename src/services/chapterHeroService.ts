@@ -1,5 +1,6 @@
 import { supabase, isLiveSupabaseConfigured } from './supabaseClient';
 import { authService } from './authService';
+import { createRefCountedRealtime } from '../utils/realtimeSingleton';
 import {
   mergeChapterHeroRecords,
   type ChapterHeroRecord,
@@ -45,6 +46,23 @@ function writeLocalHeroMap(map: Record<string, ChapterHeroRecord>): void {
     // ignore storage quota errors cleanly
   }
 }
+
+const acquireChapterHeroRealtime = createRefCountedRealtime(
+  'garden-chapter-hero-sync',
+  (channel) =>
+    channel.on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'question_responses',
+        filter: `question_id=eq.${CHAPTER_HERO_QUESTION_ID}`,
+      },
+      () => {
+        void chapterHeroService.syncFromCloud();
+      }
+    )
+);
 
 export const chapterHeroService = {
   getHeroMap(): Record<string, ChapterHeroRecord> {
@@ -113,30 +131,7 @@ export const chapterHeroService = {
   },
 
   initRealtime(): () => void {
-    if (!isLiveSupabaseConfigured || !supabase) {
-      return () => {};
-    }
-
-    const client = supabase;
-    const channel = client
-      .channel('garden-chapter-hero-sync')
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'question_responses',
-          filter: `question_id=eq.${CHAPTER_HERO_QUESTION_ID}`,
-        },
-        () => {
-          void this.syncFromCloud();
-        }
-      )
-      .subscribe();
-
-    return () => {
-      client.removeChannel(channel);
-    };
+    return acquireChapterHeroRealtime(supabase, isLiveSupabaseConfigured);
   },
 
   async setChapterHeroPhoto(

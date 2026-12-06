@@ -1363,26 +1363,29 @@ export const notificationService = {
       }
     };
 
-    // 1. Birthdays & Special Occasions
+    // 1. Birthdays & Special Occasions (keep planned calendar notices gentle and non-presumptive)
     for (const c of getUpcomingCelebrations(refNow)) {
       const cleanCelebrationTitle = cleanDisplayName(c.title);
+      const isPlannedLunchDate = c.id === 'december-12';
       if (c.isToday) {
         enqueueReminder(
           {
             id: `rem-cel-${c.id}-${todayKey}`,
             type: 'date',
-            title: `Happy ${cleanCelebrationTitle}`,
+            title: isPlannedLunchDate
+              ? 'December 12 · Planned Lunch'
+              : `Happy ${cleanCelebrationTitle}`,
             message: c.subtitle,
             targetTab: 'time',
             senderId: 'garden',
-            senderName: 'Special Day',
+            senderName: isPlannedLunchDate ? 'Anticipated Date' : 'Special Day',
             recipientId: userId,
             isRead: readIds.has(`rem-cel-${c.id}-${todayKey}`),
             createdAt: refNow.toISOString(),
             isPrivate: false,
             entityId: c.id,
           },
-          true
+          !isPlannedLunchDate
         );
       } else if (c.daysUntil === 1) {
         enqueueReminder(
@@ -1390,7 +1393,9 @@ export const notificationService = {
             id: `rem-cel-eve-${c.id}-${todayKey}`,
             type: 'date',
             title: `${cleanCelebrationTitle} is Tomorrow`,
-            message: `${c.formattedDate} · ready to celebrate together?`,
+            message: isPlannedLunchDate
+              ? `${c.formattedDate} · looking forward to lunch if the day aligns`
+              : `${c.formattedDate} · ready to celebrate together?`,
             targetTab: 'time',
             senderId: 'garden',
             senderName: 'Our Calendar',
@@ -1400,7 +1405,7 @@ export const notificationService = {
             isPrivate: false,
             entityId: c.id,
           },
-          true
+          !isPlannedLunchDate
         );
       } else if (c.daysUntil <= 10) {
         const ymd = `${c.targetDate.getFullYear()}-${c.targetDate.getMonth() + 1}-${c.targetDate.getDate()}`;

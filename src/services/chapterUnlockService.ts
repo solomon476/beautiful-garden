@@ -1,5 +1,6 @@
 import { supabase, isLiveSupabaseConfigured } from './supabaseClient';
 import { authService } from './authService';
+import { createRefCountedRealtime } from '../utils/realtimeSingleton';
 import {
   mergeChapterUnlockRecords,
   type ChapterUnlockRecord,
@@ -45,6 +46,23 @@ function writeLocalUnlockMap(map: Record<string, ChapterUnlockRecord>): void {
     // ignore storage limits
   }
 }
+
+const acquireChapterUnlockRealtime = createRefCountedRealtime(
+  'garden-chapter-unlock-sync',
+  (channel) =>
+    channel.on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'question_responses',
+        filter: `question_id=eq.${CHAPTER_UNLOCK_QUESTION_ID}`,
+      },
+      () => {
+        void chapterUnlockService.syncFromCloud();
+      }
+    )
+);
 
 export const chapterUnlockService = {
   getUnlockMap(): Record<string, ChapterUnlockRecord> {
@@ -119,30 +137,7 @@ export const chapterUnlockService = {
   },
 
   initRealtime(): () => void {
-    if (!isLiveSupabaseConfigured || !supabase) {
-      return () => {};
-    }
-
-    const client = supabase;
-    const channel = client
-      .channel('garden-chapter-unlock-sync')
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'question_responses',
-          filter: `question_id=eq.${CHAPTER_UNLOCK_QUESTION_ID}`,
-        },
-        () => {
-          void this.syncFromCloud();
-        }
-      )
-      .subscribe();
-
-    return () => {
-      client.removeChannel(channel);
-    };
+    return acquireChapterUnlockRealtime(supabase, isLiveSupabaseConfigured);
   },
 
   async setChapterUnlocked(chapterId: string, unlocked: boolean): Promise<ChapterUnlockRecord> {

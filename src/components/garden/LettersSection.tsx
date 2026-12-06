@@ -18,15 +18,30 @@ import { GardenHeartButton } from './GardenHeartButton';
 import { likesService } from '../../services/likesService';
 import { KeepsakeLockBadge } from './KeepsakeLockBadge';
 import { getKeepsakeLockStatus } from '../../utils/keepsakeLock';
+import { useChapterOwnership } from '../../hooks/useChapterOwnership';
+import { filterItemsForChapter, resolveItemChapterId } from '../../utils/chapterOwnership';
+import { ChapterItemBadges, ChapterScopeBar, ChapterTargetSelect } from './ChapterOwnershipControls';
 import styles from './LettersSection.module.css';
 
-export const LettersSection: React.FC = () => {
+interface LettersSectionProps {
+  activeChapterId?: string;
+  activeChapterLabel?: string;
+}
+
+export const LettersSection: React.FC<LettersSectionProps> = ({
+  activeChapterId = 'birthday-2026',
+  activeChapterLabel = 'Ch.1',
+}) => {
   const [notes, setNotes] = useState<NoteEntry[]>(() => notesService.getCachedNotes());
   const [, setLoading] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<UserProfile>(authService.getCurrentUser());
+  const { shares, ownershipMap, allChapters, assignChapter, shareToChapter, unshareFromChapter } =
+    useChapterOwnership();
 
   // Filter state
   const [activeFilter, setActiveFilter] = useState<'all' | 'shared' | 'private'>('all');
+  const [chapterScope, setChapterScope] = useState<'chapter' | 'all'>('chapter');
+  const [targetChapterOverride, setTargetChapterOverride] = useState<string | null>(null);
 
   // Form State
   const [isComposing, setIsComposing] = useState<boolean>(false);
@@ -76,6 +91,7 @@ export const LettersSection: React.FC = () => {
     setTitle('');
     setBody('');
     setIsShared(false);
+    setTargetChapterOverride(null);
     setErrorMsg(null);
     setIsComposing(true);
   };
@@ -86,10 +102,13 @@ export const LettersSection: React.FC = () => {
     setTitle(note.title);
     setBody(note.body);
     setIsShared(note.isShared);
+    setTargetChapterOverride(resolveItemChapterId(note, ownershipMap));
     setErrorMsg(null);
     setIsComposing(true);
     setSelectedNote(null);
   };
+
+  const effectiveTargetChapterId = targetChapterOverride || activeChapterId;
 
   const handleSave = async () => {
     if (!body.trim()) {
@@ -98,12 +117,13 @@ export const LettersSection: React.FC = () => {
     }
 
     try {
-      await notesService.saveNote({
+      const saved = await notesService.saveNote({
         id: editingId || undefined,
         title,
         body,
         isShared,
       });
+      await assignChapter('note', saved.id, effectiveTargetChapterId);
 
       soundEngine.playChime(659.25, 1.2, 0.08);
       setIsComposing(false);
@@ -111,6 +131,7 @@ export const LettersSection: React.FC = () => {
       setTitle('');
       setBody('');
       setIsShared(false);
+      setTargetChapterOverride(null);
       await loadNotes();
     } catch (err: any) {
       setErrorMsg(err?.message || 'Could not save letter.');
@@ -153,7 +174,24 @@ export const LettersSection: React.FC = () => {
     }
   };
 
-  const filteredNotes = notes.filter((n) => {
+  const chapterNotes = filterItemsForChapter(
+    notes,
+    activeChapterId,
+    shares,
+    'note',
+    ownershipMap,
+    'chapter'
+  );
+  const scopedNotes = filterItemsForChapter(
+    notes,
+    activeChapterId,
+    shares,
+    'note',
+    ownershipMap,
+    chapterScope
+  );
+
+  const filteredNotes = scopedNotes.filter(({ item: n }) => {
     if (activeFilter === 'all') return true;
     if (activeFilter === 'shared') return n.isShared;
     if (activeFilter === 'private') return !n.isShared;
@@ -202,15 +240,15 @@ export const LettersSection: React.FC = () => {
           <div className={styles.heroStatsRow}>
             <div className={`${styles.heroStatChip} ${styles.statChipNeutral}`}>
               <span>💌</span>
-              <span>{notes.length} Total Letters</span>
+              <span>{chapterNotes.length} {activeChapterLabel} Letters</span>
             </div>
             <div className={`${styles.heroStatChip} ${styles.statChipShared}`}>
               <span>✨</span>
-              <span>{notes.filter((n) => n.isShared).length} Shared in Bloom</span>
+              <span>{chapterNotes.filter(({ item: n }) => n.isShared).length} Shared in Bloom</span>
             </div>
             <div className={`${styles.heroStatChip} ${styles.statChipPrivate}`}>
               <span>🔒</span>
-              <span>{notes.filter((n) => !n.isShared).length} Private Keepsakes</span>
+              <span>{chapterNotes.filter(({ item: n }) => !n.isShared).length} Private Keepsakes</span>
             </div>
           </div>
 
@@ -229,6 +267,14 @@ export const LettersSection: React.FC = () => {
       </section>
 
       {/* 2. Letters Grid — 2 Column Responsive Glass Cards */}
+      <ChapterScopeBar
+        scope={chapterScope}
+        onScopeChange={setChapterScope}
+        activeChapterLabel={activeChapterLabel}
+        itemCount={chapterNotes.length}
+        totalCount={notes.length}
+      />
+
       {filteredNotes.length === 0 ? (
         <div className={styles.emptyStateCard}>
           <div className={styles.emptyStateIcon}>
@@ -251,7 +297,8 @@ export const LettersSection: React.FC = () => {
         </div>
       ) : (
         <div className={styles.lettersGrid}>
-          {filteredNotes.map((note) => {
+          {filteredNotes.map((scoped) => {
+            const note = scoped.item;
             const isAddedByMe = note.authorId === currentUser.id;
 
             return (
@@ -315,6 +362,18 @@ export const LettersSection: React.FC = () => {
                     <p className={styles.letterExcerpt}>
                       “{note.body}” <span className="font-sans not-italic text-pink-300">♡</span>
                     </p>
+
+                    <ChapterItemBadges
+                      entityType="note"
+                      entityId={note.id}
+                      ownerChapterId={scoped.ownerChapterId}
+                      isSharedReference={scoped.isSharedReference}
+                      sharedInChapterIds={scoped.sharedInChapterIds}
+                      activeChapterId={activeChapterId}
+                      chapters={allChapters}
+                      onShareToChapter={shareToChapter}
+                      onUnshareFromChapter={unshareFromChapter}
+                    />
                   </div>
                 </div>
 
@@ -672,6 +731,13 @@ export const LettersSection: React.FC = () => {
                   partnerName={partner.displayName}
                 />
               </div>
+
+              <ChapterTargetSelect
+                value={effectiveTargetChapterId}
+                onChange={setTargetChapterOverride}
+                chapters={allChapters}
+                label="Save to Chapter"
+              />
 
               {errorMsg && (
                 <p className={styles.formError}>

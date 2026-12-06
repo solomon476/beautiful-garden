@@ -16,12 +16,28 @@ import { parseCapsuleReleaseDate } from '../../utils/dateParser';
 import { GardenHeartButton } from './GardenHeartButton';
 import { KeepsakeLockBadge } from './KeepsakeLockBadge';
 import { getKeepsakeLockStatus } from '../../utils/keepsakeLock';
+import { useChapterOwnership } from '../../hooks/useChapterOwnership';
+import { filterItemsForChapter, resolveItemChapterId } from '../../utils/chapterOwnership';
+import { ChapterItemBadges, ChapterScopeBar, ChapterTargetSelect } from './ChapterOwnershipControls';
 import styles from './TimeCapsuleSection.module.css';
 
-export const TimeCapsuleSection: React.FC = () => {
+interface TimeCapsuleSectionProps {
+  activeChapterId?: string;
+  activeChapterLabel?: string;
+}
+
+export const TimeCapsuleSection: React.FC<TimeCapsuleSectionProps> = ({
+  activeChapterId = 'birthday-2026',
+  activeChapterLabel = 'Ch.1',
+}) => {
   const [capsules, setCapsules] = useState<TimeCapsuleEntry[]>(() => timeCapsuleService.getCachedCapsules());
   const [, setLoading] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<UserProfile>(authService.getCurrentUser());
+  const { shares, ownershipMap, allChapters, assignChapter, shareToChapter, unshareFromChapter } =
+    useChapterOwnership();
+  const [chapterScope, setChapterScope] = useState<'chapter' | 'all'>('chapter');
+  const [targetChapterOverride, setTargetChapterOverride] = useState<string | null>(null);
+  const effectiveTargetChapterId = targetChapterOverride || activeChapterId;
 
   // Form State
   const [isCreating, setIsCreating] = useState<boolean>(false);
@@ -71,6 +87,7 @@ export const TimeCapsuleSection: React.FC = () => {
     const nextMonth = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
     setReleaseDate(nextMonth.toISOString().slice(0, 10));
     setIsShared(true);
+    setTargetChapterOverride(null);
     setErrorMsg(null);
     setIsCreating(true);
   };
@@ -97,6 +114,7 @@ export const TimeCapsuleSection: React.FC = () => {
       setReleaseDate('');
     }
     setIsShared(cap.isShared);
+    setTargetChapterOverride(resolveItemChapterId(cap, ownershipMap));
     setErrorMsg(null);
     setSelectedCapsule(null);
     setIsCreating(true);
@@ -119,17 +137,20 @@ export const TimeCapsuleSection: React.FC = () => {
           releaseAt: releaseTime,
           isShared,
         });
+        await assignChapter('capsule', editingCapsuleId, effectiveTargetChapterId);
       } else {
-        await timeCapsuleService.createCapsule({
+        const created = await timeCapsuleService.createCapsule({
           title,
           body,
           releaseAt: releaseTime,
           isShared,
         });
+        await assignChapter('capsule', created.id, effectiveTargetChapterId);
       }
 
       soundEngine.playHarpStrum();
       setEditingCapsuleId(null);
+      setTargetChapterOverride(null);
       setIsCreating(false);
       await loadCapsules();
     } catch (err: any) {
@@ -212,9 +233,37 @@ export const TimeCapsuleSection: React.FC = () => {
         </div>
 
         {/* 3. Grid of Sealed & Unlocked Capsules */}
-        {capsules.length > 0 && (
+        <ChapterScopeBar
+          scope={chapterScope}
+          onScopeChange={setChapterScope}
+          activeChapterLabel={activeChapterLabel}
+          itemCount={
+            filterItemsForChapter(
+              capsules,
+              activeChapterId,
+              shares,
+              'capsule',
+              ownershipMap,
+              'chapter'
+            ).length
+          }
+          totalCount={capsules.length}
+        />
+
+        {(() => {
+          const displayedCapsules = filterItemsForChapter(
+            capsules,
+            activeChapterId,
+            shares,
+            'capsule',
+            ownershipMap,
+            chapterScope
+          );
+          if (displayedCapsules.length === 0) return null;
+          return (
           <div className={styles.capsulesGrid}>
-            {capsules.map((cap) => {
+            {displayedCapsules.map((scoped) => {
+              const cap = scoped.item;
               const isAuthor = cap.authorId === currentUser.id;
               const release = parseCapsuleReleaseDate(cap.releaseAt);
               const isUnlocked = release <= now;
@@ -256,7 +305,7 @@ export const TimeCapsuleSection: React.FC = () => {
 
                     <h3 className={styles.capsuleTitle}>{cap.title}</h3>
 
-                    <p className={styles.capsuleBodyPreview}>
+                      <p className={styles.capsuleBodyPreview}>
                       {isUnlocked || isAuthor ? (
                         cap.body
                       ) : (
@@ -265,6 +314,18 @@ export const TimeCapsuleSection: React.FC = () => {
                         </span>
                       )}
                     </p>
+
+                    <ChapterItemBadges
+                      entityType="capsule"
+                      entityId={cap.id}
+                      ownerChapterId={scoped.ownerChapterId}
+                      isSharedReference={scoped.isSharedReference}
+                      sharedInChapterIds={scoped.sharedInChapterIds}
+                      activeChapterId={activeChapterId}
+                      chapters={allChapters}
+                      onShareToChapter={shareToChapter}
+                      onUnshareFromChapter={unshareFromChapter}
+                    />
                   </div>
 
                   <div className={styles.capsuleFooter}>
@@ -351,7 +412,8 @@ export const TimeCapsuleSection: React.FC = () => {
               );
             })}
           </div>
-        )}
+          );
+        })()}
       </div>
 
       {/* 4. Create Time Capsule Modal */}
@@ -441,6 +503,13 @@ export const TimeCapsuleSection: React.FC = () => {
                   </>
                 )}
               </button>
+
+              <ChapterTargetSelect
+                value={effectiveTargetChapterId}
+                onChange={setTargetChapterOverride}
+                chapters={allChapters}
+                label="Seal into Chapter"
+              />
 
               {errorMsg && (
                 <div style={{

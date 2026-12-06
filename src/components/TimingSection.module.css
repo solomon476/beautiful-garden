@@ -231,3 +231,44 @@
   font-weight: 300;
   color: #cbd5e1;
 }
+
+.shorelineTheme .topBadge {
+  background: rgba(14, 165, 233, 0.16);
+  border-color: rgba(125, 211, 252, 0.36);
+  color: #bae6fd;
+  box-shadow: 0 4px 14px rgba(14, 165, 233, 0.14);
+}
+
+.shorelineTheme .journalCard {
+  background: linear-gradient(155deg, rgba(9, 23, 46, 0.88) 0%, rgba(4, 13, 28, 0.94) 100%);
+  border-color: rgba(125, 211, 252, 0.3);
+  box-shadow:
+    0 22px 48px -14px rgba(2, 6, 18, 0.78),
+    0 0 28px rgba(56, 189, 248, 0.12),
+    inset 0 1px 1px rgba(224, 242, 254, 0.14);
+}
+
+.shorelineTheme .journalCard:hover {
+  border-color: rgba(186, 230, 253, 0.48);
+}
+
+.shorelineTheme .bookmarkRibbon {
+  background: linear-gradient(180deg, #0284c7 0%, #38bdf8 100%);
+  box-shadow: 0 6px 16px rgba(14, 165, 233, 0.34);
+}
+
+.shorelineTheme .excerptWrap {
+  border-left-color: rgba(125, 211, 252, 0.55);
+}
+
+.shorelineTheme .excerptLine {
+  color: #e0f2fe;
+}
+
+.shorelineTheme .pillarLabel {
+  color: #bae6fd;
+}
+
+.shorelineTheme .pillarCard:hover {
+  border-color: rgba(125, 211, 252, 0.36);
+}

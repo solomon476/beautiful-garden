@@ -15,7 +15,15 @@ import { DecoratedPrivacyToggle } from './DecoratedPrivacyToggle';
 import { GardenHeartButton } from './GardenHeartButton';
 import { KeepsakeLockBadge } from './KeepsakeLockBadge';
 import { getKeepsakeLockStatus } from '../../utils/keepsakeLock';
+import { useChapterOwnership } from '../../hooks/useChapterOwnership';
+import { filterItemsForChapter, resolveItemChapterId } from '../../utils/chapterOwnership';
+import { ChapterItemBadges, ChapterScopeBar, ChapterTargetSelect } from './ChapterOwnershipControls';
 import styles from './PetalNotesSpace.module.css';
+
+interface PetalNotesSpaceProps {
+  activeChapterId?: string;
+  activeChapterLabel?: string;
+}
 
 const PALETTE = [
   { color: '#f472b6', bgGradient: 'from-pink-500/25 via-rose-500/15 to-transparent', emoji: '🌸', name: 'Cherry Blossom' },
@@ -26,10 +34,17 @@ const PALETTE = [
   { color: '#34d399', bgGradient: 'from-emerald-500/25 via-teal-500/15 to-transparent', emoji: '🌿', name: 'Fresh Fern' },
 ];
 
-export const PetalNotesSpace: React.FC = () => {
+export const PetalNotesSpace: React.FC<PetalNotesSpaceProps> = ({
+  activeChapterId = 'birthday-2026',
+  activeChapterLabel = 'Ch.1',
+}) => {
   const [petals, setPetals] = useState<PetalNoteEntry[]>(() => petalNotesService.getCachedPetals());
   const [, setLoading] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<UserProfile>(authService.getCurrentUser());
+  const { shares, ownershipMap, allChapters, assignChapter, shareToChapter, unshareFromChapter } =
+    useChapterOwnership();
+  const [chapterScope, setChapterScope] = useState<'chapter' | 'all'>('chapter');
+  const [targetChapterOverride, setTargetChapterOverride] = useState<string | null>(null);
 
   // Form state
   const [isComposing, setIsComposing] = useState<boolean>(false);
@@ -70,6 +85,7 @@ export const PetalNotesSpace: React.FC = () => {
     setBody('');
     setSelectedTheme(PALETTE[0]);
     setIsShared(true);
+    setTargetChapterOverride(null);
     setIsComposing(true);
 
     setTimeout(() => {
@@ -97,6 +113,7 @@ export const PetalNotesSpace: React.FC = () => {
       PALETTE.find((p) => p.color === petal.color || p.emoji === petal.emoji) || PALETTE[0];
     setSelectedTheme(matchedTheme);
     setIsShared(petal.isShared);
+    setTargetChapterOverride(resolveItemChapterId(petal, ownershipMap));
     setActivePetal(null);
     setIsComposing(true);
     setTimeout(() => {
@@ -104,6 +121,8 @@ export const PetalNotesSpace: React.FC = () => {
       textareaRef.current?.focus();
     }, 120);
   };
+
+  const effectiveTargetChapterId = targetChapterOverride || activeChapterId;
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -123,11 +142,13 @@ export const PetalNotesSpace: React.FC = () => {
             emoji: selectedTheme.emoji,
             isShared,
           });
+      await assignChapter('petal', savedEntry.id, effectiveTargetChapterId);
 
       soundEngine.playChime(659.25, 1.0, 0.08);
       setEditingPetalId(null);
       setIsComposing(false);
       setBody('');
+      setTargetChapterOverride(null);
       // Instantly bloom on screen
       setPetals((prev) => [savedEntry, ...prev.filter((p) => p.id !== savedEntry.id)]);
       await loadPetals();
@@ -180,6 +201,23 @@ export const PetalNotesSpace: React.FC = () => {
     soundEngine.playSparkle();
     setActivePetal(p);
   };
+
+  const chapterPetals = filterItemsForChapter(
+    petals,
+    activeChapterId,
+    shares,
+    'petal',
+    ownershipMap,
+    'chapter'
+  );
+  const displayedPetals = filterItemsForChapter(
+    petals,
+    activeChapterId,
+    shares,
+    'petal',
+    ownershipMap,
+    chapterScope
+  );
 
   return (
     <div className={styles.petalsSection}>
@@ -365,6 +403,13 @@ export const PetalNotesSpace: React.FC = () => {
               privateSubtitle="Saved secretly on your profile. Hidden from partner until you choose to bloom it 🔒"
             />
 
+            <ChapterTargetSelect
+              value={effectiveTargetChapterId}
+              onChange={setTargetChapterOverride}
+              chapters={allChapters}
+              label="Plant in Chapter"
+            />
+
             <div style={{
               display: 'flex',
               alignItems: 'center',
@@ -402,7 +447,15 @@ export const PetalNotesSpace: React.FC = () => {
       )}
 
       {/* Grid of Petals */}
-      {petals.length === 0 ? (
+      <ChapterScopeBar
+        scope={chapterScope}
+        onScopeChange={setChapterScope}
+        activeChapterLabel={activeChapterLabel}
+        itemCount={chapterPetals.length}
+        totalCount={petals.length}
+      />
+
+      {displayedPetals.length === 0 ? (
         <div className={styles.invitationCard} style={{ maxWidth: '440px', margin: '40px auto' }}>
           <div style={{
             width: '48px',
@@ -435,7 +488,8 @@ export const PetalNotesSpace: React.FC = () => {
       ) : (
         <>
           <div className={styles.petalsGrid}>
-            {petals.map((petal) => {
+            {displayedPetals.map((scoped) => {
+              const petal = scoped.item;
               const isMine = petal.authorId === currentUser.id;
 
               return (
@@ -498,6 +552,18 @@ export const PetalNotesSpace: React.FC = () => {
                       “{petal.body}”
                     </p>
                   </div>
+
+                  <ChapterItemBadges
+                    entityType="petal"
+                    entityId={petal.id}
+                    ownerChapterId={scoped.ownerChapterId}
+                    isSharedReference={scoped.isSharedReference}
+                    sharedInChapterIds={scoped.sharedInChapterIds}
+                    activeChapterId={activeChapterId}
+                    chapters={allChapters}
+                    onShareToChapter={shareToChapter}
+                    onUnshareFromChapter={unshareFromChapter}
+                  />
 
                   <div className={styles.petalFooter} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
                     <span className={styles.petalAuthorSignature}>

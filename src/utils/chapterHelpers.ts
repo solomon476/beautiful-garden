@@ -218,6 +218,37 @@ export function isChapterActivated(
   return referenceDate.getTime() >= parsed.getTime();
 }
 
+/**
+ * Returns true specifically on December 12 (local calendar day) so subtle anticipated
+ * lunch-date visual touches appear on that day alone without activating Chapter 2.
+ */
+export function isDecember12Date(referenceDate: Date = new Date()): boolean {
+  return referenceDate.getMonth() === 11 && referenceDate.getDate() === 12;
+}
+
+/**
+ * Shared newest-timestamp-wins reducer per chapterId for synchronized chapter records.
+ */
+function mergeLatestChapterRecords<
+  T extends { chapterId: string; updatedAt: string }
+>(records: T[]): Record<string, T> {
+  const byChapter: Record<string, T> = {};
+  for (const rec of records) {
+    if (!rec || !rec.chapterId) continue;
+    const prev = byChapter[rec.chapterId];
+    if (!prev) {
+      byChapter[rec.chapterId] = rec;
+      continue;
+    }
+    const prevTs = Date.parse(prev.updatedAt) || 0;
+    const nextTs = Date.parse(rec.updatedAt) || 0;
+    if (nextTs >= prevTs) {
+      byChapter[rec.chapterId] = rec;
+    }
+  }
+  return byChapter;
+}
+
 export interface ChapterUnlockRecord {
   chapterId: string;
   unlocked: boolean;
@@ -233,21 +264,7 @@ export interface ChapterUnlockRecord {
 export function mergeChapterUnlockRecords(
   records: ChapterUnlockRecord[]
 ): Record<string, ChapterUnlockRecord> {
-  const byChapter: Record<string, ChapterUnlockRecord> = {};
-  for (const rec of records) {
-    if (!rec || !rec.chapterId) continue;
-    const prev = byChapter[rec.chapterId];
-    if (!prev) {
-      byChapter[rec.chapterId] = rec;
-      continue;
-    }
-    const prevTs = Date.parse(prev.updatedAt) || 0;
-    const nextTs = Date.parse(rec.updatedAt) || 0;
-    if (nextTs >= prevTs) {
-      byChapter[rec.chapterId] = rec;
-    }
-  }
-  return byChapter;
+  return mergeLatestChapterRecords(records);
 }
 
 /**
@@ -286,6 +303,17 @@ export interface ChapterBackdropSpec {
   monochrome?: boolean;
 }
 
+export interface ChapterSoundtrackRecord {
+  chapterId: string;
+  audioUrl: string; // Empty string clears selection back to unconfigured state
+  title: string;
+  artist: string;
+  sourceSongId?: string;
+  updatedAt: string;
+  updatedBy: string;
+  updatedByName: string;
+}
+
 /**
  * Merges cloud and local chapter hero photo overrides using newest-timestamp-wins
  * per chapter so both phones stay aligned on the latest chosen hero snapshot.
@@ -293,21 +321,17 @@ export interface ChapterBackdropSpec {
 export function mergeChapterHeroRecords(
   records: ChapterHeroRecord[]
 ): Record<string, ChapterHeroRecord> {
-  const byChapter: Record<string, ChapterHeroRecord> = {};
-  for (const rec of records) {
-    if (!rec || !rec.chapterId) continue;
-    const prev = byChapter[rec.chapterId];
-    if (!prev) {
-      byChapter[rec.chapterId] = rec;
-      continue;
-    }
-    const prevTs = Date.parse(prev.updatedAt) || 0;
-    const nextTs = Date.parse(rec.updatedAt) || 0;
-    if (nextTs >= prevTs) {
-      byChapter[rec.chapterId] = rec;
-    }
-  }
-  return byChapter;
+  return mergeLatestChapterRecords(records);
+}
+
+/**
+ * Merges cloud and local configured chapter soundtracks using newest-timestamp-wins
+ * per chapter so Chapter 2's chosen track stays aligned across devices.
+ */
+export function mergeChapterSoundtrackRecords(
+  records: ChapterSoundtrackRecord[]
+): Record<string, ChapterSoundtrackRecord> {
+  return mergeLatestChapterRecords(records);
 }
 
 /**

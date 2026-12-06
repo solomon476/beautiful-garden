@@ -558,3 +558,36 @@
   line-height: 1.55;
 }
 
+.shorelineTheme .topBadge {
+  background: rgba(14, 165, 233, 0.16);
+  border-color: rgba(125, 211, 252, 0.36);
+  color: #bae6fd;
+}
+
+.shorelineTheme .envelopeStage {
+  background: linear-gradient(160deg, rgba(9, 23, 48, 0.84) 0%, rgba(4, 13, 28, 0.92) 100%);
+  border-color: rgba(125, 211, 252, 0.3);
+  box-shadow:
+    0 28px 60px rgba(2, 6, 18, 0.7),
+    0 0 38px rgba(56, 189, 248, 0.14),
+    inset 0 1px 0 rgba(224, 242, 254, 0.12);
+}
+
+.shorelineTheme .candleHalo {
+  background: radial-gradient(
+    circle,
+    rgba(56, 189, 248, 0.22) 0%,
+    rgba(186, 230, 253, 0.12) 48%,
+    transparent 74%
+  );
+}
+
+.shorelineTheme .envelopeBody {
+  background: linear-gradient(155deg, #0b2140 0%, #07172e 55%, #041022 100%);
+}
+
+.shorelineTheme .primaryActionBtn {
+  background: linear-gradient(90deg, #0284c7, #38bdf8);
+  box-shadow: 0 10px 24px rgba(14, 165, 233, 0.3);
+}
+

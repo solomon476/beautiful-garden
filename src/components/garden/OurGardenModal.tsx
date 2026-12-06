@@ -44,6 +44,7 @@ interface OurGardenModalProps {
   initialTab?: TabKey;
   activeChapterId?: string;
   activeChapterLabel?: string;
+  onSelectChapter?: (chapterId: string) => void;
 }
 
 type TabKey =
@@ -83,6 +84,7 @@ export const OurGardenModal: React.FC<OurGardenModalProps> = ({
   initialTab = 'garden',
   activeChapterId = 'birthday-2026',
   activeChapterLabel = 'Ch.1',
+  onSelectChapter,
 }) => {
   const [activeTab, setActiveTab] = useState<TabKey>(initialTab);
   const [currentUser, setCurrentUser] = useState<UserProfile>(authService.getCurrentUser());
@@ -399,34 +401,69 @@ export const OurGardenModal: React.FC<OurGardenModalProps> = ({
                 currentUser={currentUser}
                 onOpenAddStudio={handleOpenQuickAdd}
                 onJumpToHome={handleGoHome}
+                onSelectChapter={onSelectChapter}
               />
             )}
 
-            {activeTab === 'letters' && <LettersSection />}
-            {activeTab === 'sound' && <SoundGardenSection />}
-            {activeTab === 'shelf' && <ExchangeShelfSection onPlanDate={handlePlanDateFromShelf} />}
+            {activeTab === 'letters' && (
+              <LettersSection
+                activeChapterId={activeChapterId}
+                activeChapterLabel={activeChapterLabel}
+              />
+            )}
+            {activeTab === 'sound' && (
+              <SoundGardenSection
+                activeChapterId={activeChapterId}
+                activeChapterLabel={activeChapterLabel}
+              />
+            )}
+            {activeTab === 'shelf' && (
+              <ExchangeShelfSection
+                activeChapterId={activeChapterId}
+                activeChapterLabel={activeChapterLabel}
+                onPlanDate={handlePlanDateFromShelf}
+              />
+            )}
             {activeTab === 'archive' && (
               <LittleArchiveSection
                 activeChapterId={activeChapterId}
                 activeChapterLabel={activeChapterLabel}
               />
             )}
-            {activeTab === 'petals' && <PetalNotesSpace />}
+            {activeTab === 'petals' && (
+              <PetalNotesSpace
+                activeChapterId={activeChapterId}
+                activeChapterLabel={activeChapterLabel}
+              />
+            )}
             {activeTab === 'time' && (
               <OurTimeSection
+                activeChapterId={activeChapterId}
+                activeChapterLabel={activeChapterLabel}
                 pendingDraft={plannedDateDraft}
                 onDraftConsumed={() => setPlannedDateDraft(null)}
               />
             )}
             {activeTab === 'questions' && <LittleQuestionsSection />}
-            {activeTab === 'capsule' && <TimeCapsuleSection />}
-            {activeTab === 'moods' && <MoodGardenSection />}
+            {activeTab === 'capsule' && (
+              <TimeCapsuleSection
+                activeChapterId={activeChapterId}
+                activeChapterLabel={activeChapterLabel}
+              />
+            )}
+            {activeTab === 'moods' && (
+              <MoodGardenSection
+                activeChapterId={activeChapterId}
+                activeChapterLabel={activeChapterLabel}
+              />
+            )}
             {activeTab === 'world' && <WorldAroundUsSection />}
             {activeTab === 'more' && (
               <MoreGardenSection
                 currentUser={currentUser}
                 onSelectTab={(tab: TabKey) => handleSelectTab(tab)}
                 onJumpToHome={handleGoHome}
+                onSelectChapter={onSelectChapter}
               />
             )}
           </GardenErrorBoundary>
@@ -525,6 +562,7 @@ export const OurGardenModal: React.FC<OurGardenModalProps> = ({
         <QuickAddStudioModal
           isOpen={isQuickAddOpen}
           initialType={quickAddType}
+          activeChapterId={activeChapterId}
           onClose={() => setIsQuickAddOpen(false)}
           onSuccess={(type: QuickAddType) => {
             if (type === 'photo') setActiveTab('archive');

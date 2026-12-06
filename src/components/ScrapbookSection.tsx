@@ -19,6 +19,8 @@ import {
 import { giftContent, type MemoryItem } from '../data/giftContent';
 import { getActiveChapter, type GardenChapter } from '../data/chapters';
 import { prioritizeChapterMemories } from '../utils/chapterHelpers';
+import { filterItemsForChapter } from '../utils/chapterOwnership';
+import { useChapterOwnership } from '../hooks/useChapterOwnership';
 import { PhotoLightbox } from './PhotoLightbox';
 import { soundEngine } from '../utils/audio';
 import { memoryArchiveService, authService } from '../services/gardenService';
@@ -68,6 +70,7 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({
   const [archiveMemories, setArchiveMemories] = useState<MemoryItem[]>(() =>
     getVisibleCachedMemoryItems()
   );
+  const { shares, ownershipMap } = useChapterOwnership();
   const [viewMode, setViewMode] = useState<'cards' | 'grid'>('grid');
   const [expandedByChapter, setExpandedByChapter] = useState<Record<string, boolean>>({});
   const showAllMoments = Boolean(expandedByChapter[chapter.id]);
@@ -131,13 +134,28 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({
   }, []);
 
   const deletedIds = new Set(memoryArchiveService.getDeletedMemoryIds());
-  // Deduplicate by memory ID and distinct media so photos never multiply yet never collide
+  // Filter uploaded archive memories strictly to items owned by OR shared into this chapter
+  const chapterScopedArchive = filterItemsForChapter(
+    archiveMemories,
+    chapter.id,
+    shares,
+    'memory',
+    ownershipMap,
+    'chapter'
+  ).map((entry) => entry.item);
+
+  // Deduplicate by memory ID and distinct media so photos never multiply yet never collide.
+  // Chapter 1 preserves giftContent.memories when zero uploaded memories exist yet.
   const seenIds = new Set<string>();
   const seenMedia = new Set<string>();
   const dedupedMemories: MemoryItem[] = [];
-  // User-uploaded archive memories come first; fallback to chapter / giftContent memories if none uploaded
-  const fallbackMemories = chapter.fallbackMemories || giftContent.memories;
-  const sourceList = archiveMemories.length > 0 ? archiveMemories : fallbackMemories;
+  const fallbackMemories =
+    chapter.fallbackMemories !== undefined
+      ? chapter.fallbackMemories
+      : chapter.id === 'birthday-2026'
+      ? giftContent.memories
+      : [];
+  const sourceList = chapterScopedArchive.length > 0 ? chapterScopedArchive : fallbackMemories;
   for (const m of sourceList) {
     const mediaKey = m.videoMediaId || m.videoUrl || m.photoUrl || m.id;
     if (!seenIds.has(m.id) && !seenMedia.has(mediaKey) && !deletedIds.has(m.id)) {
@@ -253,7 +271,13 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({
       {/* Chapter Spotlight Kicker when section meta or event filtering is active */}
       {chapter.memoriesSpotlight.sectionKicker && (
         <div className="text-center mt-5 mb-2">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-pink-500/15 border border-pink-400/30 text-[11px] font-semibold uppercase tracking-wider text-pink-200">
+          <div
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[11px] font-semibold uppercase tracking-wider ${
+              chapter.accentTheme === 'shoreline'
+                ? 'bg-sky-500/15 border-sky-400/35 text-sky-200'
+                : 'bg-pink-500/15 border-pink-400/30 text-pink-200'
+            }`}
+          >
             <span>📸 {chapter.memoriesSpotlight.sectionKicker}</span>
             {isEventSpotlightActive && spotlight.remaining.length > 0 && (
               <span className="text-amber-200/90">• {spotlight.featured.length} spotlighted</span>
@@ -300,8 +324,33 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({
         </button>
       </div>
 
-      {/* Grid of Memory Cards */}
-      {viewMode === 'grid' ? (
+      {/* Empty State when a new/independent chapter has zero assigned or shared memories yet */}
+      {visibleMemories.length === 0 ? (
+        <div
+          className="text-center rounded-3xl p-8 max-w-lg mx-auto border border-white/15 bg-slate-900/55 backdrop-blur-md space-y-3"
+        >
+          <div className="text-2xl">📷</div>
+          <h4 className="font-serif text-lg font-bold text-white">
+            No Photos in {chapter.shortLabel} Yet
+          </h4>
+          <p className="text-xs text-slate-300 leading-relaxed">
+            Memories belong only to the chapter they were saved in unless you intentionally share them. Add a new photograph here or share an existing keepsake into {chapter.shortLabel} from Our Archive.
+          </p>
+          {onOpenArchive && (
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playSparkle();
+                onOpenArchive();
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-100 text-xs font-semibold cursor-pointer"
+            >
+              <Camera className="w-3.5 h-3.5" />
+              <span>Open Our Archive</span>
+            </button>
+          )}
+        </div>
+      ) : viewMode === 'grid' ? (
         /* ================= Mini Grid Mode (Horizontal Split Glass Cards) ================= */
         <div className="archive-memory-grid">
           {visibleMemories.map((memory, index) => {

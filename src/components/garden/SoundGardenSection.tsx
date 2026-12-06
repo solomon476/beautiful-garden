@@ -29,12 +29,19 @@ import {
   Edit3,
 } from 'lucide-react';
 import { soundGardenService, authService } from '../../services/gardenService';
+import {
+  chapterSoundtrackService,
+  type ChapterSoundtrackRecord,
+} from '../../services/chapterSoundtrackService';
 import { likesService } from '../../services/likesService';
 import type { SongEntry, SongStatus, UserProfile } from '../../types/garden';
 import { soundEngine } from '../../utils/audio';
 import { mediaStorage } from '../../utils/mediaStorage';
 import { KeepsakeLockBadge } from './KeepsakeLockBadge';
 import { getKeepsakeLockStatus } from '../../utils/keepsakeLock';
+import { useChapterOwnership } from '../../hooks/useChapterOwnership';
+import { filterItemsForChapter, resolveItemChapterId } from '../../utils/chapterOwnership';
+import { ChapterItemBadges, ChapterScopeBar, ChapterTargetSelect } from './ChapterOwnershipControls';
 import {
   extractMusicUrl,
   extractSpotifyTrackId,
@@ -48,10 +55,31 @@ import { VoiceNoteRecorder } from './VoiceNoteRecorder';
 import { GardenAudioPlayer } from './GardenAudioPlayer';
 import styles from './SoundGardenSection.module.css';
 
-export const SoundGardenSection: React.FC = () => {
+interface SoundGardenSectionProps {
+  activeChapterId?: string;
+  activeChapterLabel?: string;
+}
+
+export const SoundGardenSection: React.FC<SoundGardenSectionProps> = ({
+  activeChapterId = 'birthday-2026',
+  activeChapterLabel = 'Ch.1',
+}) => {
   const [songs, setSongs] = useState<SongEntry[]>(() => soundGardenService.getCachedSongs());
   const [, setLoading] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<UserProfile>(authService.getCurrentUser());
+  const { shares, ownershipMap, allChapters, assignChapter, shareToChapter, unshareFromChapter } =
+    useChapterOwnership();
+  const [chapterScope, setChapterScope] = useState<'chapter' | 'all'>('chapter');
+  const [targetChapterOverride, setTargetChapterOverride] = useState<string | null>(null);
+  const effectiveTargetChapterId = targetChapterOverride || activeChapterId;
+  const [chapterSoundtracks, setChapterSoundtracks] = useState<
+    Record<string, ChapterSoundtrackRecord>
+  >(() => chapterSoundtrackService.getSoundtrackMap());
+  const [isEditingChapterAudio, setIsEditingChapterAudio] = useState<boolean>(false);
+  const [chapterAudioUrlDraft, setChapterAudioUrlDraft] = useState<string>('');
+  const [chapterAudioTitleDraft, setChapterAudioTitleDraft] = useState<string>('');
+  const [chapterAudioArtistDraft, setChapterAudioArtistDraft] = useState<string>('');
+  const [chapterAudioNotice, setChapterAudioNotice] = useState<string | null>(null);
 
   // Filter & Sub-Nav state
   type SubTab = 'discover' | 'my_tracks' | 'received' | 'playlists' | 'shared';
@@ -122,12 +150,52 @@ export const SoundGardenSection: React.FC = () => {
 
   useEffect(() => {
     loadSongs();
+    void chapterSoundtrackService.syncFromCloud();
+    const unsubTrackMap = chapterSoundtrackService.subscribe(() => {
+      setChapterSoundtracks(chapterSoundtrackService.getSoundtrackMap());
+    });
     const unsubscribe = authService.subscribeUser((u) => {
       setCurrentUser(u);
       loadSongs(true);
     });
-    return unsubscribe;
+    return () => {
+      unsubTrackMap();
+      unsubscribe();
+    };
   }, []);
+
+  const activeChapterMeta = allChapters.find((c) => c.id === activeChapterId);
+  const displayChapterTitle = activeChapterMeta?.shortLabel || activeChapterLabel;
+  const isBirthdayChapter = activeChapterId === 'birthday-2026';
+  const activeChapterSoundtrack = chapterSoundtracks[activeChapterId];
+  const hasConfiguredChapterSoundtrack = Boolean(activeChapterSoundtrack?.audioUrl?.trim());
+  const playableUploadedTracks = songs.filter(
+    (s) => Boolean(s.audioUrl && !s.audioUrl.startsWith('blob:') && !s.isVoiceNote)
+  );
+
+  const handleSetActiveChapterSoundtrack = async (input: {
+    audioUrl: string;
+    title: string;
+    artist: string;
+    sourceSongId?: string;
+  }) => {
+    if (isBirthdayChapter) return;
+    await chapterSoundtrackService.setChapterSoundtrack(activeChapterId, input);
+    soundEngine.playChime(659.25, 1.0, 0.08);
+    setChapterAudioNotice(
+      `Set "${input.title}" as ${displayChapterTitle} background soundtrack 🎵`
+    );
+    setIsEditingChapterAudio(false);
+    window.setTimeout(() => setChapterAudioNotice(null), 4000);
+  };
+
+  const handleClearActiveChapterSoundtrack = async () => {
+    if (isBirthdayChapter) return;
+    await chapterSoundtrackService.clearChapterSoundtrack(activeChapterId);
+    soundEngine.playSparkle();
+    setChapterAudioNotice(`Cleared ${displayChapterTitle} background soundtrack.`);
+    window.setTimeout(() => setChapterAudioNotice(null), 3500);
+  };
 
   const handleOpenAdd = () => {
     soundEngine.playSparkle();
@@ -140,6 +208,7 @@ export const SoundGardenSection: React.FC = () => {
     setAudioUrl(undefined);
     setAudioFileName(undefined);
     setIsVoiceNote(false);
+    setTargetChapterOverride(null);
     setErrorMsg(null);
     setSpotifyLoading(false);
     setSpotifyDetected(null);
@@ -173,6 +242,7 @@ export const SoundGardenSection: React.FC = () => {
     setAudioFileName(undefined);
     setIsVoiceNote(true);
     setErrorMsg(null);
+    setTargetChapterOverride(null);
     setSpotifyLoading(false);
     setSpotifyDetected(null);
     setAddMode('record');
@@ -288,6 +358,7 @@ export const SoundGardenSection: React.FC = () => {
     setAudioFileName(song.audioFileName);
     setIsVoiceNote(Boolean(song.isVoiceNote));
     setSpotifyDetected(null);
+    setTargetChapterOverride(resolveItemChapterId(song, ownershipMap));
     setErrorMsg(null);
     setAddMode(song.musicUrl ? 'spotify' : song.isVoiceNote ? 'record' : 'upload');
     setSelectedSong(null);
@@ -340,14 +411,16 @@ export const SoundGardenSection: React.FC = () => {
           message,
           status,
         });
+        await assignChapter('song', editingSong.id, effectiveTargetChapterId);
         soundEngine.playChime(523.25, 1.2, 0.08);
         setEditingSong(null);
+        setTargetChapterOverride(null);
         setIsAdding(false);
         await loadSongs(true);
         return;
       }
 
-      await soundGardenService.addSong({
+      const createdSong = await soundGardenService.addSong({
         title: resolvedTitle,
         artist: resolvedArtist,
         musicUrl: cleanedUrl || undefined,
@@ -358,8 +431,10 @@ export const SoundGardenSection: React.FC = () => {
         status,
         coverUrl: metaThumb || undefined,
       });
+      await assignChapter('song', createdSong.id, effectiveTargetChapterId);
 
       soundEngine.playChime(523.25, 1.2, 0.08);
+      setTargetChapterOverride(null);
       setIsAdding(false);
       setNowPlayingIndex(0);
       await loadSongs(true);
@@ -665,7 +740,7 @@ export const SoundGardenSection: React.FC = () => {
         : currentNowPlaying?.artist || 'Spotify Track');
 
     try {
-      await soundGardenService.addSong({
+      const createdSong = await soundGardenService.addSong({
         title: resolvedTitle,
         artist: resolvedArtist,
         musicUrl: cleanedStudioUrl || (isChangingSong ? undefined : currentNowPlaying?.musicUrl) || undefined,
@@ -676,6 +751,7 @@ export const SoundGardenSection: React.FC = () => {
         status: 'want_to_listen',
         coverUrl: metaThumb || (hasCustomLink ? undefined : currentNowPlaying?.coverUrl) || undefined,
       });
+      await assignChapter('song', createdSong.id, effectiveTargetChapterId);
 
       soundEngine.playChime(523.25, 1.2, 0.08);
       setMessage('');
@@ -685,6 +761,7 @@ export const SoundGardenSection: React.FC = () => {
       setIsVoiceNote(false);
       setAudioUrl(undefined);
       setSpotifyDetected(null);
+      setTargetChapterOverride(null);
       setIsChangingSong(false);
       setIsAdding(false);
       setNowPlayingIndex(0);
@@ -723,7 +800,24 @@ export const SoundGardenSection: React.FC = () => {
     }
   };
 
-  const displayedSongs = songs.filter((s) => {
+  const chapterOnlySongs = filterItemsForChapter(
+    songs,
+    activeChapterId,
+    shares,
+    'song',
+    ownershipMap,
+    'chapter'
+  );
+  const chapterScopedSongs = filterItemsForChapter(
+    songs,
+    activeChapterId,
+    shares,
+    'song',
+    ownershipMap,
+    chapterScope
+  );
+
+  const displayedSongs = chapterScopedSongs.filter(({ item: s }) => {
     if (subTab === 'discover') return true;
     if (subTab === 'my_tracks') return s.addedBy === currentUser.id;
     if (subTab === 'received') return s.addedBy !== currentUser.id;
@@ -773,6 +867,216 @@ export const SoundGardenSection: React.FC = () => {
         </div>
       </section>
 
+      {/* Per-Chapter Configurable Background Soundtrack Strip (Separate from user tracks & voice notes) */}
+      <section
+        aria-label="Chapter Soundtrack Configuration"
+        style={{
+          margin: '0 0 14px',
+          padding: '12px 16px',
+          borderRadius: '18px',
+          background: isBirthdayChapter
+            ? 'rgba(19, 13, 40, 0.72)'
+            : 'linear-gradient(135deg, rgba(14, 34, 68, 0.85), rgba(10, 20, 44, 0.92))',
+          border: '1px solid rgba(125, 211, 252, 0.24)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '10px',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+          }}
+        >
+          <div style={{ minWidth: 0 }}>
+            <div
+              style={{
+                fontSize: '11px',
+                fontFamily: 'var(--font-mono)',
+                textTransform: 'uppercase',
+                letterSpacing: '0.08em',
+                color: '#7dd3fc',
+              }}
+            >
+              {isBirthdayChapter
+                ? '🎹 Chapter 1 Background Soundtrack (Protected)'
+                : `🎵 ${displayChapterTitle} Background Soundtrack`}
+            </div>
+            <div style={{ fontSize: '13px', color: '#e2e8f0', marginTop: '2px' }}>
+              {isBirthdayChapter ? (
+                <>
+                  <strong>"Flying"</strong> — Tom Odell (Original vocals & piano preserved intact for Chapter 1)
+                </>
+              ) : hasConfiguredChapterSoundtrack ? (
+                <>
+                  <strong>{activeChapterSoundtrack?.title}</strong> — {activeChapterSoundtrack?.artist}
+                </>
+              ) : (
+                `Not chosen yet (Chapter 1 keeps "Flying" by Tom Odell; ${displayChapterTitle} keeps Sound Garden tracks separate).`
+              )}
+            </div>
+          </div>
+
+          {!isBirthdayChapter && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playSparkle();
+                  setIsEditingChapterAudio((prev) => !prev);
+                }}
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: '9999px',
+                  border: '1px solid rgba(125, 211, 252, 0.4)',
+                  background: 'rgba(56, 189, 248, 0.16)',
+                  color: '#e0f2fe',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                {isEditingChapterAudio
+                  ? 'Close'
+                  : hasConfiguredChapterSoundtrack
+                  ? 'Change Song'
+                  : 'Configure Song'}
+              </button>
+              {hasConfiguredChapterSoundtrack && (
+                <button
+                  type="button"
+                  onClick={() => void handleClearActiveChapterSoundtrack()}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: '9999px',
+                    border: '1px solid rgba(255, 255, 255, 0.16)',
+                    background: 'rgba(255, 255, 255, 0.06)',
+                    color: '#cbd5e1',
+                    fontSize: '12px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {chapterAudioNotice && (
+          <p style={{ margin: 0, fontSize: '12px', color: '#a7f3d0' }}>{chapterAudioNotice}</p>
+        )}
+
+        {!isBirthdayChapter && isEditingChapterAudio && (
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
+              paddingTop: '10px',
+              borderTop: '1px solid rgba(255, 255, 255, 0.1)',
+            }}
+          >
+            {playableUploadedTracks.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
+                <span style={{ fontSize: '11px', color: '#94a3b8' }}>Pick an uploaded song:</span>
+                {playableUploadedTracks.slice(0, 6).map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() =>
+                      void handleSetActiveChapterSoundtrack({
+                        audioUrl: s.audioUrl!,
+                        title: s.title,
+                        artist: s.artist,
+                        sourceSongId: s.id,
+                      })
+                    }
+                    style={{
+                      padding: '5px 10px',
+                      borderRadius: '9999px',
+                      border: '1px solid rgba(125, 211, 252, 0.3)',
+                      background:
+                        activeChapterSoundtrack?.sourceSongId === s.id
+                          ? 'rgba(56, 189, 248, 0.28)'
+                          : 'rgba(255, 255, 255, 0.06)',
+                      color: '#f1f5f9',
+                      fontSize: '11px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    🎵 {s.title}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+              <input
+                type="url"
+                value={chapterAudioUrlDraft}
+                onChange={(e) => setChapterAudioUrlDraft(e.target.value)}
+                placeholder={`Direct MP3 / M4A audio URL for ${displayChapterTitle}...`}
+                className={styles.studioUrlInput}
+                style={{ flex: '2 1 200px' }}
+              />
+              <input
+                type="text"
+                value={chapterAudioTitleDraft}
+                onChange={(e) => setChapterAudioTitleDraft(e.target.value)}
+                placeholder="Song title"
+                className={styles.studioUrlInput}
+                style={{ flex: '1 1 120px' }}
+              />
+              <input
+                type="text"
+                value={chapterAudioArtistDraft}
+                onChange={(e) => setChapterAudioArtistDraft(e.target.value)}
+                placeholder="Artist"
+                className={styles.studioUrlInput}
+                style={{ flex: '1 1 120px' }}
+              />
+              <button
+                type="button"
+                disabled={!chapterAudioUrlDraft.trim()}
+                onClick={() =>
+                  void handleSetActiveChapterSoundtrack({
+                    audioUrl: chapterAudioUrlDraft.trim(),
+                    title: chapterAudioTitleDraft.trim() || `${displayChapterTitle} Track`,
+                    artist: chapterAudioArtistDraft.trim() || 'Custom Audio',
+                  })
+                }
+                style={{
+                  padding: '8px 14px',
+                  borderRadius: '12px',
+                  border: '1px solid rgba(52, 211, 153, 0.45)',
+                  background: 'rgba(16, 185, 129, 0.2)',
+                  color: '#a7f3d0',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  cursor: chapterAudioUrlDraft.trim() ? 'pointer' : 'not-allowed',
+                  opacity: chapterAudioUrlDraft.trim() ? 1 : 0.5,
+                }}
+              >
+                Save {displayChapterTitle} Track
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <ChapterScopeBar
+        scope={chapterScope}
+        onScopeChange={setChapterScope}
+        activeChapterLabel={displayChapterTitle}
+        itemCount={chapterOnlySongs.length}
+        totalCount={songs.length}
+      />
+
       {/* 2. Horizontal Sub-Navigation Bar */}
       <nav className={styles.sgSubNav} aria-label="Sound Garden Views">
         <button
@@ -790,7 +1094,7 @@ export const SoundGardenSection: React.FC = () => {
           className={`${styles.sgSubNavPill} ${subTab === 'my_tracks' ? styles.sgSubNavPillActive : ''}`}
         >
           <Heart className="w-3.5 h-3.5" />
-          <span>My Tracks ({songs.filter((s) => s.addedBy === currentUser.id).length})</span>
+          <span>My Tracks ({chapterScopedSongs.filter(({ item: s }) => s.addedBy === currentUser.id).length})</span>
         </button>
 
         <button
@@ -799,7 +1103,7 @@ export const SoundGardenSection: React.FC = () => {
           className={`${styles.sgSubNavPill} ${subTab === 'received' ? styles.sgSubNavPillActive : ''}`}
         >
           <Send className="w-3.5 h-3.5" />
-          <span>Received ({songs.filter((s) => s.addedBy !== currentUser.id).length})</span>
+          <span>Received ({chapterScopedSongs.filter(({ item: s }) => s.addedBy !== currentUser.id).length})</span>
         </button>
 
         <button
@@ -1146,6 +1450,13 @@ export const SoundGardenSection: React.FC = () => {
                 </p>
               )}
 
+              <ChapterTargetSelect
+                value={effectiveTargetChapterId}
+                onChange={setTargetChapterOverride}
+                chapters={allChapters}
+                label="Save to Chapter"
+              />
+
               {/* Master CTA Button */}
               <button
                 type="button"
@@ -1181,7 +1492,12 @@ export const SoundGardenSection: React.FC = () => {
               </div>
 
               <div className={styles.shelfTrackList}>
-                {songs.slice(0, 6).map((song, idx) => {
+                {chapterScopedSongs.length === 0 ? (
+                  <p className="text-xs text-slate-300/80 py-3 px-1">
+                    No tracks assigned to {displayChapterTitle} yet. Add one from the studio or share a favorite from another chapter.
+                  </p>
+                ) : chapterScopedSongs.slice(0, 6).map(({ item: song }) => {
+                  const songGlobalIdx = Math.max(0, songs.findIndex((s) => s.id === song.id));
                   const coverImage =
                     song.coverUrl ||
                     (song.title.toLowerCase().includes('flying')
@@ -1190,7 +1506,7 @@ export const SoundGardenSection: React.FC = () => {
                       ? '/assets/garden/cover_golden_hour.jpg'
                       : '/assets/garden/card_sound.jpg');
 
-                  const isPlayingThis = isPlaying && nowPlayingIndex === idx;
+                  const isPlayingThis = isPlaying && nowPlayingIndex === songGlobalIdx;
 
                   return (
                     <div key={song.id} className={styles.shelfTrackItem}>
@@ -1234,7 +1550,7 @@ export const SoundGardenSection: React.FC = () => {
 
                         <button
                           type="button"
-                          onClick={() => handlePlayTrack(idx)}
+                          onClick={() => handlePlayTrack(songGlobalIdx)}
                           className={styles.shelfPlayBtn}
                           title={isPlayingThis ? 'Pause' : 'Play'}
                         >
@@ -1283,7 +1599,9 @@ export const SoundGardenSection: React.FC = () => {
             </button>
           </div>
           <div className={styles.cardsGrid}>
-          {displayedSongs.map((song, idx) => {
+          {displayedSongs.map((scoped) => {
+            const song = scoped.item;
+            const songGlobalIdx = Math.max(0, songs.findIndex((s) => s.id === song.id));
             const isAddedByMe = song.addedBy === currentUser.id;
             const badge = getStatusBadge(song.status);
             const coverImage =
@@ -1298,7 +1616,7 @@ export const SoundGardenSection: React.FC = () => {
               <div key={song.id} id={`song-card-${song.id}`} className={styles.sgTrackCard}>
                 <div className={styles.cardTop}>
                   <div
-                    onClick={() => handlePlayTrack(idx)}
+                    onClick={() => handlePlayTrack(songGlobalIdx)}
                     className={styles.cardCover}
                     title={`Click to play ${song.title}`}
                   >
@@ -1361,6 +1679,18 @@ export const SoundGardenSection: React.FC = () => {
                     />
                   </div>
                 ) : null}
+
+                <ChapterItemBadges
+                  entityType="song"
+                  entityId={song.id}
+                  ownerChapterId={scoped.ownerChapterId}
+                  isSharedReference={scoped.isSharedReference}
+                  sharedInChapterIds={scoped.sharedInChapterIds}
+                  activeChapterId={activeChapterId}
+                  chapters={allChapters}
+                  onShareToChapter={shareToChapter}
+                  onUnshareFromChapter={unshareFromChapter}
+                />
 
                 <div className={styles.cardFooter}>
                   <div className={styles.cardAuthor}>
@@ -1908,6 +2238,54 @@ export const SoundGardenSection: React.FC = () => {
                         isAuthor={isAuthor}
                         compact
                       />
+                      {!isBirthdayChapter &&
+                        selectedSong.audioUrl &&
+                        !selectedSong.audioUrl.startsWith('blob:') &&
+                        !selectedSong.isVoiceNote && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (
+                                activeChapterSoundtrack?.sourceSongId === selectedSong.id &&
+                                hasConfiguredChapterSoundtrack
+                              ) {
+                                void handleClearActiveChapterSoundtrack();
+                              } else {
+                                void handleSetActiveChapterSoundtrack({
+                                  audioUrl: selectedSong.audioUrl!,
+                                  title: selectedSong.title,
+                                  artist: selectedSong.artist,
+                                  sourceSongId: selectedSong.id,
+                                });
+                              }
+                            }}
+                            style={{
+                              padding: '7px 12px',
+                              borderRadius: '12px',
+                              background:
+                                activeChapterSoundtrack?.sourceSongId === selectedSong.id &&
+                                hasConfiguredChapterSoundtrack
+                                  ? 'rgba(56, 189, 248, 0.26)'
+                                  : 'rgba(14, 165, 233, 0.16)',
+                              border: '1px solid rgba(125, 211, 252, 0.4)',
+                              color: '#bae6fd',
+                              fontSize: '12px',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '5px',
+                            }}
+                          >
+                            <Sparkles className="w-3.5 h-3.5" />
+                            <span>
+                              {activeChapterSoundtrack?.sourceSongId === selectedSong.id &&
+                              hasConfiguredChapterSoundtrack
+                                ? `${displayChapterTitle} Theme ✓ · Clear`
+                                : `Set as ${displayChapterTitle} Theme 🎵`}
+                            </span>
+                          </button>
+                        )}
                     </>
                   );
                 })()}
@@ -2180,6 +2558,13 @@ export const SoundGardenSection: React.FC = () => {
                   </select>
                 </div>
 
+                <ChapterTargetSelect
+                  value={effectiveTargetChapterId}
+                  onChange={setTargetChapterOverride}
+                  chapters={allChapters}
+                  label="Save to Chapter"
+                />
+
                 {errorMsg && (
                   <p className="text-xs text-rose-300 p-3 rounded-xl bg-rose-950/40 border border-rose-500/30">
                     {errorMsg}
@@ -2270,6 +2655,13 @@ export const SoundGardenSection: React.FC = () => {
                     <option value="recommend_back">Recommend back 💖</option>
                   </select>
                 </div>
+
+                <ChapterTargetSelect
+                  value={effectiveTargetChapterId}
+                  onChange={setTargetChapterOverride}
+                  chapters={allChapters}
+                  label="Save Voice Note to Chapter"
+                />
 
                 {errorMsg && (
                   <p className="text-xs text-rose-300 p-3 rounded-xl bg-rose-950/40 border border-rose-500/30">
@@ -2404,6 +2796,13 @@ export const SoundGardenSection: React.FC = () => {
                     <option value="recommend_back">Recommend back 💖</option>
                   </select>
                 </div>
+
+                <ChapterTargetSelect
+                  value={effectiveTargetChapterId}
+                  onChange={setTargetChapterOverride}
+                  chapters={allChapters}
+                  label="Upload Song to Chapter"
+                />
 
                 {errorMsg && (
                   <p className="text-xs text-rose-300 p-3 rounded-xl bg-rose-950/40 border border-rose-500/30">

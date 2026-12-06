@@ -39,13 +39,13 @@ export const SPECIAL_CELEBRATIONS: SpecialCelebration[] = [
   },
   {
     id: 'december-12',
-    title: 'December 12th ✨',
-    subtitle: 'Here for good energy, easy laughs, and whatever today brings ✨',
-    emoji: '✨',
+    title: 'Dec 12 · Planned Lunch',
+    subtitle: 'A quiet table saved in thought for today — looking forward to lunch whenever the day lines up ✨',
+    emoji: '🕯️',
     month: 11, // December
     day: 12,
     person: 'both',
-    badgeColor: 'border-pink-400/50 text-pink-200 bg-pink-500/20',
+    badgeColor: 'border-amber-400/45 text-amber-200 bg-amber-500/15',
   },
   {
     id: 'christmas',

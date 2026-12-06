@@ -525,4 +525,231 @@
   color: #ffe4e6;
 }
 
+/* Chapter 1 subtle December 12 planned lunch acknowledgment pill */
+.dec12NoticePill {
+  position: relative;
+  z-index: 2;
+  margin-top: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  max-width: 31rem;
+  padding: 0.48rem 0.95rem;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.14), rgba(251, 191, 36, 0.1));
+  border: 1px solid rgba(251, 191, 36, 0.34);
+  color: #fde68a;
+  font-size: 0.74rem;
+  line-height: 1.4;
+}
+
+/* Chapter 2 Signature Palette: Peaceful Moonlit Shoreline */
+.themeShoreline.sanctuaryStage {
+  background: linear-gradient(
+    168deg,
+    rgba(9, 23, 48, 0.68) 0%,
+    rgba(4, 13, 30, 0.72) 56%,
+    rgba(7, 25, 45, 0.76) 100%
+  );
+  border-color: rgba(125, 211, 252, 0.34);
+  box-shadow:
+    0 28px 65px rgba(2, 6, 18, 0.72),
+    0 0 48px rgba(56, 189, 248, 0.14),
+    inset 0 1px 0 rgba(224, 242, 254, 0.16);
+}
+
+.themeShoreline.sanctuaryStage::before {
+  border-color: rgba(186, 230, 253, 0.12);
+}
+
+.themeShoreline .topHalo {
+  background: radial-gradient(
+    circle,
+    rgba(186, 230, 253, 0.24) 0%,
+    rgba(56, 189, 248, 0.12) 46%,
+    transparent 76%
+  );
+}
+
+.themeShoreline .heroBackdropVignette {
+  background: radial-gradient(
+    circle at 50% 40%,
+    rgba(7, 24, 46, 0.25) 0%,
+    rgba(4, 14, 30, 0.68) 72%,
+    rgba(2, 8, 18, 0.92) 100%
+  );
+}
+
+.themeShoreline .celebrationBadge {
+  background: linear-gradient(
+    90deg,
+    rgba(14, 165, 233, 0.24),
+    rgba(56, 189, 248, 0.16),
+    rgba(148, 163, 184, 0.22)
+  );
+  border-color: rgba(186, 230, 253, 0.42);
+  color: #e0f2fe;
+  box-shadow: 0 6px 20px rgba(14, 165, 233, 0.2);
+}
+
+.themeShoreline .primaryCta {
+  background: linear-gradient(110deg, #0284c7 0%, #0ea5e9 52%, #38bdf8 100%);
+  box-shadow:
+    0 14px 32px rgba(14, 165, 233, 0.35),
+    0 0 22px rgba(125, 211, 252, 0.2);
+}
+
+.themeShoreline .secondaryCta {
+  border-color: rgba(125, 211, 252, 0.38);
+  color: #e0f2fe;
+}
+
+.themeShoreline .secondaryCta:hover {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(186, 230, 253, 0.58);
+}
+
+.themeShoreline .cornerFlourishTopLeft,
+.themeShoreline .cornerFlourishBottomRight {
+  color: rgba(186, 230, 253, 0.42);
+}
+
+.themeShoreline .soundSwitchLink {
+  color: #7dd3fc;
+}
+
+/* Integrated Shared Photo Keepsake Frame inside Moonlit Shoreline */
+.shorelinePhotoFrame {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 26rem;
+  margin-top: 1.05rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 1.15rem;
+  background: rgba(7, 20, 42, 0.66);
+  border: 1px solid rgba(186, 230, 253, 0.26);
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  text-align: left;
+  box-shadow: 0 12px 28px rgba(2, 8, 22, 0.42);
+}
+
+.shorelinePhotoThumbBtn {
+  width: 4.25rem;
+  height: 4.25rem;
+  border-radius: 0.85rem;
+  overflow: hidden;
+  border: 1px solid rgba(224, 242, 254, 0.35);
+  flex-shrink: 0;
+  padding: 0;
+  background: #061329;
+  cursor: pointer;
+}
+
+.shorelinePhotoThumbImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.shorelinePhotoMeta {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.shorelinePhotoLabel {
+  margin: 0;
+  font-size: 0.68rem;
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #7dd3fc;
+}
+
+.shorelinePhotoCaption {
+  margin: 0.15rem 0 0.4rem;
+  font-size: 0.76rem;
+  line-height: 1.35;
+  color: #e2e8f0;
+}
+
+.shorelinePhotoBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.32rem 0.7rem;
+  border-radius: 9999px;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(125, 211, 252, 0.35);
+  color: #e0f2fe;
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.15s ease;
+}
+
+.shorelinePhotoBtn:hover {
+  background: rgba(56, 189, 248, 0.28);
+}
+
+/* Interactive Shoreline World Landmarks */
+.shorelineLandmarks {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 30rem;
+  margin-top: 1rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+@media (min-width: 560px) {
+  .shorelineLandmarks {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.shorelineLandmarkBtn {
+  padding: 0.62rem 0.65rem;
+  border-radius: 1rem;
+  background: rgba(11, 29, 58, 0.62);
+  border: 1px solid rgba(125, 211, 252, 0.24);
+  color: #f0f9ff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  text-align: center;
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.shorelineLandmarkBtn:hover {
+  transform: translateY(-2px);
+  border-color: rgba(186, 230, 253, 0.5);
+  background: rgba(14, 42, 79, 0.75);
+}
+
+.shorelineLandmarkIcon {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.shorelineLandmarkTitle {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #e0f2fe;
+}
+
+.shorelineLandmarkSub {
+  font-size: 0.62rem;
+  color: #94a3b8;
+}
+
 

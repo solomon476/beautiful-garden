@@ -21,7 +21,19 @@ import { soundEngine } from '../../utils/audio';
 import { GardenHeartButton } from './GardenHeartButton';
 import { KeepsakeLockBadge } from './KeepsakeLockBadge';
 import { getKeepsakeLockStatus } from '../../utils/keepsakeLock';
+import { useChapterOwnership } from '../../hooks/useChapterOwnership';
+import {
+  filterItemsForChapter,
+  resolveItemChapterId,
+  type ChapterScopedResult,
+} from '../../utils/chapterOwnership';
+import { ChapterItemBadges, ChapterScopeBar, ChapterTargetSelect } from './ChapterOwnershipControls';
 import styles from './MoodGardenSection.module.css';
+
+interface MoodGardenSectionProps {
+  activeChapterId?: string;
+  activeChapterLabel?: string;
+}
 
 interface MoodOptionConfig {
   key: string;
@@ -109,7 +121,10 @@ const formatHistoryDate = (dateStr: string) => {
   }
 };
 
-export const MoodGardenSection: React.FC = () => {
+export const MoodGardenSection: React.FC<MoodGardenSectionProps> = ({
+  activeChapterId = 'birthday-2026',
+  activeChapterLabel = 'Ch.1',
+}) => {
   const [moods, setMoods] = useState<MoodEntry[]>(() => moodGardenService.getCachedMoods());
   const [, setLoading] = useState<boolean>(false);
   const [selectedMoodKey, setSelectedMoodKey] = useState<string>('happy');
@@ -121,6 +136,11 @@ export const MoodGardenSection: React.FC = () => {
   const [saveSuccess, setSaveSuccess] = useState<boolean>(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [showHistoryModal, setShowHistoryModal] = useState<boolean>(false);
+  const { shares, ownershipMap, allChapters, assignChapter, shareToChapter, unshareFromChapter } =
+    useChapterOwnership();
+  const [chapterScope, setChapterScope] = useState<'chapter' | 'all'>('chapter');
+  const [targetChapterOverride, setTargetChapterOverride] = useState<string | null>(null);
+  const effectiveTargetChapterId = targetChapterOverride || activeChapterId;
 
   const partner = authService.getPartner();
 
@@ -157,12 +177,15 @@ export const MoodGardenSection: React.FC = () => {
           note,
           isShared,
         });
+        await assignChapter('mood', editingMoodId, effectiveTargetChapterId);
         setEditingMoodId(null);
       } else {
-        await moodGardenService.setMood(selectedMoodKey, note, isShared);
+        const created = await moodGardenService.setMood(selectedMoodKey, note, isShared);
+        await assignChapter('mood', created.id, effectiveTargetChapterId);
       }
       soundEngine.playChime(659.25, 1.0, 0.08);
       setNote('');
+      setTargetChapterOverride(null);
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 3500);
       await loadMoods();
@@ -190,6 +213,7 @@ export const MoodGardenSection: React.FC = () => {
     setSelectedMoodKey(item.moodKey || 'happy');
     setNote(item.note || '');
     setIsShared(item.isShared);
+    setTargetChapterOverride(resolveItemChapterId(item, ownershipMap));
     setSaveError(null);
     setShowHistoryModal(false);
   };
@@ -209,7 +233,34 @@ export const MoodGardenSection: React.FC = () => {
     }
   };
 
-  const displayList = moods.length > 0 ? moods : DEFAULT_SAMPLE_MOODS;
+  const chapterMoods = filterItemsForChapter(
+    moods,
+    activeChapterId,
+    shares,
+    'mood',
+    ownershipMap,
+    'chapter'
+  );
+  const scopedMoods = filterItemsForChapter(
+    moods,
+    activeChapterId,
+    shares,
+    'mood',
+    ownershipMap,
+    chapterScope
+  );
+  const sampleFallbackList: ChapterScopedResult<MoodEntry>[] = DEFAULT_SAMPLE_MOODS.map((item) => ({
+    item,
+    ownerChapterId: 'birthday-2026',
+    isSharedReference: false,
+    sharedInChapterIds: [],
+  }));
+  const displayList: ChapterScopedResult<MoodEntry>[] =
+    scopedMoods.length > 0
+      ? scopedMoods
+      : activeChapterId === 'birthday-2026' && chapterScope === 'chapter'
+      ? sampleFallbackList
+      : [];
 
   return (
     <div className={styles.moodSection}>
@@ -397,6 +448,7 @@ export const MoodGardenSection: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setEditingMoodId(null);
+                  setTargetChapterOverride(null);
                   setNote('');
                 }}
                 className="px-3 py-2 text-xs text-purple-200/80 hover:text-white cursor-pointer"
@@ -405,6 +457,13 @@ export const MoodGardenSection: React.FC = () => {
               </button>
             )}
           </div>
+
+          <ChapterTargetSelect
+            value={effectiveTargetChapterId}
+            onChange={setTargetChapterOverride}
+            chapters={allChapters}
+            label="Save Mood to Chapter"
+          />
 
           {/* Feedback alerts */}
           {saveSuccess && (
@@ -447,7 +506,20 @@ export const MoodGardenSection: React.FC = () => {
           </div>
 
           <div className={styles.historyList}>
-            {displayList.map((item) => (
+            <ChapterScopeBar
+              scope={chapterScope}
+              onScopeChange={setChapterScope}
+              activeChapterLabel={activeChapterLabel}
+              itemCount={chapterMoods.length}
+              totalCount={moods.length}
+            />
+            {displayList.length === 0 ? (
+              <p className="text-xs text-purple-200/75 py-4 text-center">
+                No mood check-ins recorded in {activeChapterLabel} yet.
+              </p>
+            ) : displayList.map((scoped) => {
+              const item = scoped.item;
+              return (
               <div key={item.id} className={styles.historyItem}>
                 <div className={styles.historyItemLeft}>
                   <span className={styles.historyItemEmoji}>{item.emoji}</span>
@@ -461,6 +533,19 @@ export const MoodGardenSection: React.FC = () => {
                       <span className="text-purple-400/40 select-none hidden sm:inline">•</span>
                       <span className={styles.historyItemNote}>“{item.note}”</span>
                     </>
+                  )}
+                  {!item.id.startsWith('sample-') && (
+                    <ChapterItemBadges
+                      entityType="mood"
+                      entityId={item.id}
+                      ownerChapterId={scoped.ownerChapterId}
+                      isSharedReference={scoped.isSharedReference}
+                      sharedInChapterIds={scoped.sharedInChapterIds}
+                      activeChapterId={activeChapterId}
+                      chapters={allChapters}
+                      onShareToChapter={shareToChapter}
+                      onUnshareFromChapter={unshareFromChapter}
+                    />
                   )}
                 </div>
 
@@ -556,7 +641,8 @@ export const MoodGardenSection: React.FC = () => {
                   </span>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
