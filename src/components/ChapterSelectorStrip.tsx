@@ -44,9 +44,7 @@ export const ChapterSelectorStrip: React.FC<ChapterSelectorStripProps> = ({
             }}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-all cursor-pointer ${
               isSelected
-                ? ch.accentTheme === 'shoreline'
-                  ? 'bg-gradient-to-r from-sky-500/35 to-cyan-500/25 border-sky-300/60 text-white shadow-sm'
-                  : 'bg-gradient-to-r from-pink-500/35 to-amber-500/25 border-pink-300/60 text-white shadow-sm'
+                ? 'bg-gradient-to-r from-pink-500/35 to-amber-500/25 border-pink-300/60 text-white shadow-sm'
                 : 'bg-white/[0.06] hover:bg-white/[0.14] border-white/15 text-slate-200'
             }`}
           >

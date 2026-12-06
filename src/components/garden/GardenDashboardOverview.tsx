@@ -27,7 +27,6 @@ interface GardenDashboardOverviewProps {
   currentUser: UserProfile;
   onOpenAddStudio?: (type: QuickAddType) => void;
   onJumpToHome?: () => void;
-  onSelectChapter?: (chapterId: string) => void;
 }
 
 export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = ({
@@ -35,7 +34,6 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
   currentUser,
   onOpenAddStudio,
   onJumpToHome,
-  onSelectChapter,
 }) => {
   const [selectedMoodMessage, setSelectedMoodMessage] = useState<string | null>(null);
 
@@ -265,8 +263,8 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
         {/* 2.5 Love Milestone & Next Date Countdown Widget */}
         <LoveMilestoneWidget onSelectTab={onSelectTab} />
 
-        {/* Manual Cloud Story Switch & Chapter Manager */}
-        <ChapterUnlockControl compact onJumpToHome={onJumpToHome} onSelectChapter={onSelectChapter} />
+        {/* Manual Cloud Story Switch for Chapter 2 */}
+        <ChapterUnlockControl compact onJumpToHome={onJumpToHome} />
 
         {/* 3. Spacious Two-Column Botanical Feature Grid */}
         <div className={styles.mobilePrimaryGrid}>
@@ -431,8 +429,8 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
         {/* 1.5 Love Milestone & Next Date Countdown Widget */}
         <LoveMilestoneWidget onSelectTab={onSelectTab} />
 
-        {/* Manual Cloud Story Switch & Chapter Manager */}
-        <ChapterUnlockControl compact onJumpToHome={onJumpToHome} onSelectChapter={onSelectChapter} />
+        {/* Manual Cloud Story Switch for Chapter 2 */}
+        <ChapterUnlockControl compact onJumpToHome={onJumpToHome} />
 
       {/* ============================================================== */}
       {/* 2. EIGHT MAIN KEEPSAKE FEATURE CARDS (4x2 Balanced Grid)       */}

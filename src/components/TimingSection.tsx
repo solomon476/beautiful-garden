@@ -19,17 +19,13 @@ export const TimingSection: React.FC<TimingSectionProps> = ({
   onSelectChapter,
 }) => {
   const { timing } = chapter;
-  const isShoreline = chapter.accentTheme === 'shoreline';
 
   const handleInteractiveTouch = () => {
-    soundEngine.playChime(isShoreline ? 523.25 : 440, 1.8, 0.08);
+    soundEngine.playChime(440, 1.8, 0.08);
   };
 
   return (
-    <section
-      id="timing"
-      className={`${styles.section} ${isShoreline ? styles.shorelineTheme : ''}`}
-    >
+    <section id="timing" className={styles.section}>
       {/* Section Header */}
       <div className={styles.sectionHeader}>
         <div className={styles.topBadge}>

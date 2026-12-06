@@ -2,7 +2,7 @@
 // Features "Flying" (Piano & Vocal) by Tom Odell, a gentle synthesized Twilight Music Box lullaby,
 // smooth volume fades, Web Audio chimes, and automatic foreground audio/video ducking.
 
-export type AmbientTrackId = 'piano' | 'vocal' | 'musicbox' | 'chapter' | 'unconfigured';
+export type AmbientTrackId = 'piano' | 'vocal' | 'musicbox' | 'chapter';
 
 export interface ChapterMusicConfig {
   audioUrl: string;
@@ -56,14 +56,6 @@ export const AMBIENT_TRACKS: Record<AmbientTrackId, AmbientTrackMeta> = {
     description: 'Chapter soundtrack',
     icon: '🎶',
   },
-  unconfigured: {
-    id: 'unconfigured',
-    label: 'Soundtrack Not Chosen Yet',
-    shortLabel: 'No Song Yet',
-    artist: 'Chapter 2',
-    description: 'Choose a song for this chapter in Sound Garden',
-    icon: '🌙',
-  },
 };
 
 const TARGET_AMBIENT_VOLUME = 0.42;
@@ -105,9 +97,6 @@ export class AmbientSoundEngine {
   private activeForegroundSources: Set<string> = new Set();
   private pausedByForeground: boolean = false;
   private chapterMusic: ChapterMusicConfig | null = null;
-  private requireConfiguredTrack: boolean = false;
-  private activeChapterSoundtrackKey: string | null = null;
-  private activeLoadedAudioUrl: string | null = null;
 
   private audioUrls: Record<'piano' | 'vocal', string> = {
     piano: '/assets/music.mp3',
@@ -115,9 +104,6 @@ export class AmbientSoundEngine {
   };
 
   private getAudioUrlForTrack(track: AmbientTrackId): string | null {
-    if (track === 'unconfigured') {
-      return null;
-    }
     if (track === 'chapter') {
       return this.chapterMusic?.audioUrl || null;
     }
@@ -128,17 +114,7 @@ export class AmbientSoundEngine {
   }
 
   public getAvailableTrackOrder(): AmbientTrackId[] {
-    if (this.requireConfiguredTrack) {
-      return this.chapterMusic ? ['chapter'] : ['unconfigured'];
-    }
     return this.chapterMusic ? ['chapter', ...AMBIENT_TRACK_ORDER] : AMBIENT_TRACK_ORDER;
-  }
-
-  public isTrackUnconfigured(): boolean {
-    return (
-      this.currentTrack === 'unconfigured' ||
-      (this.requireConfiguredTrack && !this.chapterMusic)
-    );
   }
 
   constructor() {
@@ -320,17 +296,6 @@ export class AmbientSoundEngine {
   }
 
   private async startActiveTrack(): Promise<boolean> {
-    if (this.isTrackUnconfigured()) {
-      this.stopMusicBoxLoop();
-      if (this.customAudio) {
-        this.clearFadeTimer();
-        this.customAudio.pause();
-      }
-      this.isPlaying = false;
-      this.notify();
-      return false;
-    }
-
     if (this.currentTrack === 'musicbox') {
       if (this.customAudio) {
         this.clearFadeTimer();
@@ -350,14 +315,12 @@ export class AmbientSoundEngine {
       this.customAudio = new Audio(audioUrl);
       this.customAudio.loop = true;
       this.customAudio.volume = 0;
-      this.activeLoadedAudioUrl = audioUrl;
     }
 
     if (this.customAudio) {
-      if (this.activeLoadedAudioUrl !== audioUrl) {
+      if (!this.customAudio.src || !this.customAudio.src.includes(audioUrl)) {
         this.customAudio.src = audioUrl;
         this.customAudio.load();
-        this.activeLoadedAudioUrl = audioUrl;
       }
       this.customAudio.volume = 0;
       await this.customAudio.play();
@@ -368,10 +331,6 @@ export class AmbientSoundEngine {
 
   public async start(): Promise<boolean> {
     try {
-      if (this.isTrackUnconfigured()) {
-        this.stop();
-        return false;
-      }
       this.initContext();
       this.pausedByForeground = false;
       this.isPlaying = true;
@@ -417,53 +376,22 @@ export class AmbientSoundEngine {
 
   public setTrack(track: AmbientTrackId) {
     const resolvedTrack: AmbientTrackId =
-      track === 'chapter' && !this.chapterMusic
-        ? this.requireConfiguredTrack
-          ? 'unconfigured'
-          : 'piano'
-        : track;
-    const prevTrack = this.currentTrack;
-    const audioUrl = this.getAudioUrlForTrack(resolvedTrack);
-
-    // Avoid restarting/stuttering audio if the resolved track and audio source are identical
-    if (
-      prevTrack === resolvedTrack &&
-      resolvedTrack !== 'unconfigured' &&
-      (resolvedTrack === 'musicbox' || this.activeLoadedAudioUrl === audioUrl)
-    ) {
-      this.notifyTrack();
-      return;
-    }
-
+      track === 'chapter' && !this.chapterMusic ? 'piano' : track;
     this.currentTrack = resolvedTrack;
     this.notifyTrack();
-
-    if (resolvedTrack === 'unconfigured') {
-      this.stopMusicBoxLoop();
-      this.isPlaying = false;
-      this.pausedByForeground = false;
-      this.notify();
-      if (this.customAudio) {
-        const audio = this.customAudio;
-        this.fadeAudioTo(0, 280, () => {
-          if (this.currentTrack === 'unconfigured' || !this.isPlaying) {
-            audio.pause();
-          }
-        });
-      }
-      return;
-    }
-
     const shouldPlay = this.isPlaying && !this.pausedByForeground && this.activeForegroundSources.size === 0;
 
     this.stopMusicBoxLoop();
+    const audioUrl = this.getAudioUrlForTrack(resolvedTrack);
     if (this.customAudio) {
       this.clearFadeTimer();
       this.customAudio.pause();
-      if (audioUrl && this.activeLoadedAudioUrl !== audioUrl) {
-        this.customAudio.src = audioUrl;
-        this.customAudio.load();
-        this.activeLoadedAudioUrl = audioUrl;
+      if (audioUrl) {
+        const needsSrcUpdate = !this.customAudio.src || !this.customAudio.src.endsWith(audioUrl);
+        if (needsSrcUpdate) {
+          this.customAudio.src = audioUrl;
+          this.customAudio.load();
+        }
       }
     }
 
@@ -517,64 +445,18 @@ export class AmbientSoundEngine {
       return;
     }
 
-    if (this.requireConfiguredTrack) {
-      this.setTrack('unconfigured');
-      return;
-    }
-
-    const nextFallback = fallbackTrack === 'chapter' || fallbackTrack === 'unconfigured' ? 'piano' : fallbackTrack;
-    if (
-      this.currentTrack === 'chapter' ||
-      this.currentTrack === 'unconfigured' ||
-      (applyRecommendedFallback && this.currentTrack !== nextFallback)
-    ) {
+    const nextFallback = fallbackTrack === 'chapter' ? 'piano' : fallbackTrack;
+    if (this.currentTrack === 'chapter' || (applyRecommendedFallback && this.currentTrack !== nextFallback)) {
       this.setTrack(nextFallback);
     } else {
       this.notifyTrack();
     }
   }
 
-  /**
-   * Synchronizes background audio state with the currently active chapter without
-   * restarting audio unnecessarily when React components rerender.
-   */
-  public configureChapterSoundtrack(options: {
-    chapterId: string;
-    customMusic?: ChapterMusicConfig | null;
-    fallbackTrack?: AmbientTrackId | null;
-    requireConfiguredTrack?: boolean;
-  }) {
-    const cleanUrl = options.customMusic?.audioUrl?.trim() || '';
-    const requireTrack = Boolean(options.requireConfiguredTrack);
-    const key = `${options.chapterId}|${cleanUrl}|${options.customMusic?.label || ''}|${
-      options.fallbackTrack || ''
-    }|${requireTrack ? 'req' : 'opt'}`;
-
-    if (this.activeChapterSoundtrackKey === key) {
-      return;
-    }
-    this.activeChapterSoundtrackKey = key;
-    this.requireConfiguredTrack = requireTrack;
-
-    if (cleanUrl && options.customMusic) {
-      this.setChapterMusic({ ...options.customMusic, audioUrl: cleanUrl }, 'piano', true);
-      return;
-    }
-
-    if (requireTrack) {
-      this.chapterMusic = null;
-      this.setTrack('unconfigured');
-      return;
-    }
-
-    this.setChapterMusic(null, options.fallbackTrack || 'piano', true);
-  }
-
   public cycleTrack(): AmbientTrackId {
     const order = this.getAvailableTrackOrder();
-    if (order.length === 0) return this.currentTrack;
     const idx = order.indexOf(this.currentTrack);
-    const next = idx === -1 ? order[0] : order[(idx + 1) % order.length];
+    const next = order[(idx + 1) % order.length];
     this.setTrack(next);
     return next;
   }

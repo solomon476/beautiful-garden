@@ -11,7 +11,7 @@ import {
 } from './utils/appSync'
 import { triggerSafeChunkRecovery } from './utils/lazyRecovery'
 
-const APP_VERSION = '5.57.1';
+const APP_VERSION = '5.58.0';
 
 if (typeof window !== 'undefined') {
   stripSyncQueryParam();

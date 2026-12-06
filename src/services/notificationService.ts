@@ -1363,31 +1363,31 @@ export const notificationService = {
       }
     };
 
-    // 1. Birthdays & Special Occasions (keep planned calendar notices gentle and non-presumptive)
+    // 1. Birthdays & Special Occasions
     for (const c of getUpcomingCelebrations(refNow)) {
       const cleanCelebrationTitle = cleanDisplayName(c.title);
-      const isPlannedLunchDate = c.id === 'december-12';
+      const isTentativeNote = c.id === 'december-12';
       if (c.isToday) {
         enqueueReminder(
           {
             id: `rem-cel-${c.id}-${todayKey}`,
             type: 'date',
-            title: isPlannedLunchDate
-              ? 'December 12 · Planned Lunch'
-              : `Happy ${cleanCelebrationTitle}`,
+            title: isTentativeNote ? cleanCelebrationTitle : `Happy ${cleanCelebrationTitle}`,
             message: c.subtitle,
             targetTab: 'time',
             senderId: 'garden',
-            senderName: isPlannedLunchDate ? 'Anticipated Date' : 'Special Day',
+            senderName: isTentativeNote ? 'Gentle Note' : 'Special Day',
             recipientId: userId,
             isRead: readIds.has(`rem-cel-${c.id}-${todayKey}`),
             createdAt: refNow.toISOString(),
             isPrivate: false,
             entityId: c.id,
           },
-          !isPlannedLunchDate
+          true
         );
-      } else if (c.daysUntil === 1 && !isPlannedLunchDate) {
+      } else if (isTentativeNote) {
+        continue;
+      } else if (c.daysUntil === 1) {
         enqueueReminder(
           {
             id: `rem-cel-eve-${c.id}-${todayKey}`,
@@ -1405,7 +1405,7 @@ export const notificationService = {
           },
           true
         );
-      } else if (c.daysUntil <= 10 && !isPlannedLunchDate) {
+      } else if (c.daysUntil <= 10) {
         const ymd = `${c.targetDate.getFullYear()}-${c.targetDate.getMonth() + 1}-${c.targetDate.getDate()}`;
         const id = `rem-cel-soon-${c.id}-${ymd}`;
         enqueueReminder(
@@ -1428,23 +1428,22 @@ export const notificationService = {
       }
     }
 
-    // 2. Scheduled Dates (using title + createdAt context so old standalone times like "2pm" on "6th nov" stay past!)
+    // 2. Scheduled Dates (only alert automatically once a plan is interested/confirmed, not tentative proposals)
     for (const h of hangouts) {
-      if (h.status === 'declined' || h.status === 'completed') continue;
+      if (h.status !== 'confirmed' && h.status !== 'interested') continue;
       if (h.id?.startsWith('seed-')) continue;
       const timing = getHangoutTimingState(h.proposedDate, refNow, {
         title: h.title,
         createdAt: h.createdAt,
       });
 
-      const isProposedOnly = h.status === 'proposed';
       if (timing.phase === 'happening_now') {
         const id = `rem-date-now-${h.id}-${todayKey}`;
         enqueueReminder(
           {
             id,
             type: 'date',
-            title: isProposedOnly ? 'Tentative Idea for Today' : "Today's Date",
+            title: "Today's Date",
             message: `${h.title}${h.proposedDate ? ` · ${h.proposedDate}` : ''}`,
             targetTab: 'time',
             senderId: 'garden',
@@ -1455,9 +1454,9 @@ export const notificationService = {
             isPrivate: false,
             entityId: h.id,
           },
-          !isProposedOnly
+          true
         );
-      } else if (timing.phase === 'upcoming' && timing.diffMs > 0 && timing.diffMs <= 36 * 60 * 60 * 1000 && !isProposedOnly) {
+      } else if (timing.phase === 'upcoming' && timing.diffMs > 0 && timing.diffMs <= 36 * 60 * 60 * 1000) {
         const hoursLeft = Math.max(1, Math.round(timing.diffMs / (60 * 60 * 1000)));
         const id = `rem-date-soon-${h.id}-${todayKey}`;
         enqueueReminder(

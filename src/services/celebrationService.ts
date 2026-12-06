@@ -45,7 +45,7 @@ export const SPECIAL_CELEBRATIONS: SpecialCelebration[] = [
     month: 11, // December
     day: 12,
     person: 'both',
-    badgeColor: 'border-amber-400/45 text-amber-200 bg-amber-500/15',
+    badgeColor: 'border-pink-400/50 text-pink-200 bg-pink-500/20',
   },
   {
     id: 'christmas',

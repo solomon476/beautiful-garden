@@ -32,13 +32,6 @@ import {
 import { memoryArchiveService, soundGardenService, authService } from '../../services/gardenService';
 import { likesService } from '../../services/likesService';
 import { chapterHeroService, type ChapterHeroRecord } from '../../services/chapterHeroService';
-import { useChapterOwnership } from '../../hooks/useChapterOwnership';
-import { filterItemsForChapter } from '../../utils/chapterOwnership';
-import {
-  ChapterScopeBar,
-  ChapterTargetSelect,
-  ChapterItemBadges,
-} from './ChapterOwnershipControls';
 import type { MemoryEntry, UserProfile, SongEntry } from '../../types/garden';
 import { soundEngine } from '../../utils/audio';
 import { compressImageWithStats, extractVideoThumbnail, type CompressionResult } from '../../utils/imageCompressor';
@@ -86,17 +79,7 @@ export const LittleArchiveSection: React.FC<LittleArchiveSectionProps> = ({
 
   // Filter state
   const [activeFilter, setActiveFilter] = useState<'all' | 'shared' | 'private'>('all');
-  const [chapterScope, setChapterScope] = useState<'chapter' | 'all'>('chapter');
-  const [targetChapterId, setTargetChapterId] = useState<string>(activeChapterId);
   const [viewMode, setViewMode] = useState<'cards' | 'grid'>('grid');
-  const {
-    shares,
-    ownershipMap,
-    allChapters,
-    assignChapter,
-    shareToChapter,
-    unshareFromChapter,
-  } = useChapterOwnership();
   const [isGeneratingAi, setIsGeneratingAi] = useState<boolean>(false);
   const [likedCards, setLikedCards] = useState<Record<string, boolean>>(() => likesService.getLikedMemoryMap());
   const [likeCounts, setLikeCounts] = useState<Record<string, number>>({});
@@ -497,7 +480,6 @@ export const LittleArchiveSection: React.FC<LittleArchiveSectionProps> = ({
     setCompressionStats(null);
     setDateTaken('');
     setIsShared(true);
-    setTargetChapterId(activeChapterId);
     setErrorMsg(null);
     setIsAdding(true);
   };
@@ -639,7 +621,6 @@ export const LittleArchiveSection: React.FC<LittleArchiveSectionProps> = ({
     setMusicArtist(mem.musicArtist);
     setDateTaken(mem.dateTaken || '');
     setIsShared(mem.isShared !== false);
-    setTargetChapterId(ownershipMap[mem.id]?.chapterId || mem.chapterId || activeChapterId);
     setShowRecorder(false);
     setShowMusicPicker(false);
     setCompressionStats(null);
@@ -686,7 +667,6 @@ export const LittleArchiveSection: React.FC<LittleArchiveSectionProps> = ({
           dateTaken: dateTaken || 'Special Day',
           isShared,
         });
-        await assignChapter('memory', editingMemory.id, targetChapterId);
         soundEngine.playChime(523.25, 1.2, 0.08);
         setEditingMemory(null);
         setIsAdding(false);
@@ -710,7 +690,6 @@ export const LittleArchiveSection: React.FC<LittleArchiveSectionProps> = ({
         dateTaken: dateTaken || 'Special Day',
         isShared,
       });
-      await assignChapter('memory', newEntry.id, targetChapterId);
 
       // Also persist video in IndexedDB under newEntry.id for instant playback resolution
       if (videoMediaId && newEntry.id) {
@@ -798,7 +777,7 @@ export const LittleArchiveSection: React.FC<LittleArchiveSectionProps> = ({
   };
 
   const deletedIds = new Set(memoryArchiveService.getDeletedMemoryIds());
-  const privacyFilteredMemories = memories
+  const filteredMemories = memories
     .filter((m) => !deletedIds.has(m.id))
     .filter((m) => {
       if (activeFilter === 'all') return true;
@@ -806,16 +785,6 @@ export const LittleArchiveSection: React.FC<LittleArchiveSectionProps> = ({
       if (activeFilter === 'private') return !m.isShared;
       return true;
     });
-  const scopedMemories = filterItemsForChapter(
-    privacyFilteredMemories,
-    activeChapterId,
-    shares,
-    'memory',
-    ownershipMap,
-    chapterScope
-  );
-  const filteredMemories = scopedMemories.map((s) => s.item);
-  const memoryMetaById = new Map(scopedMemories.map((s) => [s.item.id, s]));
 
   const currentLightboxIdx = lightboxMemory
     ? filteredMemories.findIndex((m) => m.id === lightboxMemory.id)
@@ -912,24 +881,6 @@ export const LittleArchiveSection: React.FC<LittleArchiveSectionProps> = ({
           </div>
         </button>
       </div>
-
-      {/* Chapter Scope Switcher (Strict chapter ownership + cross-chapter sharing) */}
-      <ChapterScopeBar
-        activeChapterLabel={activeChapterLabel}
-        scope={chapterScope}
-        onScopeChange={setChapterScope}
-        itemCount={
-          filterItemsForChapter(
-            privacyFilteredMemories,
-            activeChapterId,
-            shares,
-            'memory',
-            ownershipMap,
-            'chapter'
-          ).length
-        }
-        totalCount={privacyFilteredMemories.length}
-      />
 
       {/* Filter Row */}
       <div className={styles.filterRow}>
@@ -1114,24 +1065,6 @@ export const LittleArchiveSection: React.FC<LittleArchiveSectionProps> = ({
                   >
                     “{formatMemoryDisplayCaption(mem.caption, mem.description)}” ♡
                   </p>
-
-                  {(() => {
-                    const meta = memoryMetaById.get(mem.id);
-                    if (!meta) return null;
-                    return (
-                      <ChapterItemBadges
-                        entityType="memory"
-                        entityId={mem.id}
-                        ownerChapterId={meta.ownerChapterId}
-                        isSharedReference={meta.isSharedReference}
-                        sharedInChapterIds={meta.sharedInChapterIds}
-                        activeChapterId={activeChapterId}
-                        chapters={allChapters}
-                        onShareToChapter={shareToChapter}
-                        onUnshareFromChapter={unshareFromChapter}
-                      />
-                    );
-                  })()}
 
                   {/* Date */}
                   <div className="archive-card-date">
@@ -1701,24 +1634,6 @@ export const LittleArchiveSection: React.FC<LittleArchiveSectionProps> = ({
                 </p>
               )}
 
-              {(() => {
-                const meta = memoryMetaById.get(lightboxMemory.id);
-                if (!meta) return null;
-                return (
-                  <ChapterItemBadges
-                    entityType="memory"
-                    entityId={lightboxMemory.id}
-                    ownerChapterId={meta.ownerChapterId}
-                    isSharedReference={meta.isSharedReference}
-                    sharedInChapterIds={meta.sharedInChapterIds}
-                    activeChapterId={activeChapterId}
-                    chapters={allChapters}
-                    onShareToChapter={shareToChapter}
-                    onUnshareFromChapter={unshareFromChapter}
-                  />
-                );
-              })()}
-
               {lightboxMemory.voiceNoteUrl && (
                 <GardenAudioPlayer
                   src={lightboxMemory.voiceNoteUrl}
@@ -2265,15 +2180,6 @@ export const LittleArchiveSection: React.FC<LittleArchiveSectionProps> = ({
                   />
                 </div>
               )}
-
-              <div className={styles.formGroup}>
-                <ChapterTargetSelect
-                  chapters={allChapters}
-                  value={targetChapterId}
-                  onChange={setTargetChapterId}
-                  label="Save into Chapter (you can also add retroactively to Ch.1)"
-                />
-              </div>
 
               <div className={styles.formGroup}>
                 <label className={styles.formLabel}>

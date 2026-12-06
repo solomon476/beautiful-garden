@@ -28,9 +28,6 @@ import {
 import { GardenHeartButton } from './GardenHeartButton';
 import { KeepsakeLockBadge } from './KeepsakeLockBadge';
 import { getKeepsakeLockStatus } from '../../utils/keepsakeLock';
-import { useChapterOwnership } from '../../hooks/useChapterOwnership';
-import { filterItemsForChapter, resolveItemChapterId } from '../../utils/chapterOwnership';
-import { ChapterItemBadges, ChapterScopeBar, ChapterTargetSelect } from './ChapterOwnershipControls';
 import styles from './OurTimeSection.module.css';
 
 const STATUS_MAP: Record<HangoutStatus, { label: string; icon: string; badge: string }> = {
@@ -72,24 +69,15 @@ export interface PlannedDateDraft {
 interface OurTimeSectionProps {
   pendingDraft?: PlannedDateDraft | null;
   onDraftConsumed?: () => void;
-  activeChapterId?: string;
-  activeChapterLabel?: string;
 }
 
 export const OurTimeSection: React.FC<OurTimeSectionProps> = ({
   pendingDraft = null,
   onDraftConsumed,
-  activeChapterId = 'birthday-2026',
-  activeChapterLabel = 'Ch.1',
 }) => {
   const [plans, setPlans] = useState<HangoutEntry[]>(() => hangoutService.getCachedHangouts());
   const [, setLoading] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<UserProfile>(authService.getCurrentUser());
-  const { shares, ownershipMap, allChapters, assignChapter, shareToChapter, unshareFromChapter } =
-    useChapterOwnership();
-  const [chapterScope, setChapterScope] = useState<'chapter' | 'all'>('chapter');
-  const [targetChapterOverride, setTargetChapterOverride] = useState<string | null>(null);
-  const effectiveTargetChapterId = targetChapterOverride || activeChapterId;
 
   // Filter state
   const [activeFilter, setActiveFilter] = useState<'all' | HangoutStatus>('all');
@@ -155,7 +143,6 @@ export const OurTimeSection: React.FC<OurTimeSectionProps> = ({
     setProposedDate('');
     setLocation('');
     setReminderEnabled(true);
-    setTargetChapterOverride(null);
     setErrorMsg(null);
     onDraftConsumed?.();
     setIsAdding(true);
@@ -196,7 +183,6 @@ export const OurTimeSection: React.FC<OurTimeSectionProps> = ({
     setProposedDate(plan.proposedDate || '');
     setLocation(plan.location || '');
     setReminderEnabled(plan.reminderEnabled !== false);
-    setTargetChapterOverride(resolveItemChapterId(plan, ownershipMap));
     setErrorMsg(null);
     setSelectedPlan(null);
     setIsAdding(true);
@@ -217,27 +203,23 @@ export const OurTimeSection: React.FC<OurTimeSectionProps> = ({
           proposedDate,
           location,
         });
-        await assignChapter('hangout', editingPlanId, effectiveTargetChapterId);
         soundEngine.playChime(587.33, 1.2, 0.08);
         setEditingPlanId(null);
-        setTargetChapterOverride(null);
         setIsAdding(false);
         await loadPlans();
         window.dispatchEvent(new Event('garden-hangouts-updated'));
         return;
       }
 
-      const created = await hangoutService.addHangout({
+      await hangoutService.addHangout({
         title,
         description,
         proposedDate,
         location,
         reminderEnabled,
       });
-      await assignChapter('hangout', created.id, effectiveTargetChapterId);
 
       soundEngine.playChime(587.33, 1.2, 0.08);
-      setTargetChapterOverride(null);
       setIsAdding(false);
       setDraftSourceLabel(null);
       onDraftConsumed?.();
@@ -334,24 +316,7 @@ export const OurTimeSection: React.FC<OurTimeSectionProps> = ({
   const upcomingDate = spotlightEntry?.plan || null;
   const upcomingPhase = spotlightEntry?.timing.phase || null;
 
-  const chapterPlans = filterItemsForChapter(
-    plans,
-    activeChapterId,
-    shares,
-    'hangout',
-    ownershipMap,
-    'chapter'
-  );
-  const scopedPlans = filterItemsForChapter(
-    plans,
-    activeChapterId,
-    shares,
-    'hangout',
-    ownershipMap,
-    chapterScope
-  );
-
-  const filteredPlans = scopedPlans.filter(({ item: p }) => {
+  const filteredPlans = plans.filter((p) => {
     if (activeFilter === 'all') return true;
     return p.status === activeFilter;
   });
@@ -429,12 +394,12 @@ export const OurTimeSection: React.FC<OurTimeSectionProps> = ({
                   fontWeight: 'bold',
                 }}>
                   {upcomingPhase === 'happening_now'
-                    ? upcomingDate.status === 'confirmed'
-                      ? 'Happening Today • It’s Date Time! 🎉'
-                      : 'Tentative Idea • Noted for Today'
-                    : upcomingDate.status === 'confirmed'
-                    ? 'Confirmed Plan ✨'
-                    : 'Tentative Garden Idea ✨'}
+                    ? upcomingDate.status === 'proposed'
+                      ? 'Tentatively Noted for Today ✨'
+                      : 'Happening Today • It’s Date Time! 🎉'
+                    : upcomingDate.status === 'proposed'
+                    ? 'Tentative Garden Idea ✨'
+                    : 'Next Garden Adventure ✨'}
                 </span>
                 <span style={{ fontSize: '12px' }}>{STATUS_MAP[upcomingDate.status]?.icon}</span>
               </div>
@@ -443,8 +408,8 @@ export const OurTimeSection: React.FC<OurTimeSectionProps> = ({
               </h4>
               <p className={styles.spotlightSub}>
                 {upcomingDate.proposedDate
-                  ? `${upcomingDate.status === 'confirmed' ? 'Scheduled for:' : 'Tentatively noted for:'} ${upcomingDate.proposedDate}`
-                  : 'Idea in planning'}
+                  ? `${upcomingDate.status === 'proposed' ? 'Tentatively noted for' : 'Scheduled for'}: ${upcomingDate.proposedDate}`
+                  : 'Date in planning'}
                 {upcomingDate.location ? ` • ${upcomingDate.location}` : ''}
               </p>
             </div>
@@ -566,14 +531,6 @@ export const OurTimeSection: React.FC<OurTimeSectionProps> = ({
       </div>
 
       {/* 2. Hangout Ideas Grid */}
-      <ChapterScopeBar
-        scope={chapterScope}
-        onScopeChange={setChapterScope}
-        activeChapterLabel={activeChapterLabel}
-        itemCount={chapterPlans.length}
-        totalCount={plans.length}
-      />
-
       {filteredPlans.length === 0 ? (
         <div className={styles.emptyStateCard}>
           <div style={{
@@ -606,8 +563,7 @@ export const OurTimeSection: React.FC<OurTimeSectionProps> = ({
         </div>
       ) : (
         <div className={styles.plansGrid}>
-          {filteredPlans.map((scoped) => {
-            const plan = scoped.item;
+          {filteredPlans.map((plan) => {
             const isSuggestedByMe = plan.suggestedBy === currentUser.id;
             const statusInfo = STATUS_MAP[plan.status] || STATUS_MAP.proposed;
             const timingTag =
@@ -674,18 +630,6 @@ export const OurTimeSection: React.FC<OurTimeSectionProps> = ({
                       “{plan.description}” ♡
                     </p>
                   )}
-
-                  <ChapterItemBadges
-                    entityType="hangout"
-                    entityId={plan.id}
-                    ownerChapterId={scoped.ownerChapterId}
-                    isSharedReference={scoped.isSharedReference}
-                    sharedInChapterIds={scoped.sharedInChapterIds}
-                    activeChapterId={activeChapterId}
-                    chapters={allChapters}
-                    onShareToChapter={shareToChapter}
-                    onUnshareFromChapter={unshareFromChapter}
-                  />
                 </div>
 
                 {/* Footer Row */}
@@ -1070,13 +1014,6 @@ export const OurTimeSection: React.FC<OurTimeSectionProps> = ({
                   style={{ width: '16px', height: '16px', accentColor: 'var(--tim-teal)' }}
                 />
               </div>
-
-              <ChapterTargetSelect
-                value={effectiveTargetChapterId}
-                onChange={setTargetChapterOverride}
-                chapters={allChapters}
-                label="Save to Chapter"
-              />
 
               {errorMsg && (
                 <p style={{

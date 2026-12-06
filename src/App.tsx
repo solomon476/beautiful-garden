@@ -1,7 +1,12 @@
-import React, { Suspense, useState, useEffect, useMemo } from 'react';
-import { DynamicChapterEnvironment } from './components/chapters/DynamicChapterEnvironment';
-import { ChapterExperienceRenderer } from './components/chapters/ChapterExperienceRenderer';
+import React, { Suspense, useState, useEffect, useRef } from 'react';
+import { ParticleBackdrop } from './components/ParticleBackdrop';
 import { GardenHeader } from './components/GardenHeader';
+import { WelcomeScreen } from './components/WelcomeScreen';
+import { TimingSection } from './components/TimingSection';
+import { ScrapbookSection } from './components/ScrapbookSection';
+import { FlowerNotesSection } from './components/FlowerNotesSection';
+import { HiddenSurpriseSection } from './components/HiddenSurpriseSection';
+import { FinalLetterSection } from './components/FinalLetterSection';
 import { MobileBottomNav } from './components/garden/MobileBottomNav';
 import { LiveNotificationToast } from './components/garden/LiveNotificationToast';
 import { lazyNamedWithRetry } from './utils/lazyRecovery';
@@ -16,13 +21,7 @@ import { memoryArchiveService } from './services/gardenService';
 import { notificationService } from './services/notificationService';
 import { ensurePushSubscription } from './services/pushService';
 import { chapterUnlockService } from './services/chapterUnlockService';
-import { chapterRegistryService } from './services/chapterRegistryService';
 import { chapterHeroService, type ChapterHeroRecord } from './services/chapterHeroService';
-import {
-  chapterSoundtrackService,
-  type ChapterSoundtrackRecord,
-} from './services/chapterSoundtrackService';
-import { useChapterOwnership } from './hooks/useChapterOwnership';
 import { soundEngine } from './utils/audio';
 import {
   syncInviteParamFromUrl,
@@ -37,72 +36,28 @@ import {
   getVisibleChapters,
   type GardenChapter,
 } from './data/chapters';
-import { isDecember12Date, resolveChapterHeroBackdrop } from './utils/chapterHelpers';
+import { resolveChapterHeroBackdrop } from './utils/chapterHelpers';
 
-const SELECTED_CHAPTER_STORAGE_KEY = 'perfect_time_selected_chapter_v1';
-
-function readPersistedSelectedChapterId(): string | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    return localStorage.getItem(SELECTED_CHAPTER_STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function writePersistedSelectedChapterId(chapterId: string): void {
-  if (typeof window === 'undefined') return;
-  try {
-    localStorage.setItem(SELECTED_CHAPTER_STORAGE_KEY, chapterId);
-  } catch {
-    // ignore storage errors cleanly
-  }
-}
-
-function buildResolvedChapterMusic(
-  chapter: GardenChapter,
-  soundtrackOverride?: ChapterSoundtrackRecord
-) {
-  if (soundtrackOverride && soundtrackOverride.audioUrl.trim()) {
-    return {
-      audioUrl: soundtrackOverride.audioUrl.trim(),
-      label: soundtrackOverride.title || chapter.shortLabel,
-      shortLabel: soundtrackOverride.title || 'Ch.2 Track',
-      artist: soundtrackOverride.artist || 'Custom Pick',
-      icon: chapter.accentTheme === 'shoreline' ? '🌙' : '🎶',
-    };
-  }
-  return chapter.welcome.customMusic ?? null;
-}
-
-function syncChapterSoundtrack(
-  chapter: GardenChapter,
-  soundtrackOverride?: ChapterSoundtrackRecord
-) {
-  soundEngine.configureChapterSoundtrack({
-    chapterId: chapter.id,
-    customMusic: buildResolvedChapterMusic(chapter, soundtrackOverride),
-    fallbackTrack: chapter.welcome.recommendedTrackId ?? null,
-    requireConfiguredTrack: Boolean(chapter.welcome.requireExplicitSoundtrack),
-  });
+function syncChapterSoundtrack(chapter: GardenChapter) {
+  soundEngine.setChapterMusic(
+    chapter.welcome.customMusic ?? null,
+    chapter.welcome.recommendedTrackId ?? 'piano',
+    true
+  );
 }
 import { Sparkles } from 'lucide-react';
 
 function getInitialUrlState(): { chapterId: string; openGarden: boolean; initialTab: string } {
   const unlockedIds = chapterUnlockService.getUnlockedChapterIds();
-  const customRecords = chapterRegistryService.getCustomChapters();
-  const visibleChapters = getVisibleChapters(new Date(), unlockedIds, customRecords);
   if (typeof window !== 'undefined') {
     try {
       const params = new URLSearchParams(window.location.search);
       const chapterParam = params.get('chapter');
       const tabParam = params.get('tab');
-      const storedChapter = readPersistedSelectedChapterId();
-      const preferred = chapterParam || storedChapter;
       const validChapter =
-        preferred && visibleChapters.some((c) => c.id === preferred)
-          ? preferred
-          : getActiveChapter(new Date(), unlockedIds, customRecords).id;
+        chapterParam && getVisibleChapters(new Date(), unlockedIds).some((c) => c.id === chapterParam)
+          ? chapterParam
+          : getActiveChapter(new Date(), unlockedIds).id;
       return {
         chapterId: validChapter,
         openGarden: Boolean(tabParam),
@@ -113,7 +68,7 @@ function getInitialUrlState(): { chapterId: string; openGarden: boolean; initial
     }
   }
   return {
-    chapterId: getActiveChapter(new Date(), unlockedIds, customRecords).id,
+    chapterId: getActiveChapter(new Date(), unlockedIds).id,
     openGarden: false,
     initialTab: 'garden',
   };
@@ -126,13 +81,10 @@ export const App: React.FC = () => {
   const [unlockedManualIds, setUnlockedManualIds] = useState<string[]>(() =>
     chapterUnlockService.getUnlockedChapterIds()
   );
+  const unlockedManualIdsRef = useRef<string[]>(unlockedManualIds);
   const [heroOverrides, setHeroOverrides] = useState<Record<string, ChapterHeroRecord>>(() =>
     chapterHeroService.getHeroMap()
   );
-  const [chapterSoundtracks, setChapterSoundtracks] = useState<
-    Record<string, ChapterSoundtrackRecord>
-  >(() => chapterSoundtrackService.getSoundtrackMap());
-  const { customChapters } = useChapterOwnership();
   const [selectedChapterId, setSelectedChapterId] = useState<string>(initialUrlState.chapterId);
   const [isOurGardenOpen, setIsOurGardenOpen] = useState<boolean>(initialUrlState.openGarden);
   const [gardenInitialTab, setGardenInitialTab] = useState<any>(initialUrlState.initialTab);
@@ -146,31 +98,30 @@ export const App: React.FC = () => {
     const cleanupAutoAlerts = notificationService.enableAutoNotifications();
     void chapterUnlockService.syncFromCloud();
     void chapterHeroService.syncFromCloud();
-    void chapterSoundtrackService.syncFromCloud();
     const cleanupChapterRealtime = chapterUnlockService.initRealtime();
     const cleanupHeroRealtime = chapterHeroService.initRealtime();
-    const cleanupSoundtrackRealtime = chapterSoundtrackService.initRealtime();
 
     const unsubHero = chapterHeroService.subscribe(() => {
       setHeroOverrides(chapterHeroService.getHeroMap());
     });
-    const unsubSoundtracks = chapterSoundtrackService.subscribe(() => {
-      setChapterSoundtracks(chapterSoundtrackService.getSoundtrackMap());
-    });
 
     const unsubChapters = chapterUnlockService.subscribe(() => {
       const nextUnlocked = chapterUnlockService.getUnlockedChapterIds();
-      const latestCustom = chapterRegistryService.getCustomChapters();
+      const prevUnlocked = unlockedManualIdsRef.current;
+      unlockedManualIdsRef.current = nextUnlocked;
       setUnlockedManualIds(nextUnlocked);
-      setSelectedChapterId((currentSelected) => {
-        const visible = getVisibleChapters(new Date(), nextUnlocked, latestCustom);
-        if (visible.some((c) => c.id === currentSelected)) {
-          return currentSelected;
-        }
-        const nextId = getActiveChapter(new Date(), nextUnlocked, latestCustom).id;
-        writePersistedSelectedChapterId(nextId);
-        return nextId;
-      });
+
+      const newlyAdded = nextUnlocked.find((id) => !prevUnlocked.includes(id));
+      if (newlyAdded) {
+        setSelectedChapterId(newlyAdded);
+      } else {
+        setSelectedChapterId((currentSelected) => {
+          const visible = getVisibleChapters(new Date(), nextUnlocked);
+          return visible.some((c) => c.id === currentSelected)
+            ? currentSelected
+            : getActiveChapter(new Date(), nextUnlocked).id;
+        });
+      }
     });
 
     if (authService.isAuthenticated()) {
@@ -186,7 +137,6 @@ export const App: React.FC = () => {
         void ensurePushSubscription(true);
         void chapterUnlockService.syncFromCloud();
         void chapterHeroService.syncFromCloud();
-        void chapterSoundtrackService.syncFromCloud();
       }
     });
     const checkDateBoundary = () => {
@@ -205,10 +155,8 @@ export const App: React.FC = () => {
       unsub();
       unsubChapters();
       unsubHero();
-      unsubSoundtracks();
       cleanupChapterRealtime();
       cleanupHeroRealtime();
-      cleanupSoundtrackRealtime();
       cleanupAutoAlerts();
       window.clearInterval(dateTimer);
       document.removeEventListener('visibilitychange', checkDateBoundary);
@@ -269,109 +217,55 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  const chaptersList = getChaptersNewestFirst(referenceDate, unlockedManualIds, customChapters);
-  const rawActiveChapter = getChapterById(
-    selectedChapterId,
-    referenceDate,
-    unlockedManualIds,
-    customChapters
-  );
-  const activeSoundtrackOverride = chapterSoundtracks[rawActiveChapter.id];
+  const chaptersList = getChaptersNewestFirst(referenceDate, unlockedManualIds);
+  const rawActiveChapter = getChapterById(selectedChapterId, referenceDate, unlockedManualIds);
   const resolvedBackdrop = resolveChapterHeroBackdrop(
     rawActiveChapter.welcome.backdropPhoto,
     heroOverrides[rawActiveChapter.id],
     rawActiveChapter.welcome.scheduledBackdrop,
     referenceDate
   );
-  const activeChapter: GardenChapter = useMemo(() => {
-    const customMusic = buildResolvedChapterMusic(rawActiveChapter, activeSoundtrackOverride);
-    const hasBackdropChange = resolvedBackdrop !== rawActiveChapter.welcome.backdropPhoto;
-    const hasMusicChange = customMusic !== (rawActiveChapter.welcome.customMusic ?? null);
-    if (!hasBackdropChange && !hasMusicChange) {
-      return rawActiveChapter;
-    }
-    return {
-      ...rawActiveChapter,
-      welcome: {
-        ...rawActiveChapter.welcome,
-        backdropPhoto: resolvedBackdrop,
-        customMusic: customMusic ?? undefined,
-      },
-    };
-  }, [rawActiveChapter, resolvedBackdrop, activeSoundtrackOverride]);
-
-  const isDec12 = isDecember12Date(referenceDate);
-  const isShorelineChapter = activeChapter.accentTheme === 'shoreline';
+  const activeChapter: GardenChapter =
+    resolvedBackdrop !== rawActiveChapter.welcome.backdropPhoto
+      ? {
+          ...rawActiveChapter,
+          welcome: {
+            ...rawActiveChapter.welcome,
+            backdropPhoto: resolvedBackdrop,
+          },
+        }
+      : rawActiveChapter;
 
   // Trigger chapter soundtrack change synchronously inside the tap gesture so mobile browsers
-  // allow immediate track switching, while useEffect below syncs strictly on primitive track keys.
+  // allow immediate track switching, while useEffect below handles initial mount & cloud sync.
   const handleSelectChapter = (chapterId: string) => {
     setSelectedChapterId(chapterId);
-    writePersistedSelectedChapterId(chapterId);
-    const nextChapter = getChapterById(
-      chapterId,
-      referenceDate,
-      unlockedManualIds,
-      customChapters
-    );
-    syncChapterSoundtrack(nextChapter, chapterSoundtracks[chapterId]);
-    if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-    }
+    const nextChapter = getChapterById(chapterId, referenceDate, unlockedManualIds);
+    syncChapterSoundtrack(nextChapter);
   };
 
-  const activeChapterIdKey = rawActiveChapter.id;
-  const activeCustomAudioUrl = activeSoundtrackOverride?.audioUrl?.trim() || rawActiveChapter.welcome.customMusic?.audioUrl || '';
-  const activeCustomAudioTitle = activeSoundtrackOverride?.title || rawActiveChapter.welcome.customMusic?.label || '';
-  const activeCustomAudioArtist = activeSoundtrackOverride?.artist || rawActiveChapter.welcome.customMusic?.artist || '';
-  const activeFallbackTrack = rawActiveChapter.welcome.recommendedTrackId ?? null;
-  const activeRequireTrack = Boolean(rawActiveChapter.welcome.requireExplicitSoundtrack);
+  const activeChapterId = rawActiveChapter.id;
+  const activeCustomMusic = rawActiveChapter.welcome.customMusic ?? null;
+  const activeCustomMusicUrl = activeCustomMusic?.audioUrl ?? '';
+  const activeRecommendedTrack = rawActiveChapter.welcome.recommendedTrackId ?? 'piano';
 
   useEffect(() => {
-    soundEngine.configureChapterSoundtrack({
-      chapterId: activeChapterIdKey,
-      customMusic: activeCustomAudioUrl
-        ? {
-            audioUrl: activeCustomAudioUrl,
-            label: activeCustomAudioTitle || 'Chapter Soundtrack',
-            shortLabel: activeCustomAudioTitle || 'Ch.2 Track',
-            artist: activeCustomAudioArtist || 'Custom Pick',
-          }
-        : null,
-      fallbackTrack: activeFallbackTrack,
-      requireConfiguredTrack: activeRequireTrack,
-    });
-  }, [
-    activeChapterIdKey,
-    activeCustomAudioUrl,
-    activeCustomAudioTitle,
-    activeCustomAudioArtist,
-    activeFallbackTrack,
-    activeRequireTrack,
-  ]);
+    soundEngine.setChapterMusic(activeCustomMusic, activeRecommendedTrack, true);
+    // Re-sync only when chapter id or configured soundtrack identity changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeChapterId, activeCustomMusicUrl, activeRecommendedTrack]);
 
   return (
-    <div
-      className={`relative min-h-screen text-slate-100 flex flex-col ${
-        isShorelineChapter
-          ? 'selection:bg-sky-500/30 selection:text-sky-100'
-          : 'selection:bg-pink-500/30 selection:text-pink-100'
-      }`}
-    >
-      {/* Visual Ambiance: Chapter 1 Night Garden, Chapter 2 3D Shoreline, or Chapter 3+ Atmosphere */}
-      <DynamicChapterEnvironment chapter={activeChapter} isDec12={isDec12} />
+    <div className="relative min-h-screen text-slate-100 flex flex-col selection:bg-pink-500/30 selection:text-pink-100">
+      {/* Visual Ambiance: Background + Particles */}
+      <ParticleBackdrop />
 
       {/* Floating Header */}
       <GardenHeader
         onScrollTo={scrollToSection}
         activeSection={activeSection}
-        chapterTheme={activeChapter.accentTheme}
         onOpenOurGarden={() => {
           setGardenInitialTab('garden');
-          setIsOurGardenOpen(true);
-        }}
-        onOpenSound={() => {
-          setGardenInitialTab('sound');
           setIsOurGardenOpen(true);
         }}
       />
@@ -403,23 +297,30 @@ export const App: React.FC = () => {
             initialTab={gardenInitialTab}
             activeChapterId={activeChapter.id}
             activeChapterLabel={`Ch.${activeChapter.chapterNumber}`}
-            onSelectChapter={handleSelectChapter}
           />
       )}
 
-      {/* Main Experience Stream (Dispatches per chapter layout without forcing a single template) */}
+      {/* Main Experience Stream */}
       <main className="relative z-10 flex-grow pb-4 sm:pb-8">
-        <ChapterExperienceRenderer
-          chapter={activeChapter}
-          chapters={chaptersList}
-          selectedChapterId={activeChapter.id}
-          onSelectChapter={handleSelectChapter}
-          onScrollToSection={scrollToSection}
-          onOpenOurGardenTab={(tab) => {
-            setGardenInitialTab(tab);
+        {/* Step 1: The Welcome Portal */}
+        <WelcomeScreen
+          onEnter={() => scrollToSection('timing')}
+          onOpenOurGarden={() => {
+            setGardenInitialTab('garden');
             setIsOurGardenOpen(true);
           }}
-          referenceDate={referenceDate}
+          onOpenTime={() => {
+            setGardenInitialTab('time');
+            setIsOurGardenOpen(true);
+          }}
+          onOpenSound={() => {
+            setGardenInitialTab('sound');
+            setIsOurGardenOpen(true);
+          }}
+          chapter={activeChapter}
+          chapters={chaptersList}
+          selectedChapterId={selectedChapterId}
+          onSelectChapter={handleSelectChapter}
           invitedUser={invitedUser}
           currentUsername={currentUser.username}
           isAuthenticated={isAuthenticated}
@@ -430,6 +331,43 @@ export const App: React.FC = () => {
           onDismissInvite={() => {
             clearRememberedInviteUser();
             setInvitedUser(null);
+          }}
+        />
+
+        {/* Step 2: Timing Section — Chapter Story / Journal Message */}
+        <TimingSection
+          chapter={activeChapter}
+          chapters={chaptersList}
+          selectedChapterId={selectedChapterId}
+          onSelectChapter={handleSelectChapter}
+        />
+
+        {/* Step 3: The Memories Scrapbook (Chapter Spotlight + Archive Fallback) */}
+        <ScrapbookSection
+          chapter={activeChapter}
+          onOpenArchive={() => {
+            setGardenInitialTab('archive');
+            setIsOurGardenOpen(true);
+          }}
+        />
+
+        {/* Step 4: Interactive Flower Notes */}
+        <FlowerNotesSection key={activeChapter.id} chapter={activeChapter} />
+
+        {/* Step 5: Playful VIP Perk Card */}
+        <HiddenSurpriseSection key={activeChapter.id} chapter={activeChapter} />
+
+        {/* Step 6: The Final Letter */}
+        <FinalLetterSection
+          key={activeChapter.id}
+          chapter={activeChapter}
+          chapters={chaptersList}
+          selectedChapterId={selectedChapterId}
+          onSelectChapter={handleSelectChapter}
+          onScrollToTop={() => scrollToSection('welcome')}
+          onWriteBack={() => {
+            setGardenInitialTab('letters');
+            setIsOurGardenOpen(true);
           }}
         />
       </main>

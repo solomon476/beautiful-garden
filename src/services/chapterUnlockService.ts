@@ -2,6 +2,8 @@ import { supabase, isLiveSupabaseConfigured } from './supabaseClient';
 import { authService } from './authService';
 import { createRefCountedRealtime } from '../utils/realtimeSingleton';
 import {
+  CHAPTER_2_RESET_EPOCH_ISO,
+  isStalePreResetUnlock,
   mergeChapterUnlockRecords,
   type ChapterUnlockRecord,
 } from '../utils/chapterHelpers';
@@ -9,6 +11,7 @@ import {
 export const CHAPTER_UNLOCK_QUESTION_ID = '__garden_chapter_unlock__';
 const STORAGE_KEY = 'perfect_time_chapter_unlocks_v1';
 
+export { CHAPTER_2_RESET_EPOCH_ISO, isStalePreResetUnlock };
 export type { ChapterUnlockRecord };
 
 const listeners = new Set<() => void>();
@@ -32,7 +35,14 @@ function readLocalUnlockMap(): Record<string, ChapterUnlockRecord> {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw) as Record<string, ChapterUnlockRecord>;
-    return parsed && typeof parsed === 'object' ? parsed : {};
+    if (!parsed || typeof parsed !== 'object') return {};
+    const cleaned: Record<string, ChapterUnlockRecord> = {};
+    for (const [k, rec] of Object.entries(parsed)) {
+      if (rec && !isStalePreResetUnlock(rec)) {
+        cleaned[k] = rec;
+      }
+    }
+    return cleaned;
   } catch {
     return {};
   }
@@ -109,13 +119,16 @@ export const chapterUnlockService = {
         try {
           const payload = JSON.parse(row.response || '{}') as Partial<ChapterUnlockRecord>;
           if (payload.chapterId && typeof payload.unlocked === 'boolean') {
-            parsedRecords.push({
+            const candidate: ChapterUnlockRecord = {
               chapterId: payload.chapterId,
               unlocked: payload.unlocked,
               updatedAt: payload.updatedAt || row.created_at || new Date(0).toISOString(),
               updatedBy: payload.updatedBy || row.user_id || 'unknown',
               updatedByName: payload.updatedByName || 'Solomon',
-            });
+            };
+            if (!isStalePreResetUnlock(candidate)) {
+              parsedRecords.push(candidate);
+            }
           }
         } catch {
           // skip malformed rows

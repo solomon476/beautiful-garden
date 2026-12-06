@@ -38,8 +38,6 @@ import type { ShelfCategory, SongStatus } from '../../types/garden';
 import { soundEngine } from '../../utils/audio';
 import { mediaStorage } from '../../utils/mediaStorage';
 import { compressImage, extractVideoThumbnail } from '../../utils/imageCompressor';
-import { useChapterOwnership } from '../../hooks/useChapterOwnership';
-import { ChapterTargetSelect } from './ChapterOwnershipControls';
 import { generateRomanticMetadata, isRawMachineName } from '../../services/aiCaptionService';
 import {
   isSpotifyUrl,
@@ -54,7 +52,6 @@ export type QuickAddType = 'photo' | 'date' | 'song' | 'book' | 'letter';
 interface QuickAddStudioModalProps {
   isOpen: boolean;
   initialType?: QuickAddType;
-  activeChapterId?: string;
   onClose: () => void;
   onSuccess?: (type: QuickAddType) => void;
 }
@@ -62,26 +59,22 @@ interface QuickAddStudioModalProps {
 export const QuickAddStudioModal: React.FC<QuickAddStudioModalProps> = ({
   isOpen,
   initialType = 'photo',
-  activeChapterId = 'birthday-2026',
   onClose,
   onSuccess,
 }) => {
-  const { allChapters, assignChapter } = useChapterOwnership();
-  const [targetChapterId, setTargetChapterId] = useState<string>(activeChapterId);
   const [activeType, setActiveType] = useState<QuickAddType>(initialType);
   const [isSuccess, setIsSuccess] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Sync activeType and default target chapter cleanly when opening
+  // Sync activeType when opening or initialType changes
   React.useEffect(() => {
     if (isOpen) {
       setActiveType(initialType);
-      setTargetChapterId(activeChapterId);
       setErrorMsg(null);
       setIsSuccess(false);
     }
-  }, [isOpen, initialType, activeChapterId]);
+  }, [isOpen, initialType]);
 
   // Dynamic user & partner state
   // Solomon's side: partner.displayName is "Noella"
@@ -221,7 +214,7 @@ export const QuickAddStudioModal: React.FC<QuickAddStudioModalProps> = ({
 
     try {
       setIsSaving(true);
-      const created = await memoryArchiveService.addMemory({
+      await memoryArchiveService.addMemory({
         title: finalTitle,
         caption: finalCaption,
         description: finalCaption,
@@ -233,7 +226,6 @@ export const QuickAddStudioModal: React.FC<QuickAddStudioModalProps> = ({
         dateTaken: photoDate || 'Special Day',
         isShared: photoShared,
       });
-      await assignChapter('memory', created.id, targetChapterId);
       finishSuccess('photo');
     } catch (err: any) {
       setIsSaving(false);
@@ -251,14 +243,13 @@ export const QuickAddStudioModal: React.FC<QuickAddStudioModalProps> = ({
 
     try {
       setIsSaving(true);
-      const created = await hangoutService.addHangout({
+      await hangoutService.addHangout({
         title: dateTitle,
         proposedDate: dateProposed,
         location: dateLocation,
         description: dateDescription,
         reminderEnabled: dateReminder,
       });
-      await assignChapter('hangout', created.id, targetChapterId);
       finishSuccess('date');
     } catch (err: any) {
       setIsSaving(false);
@@ -326,7 +317,7 @@ export const QuickAddStudioModal: React.FC<QuickAddStudioModalProps> = ({
 
     try {
       setIsSaving(true);
-      const created = await soundGardenService.addSong({
+      await soundGardenService.addSong({
         title: songTitle,
         artist: songArtist.trim() || currentUser.displayName,
         musicUrl: songMusicUrl.trim() || undefined,
@@ -337,7 +328,6 @@ export const QuickAddStudioModal: React.FC<QuickAddStudioModalProps> = ({
         status: 'want_to_listen' as SongStatus,
         coverUrl: songSpotifyDetected?.thumbnail || undefined,
       });
-      await assignChapter('song', created.id, targetChapterId);
       finishSuccess('song');
     } catch (err: any) {
       setIsSaving(false);
@@ -383,7 +373,7 @@ export const QuickAddStudioModal: React.FC<QuickAddStudioModalProps> = ({
 
     try {
       setIsSaving(true);
-      const created = await shelfService.addItem({
+      await shelfService.addItem({
         title: bookTitle,
         category: bookCategory,
         description: bookDesc,
@@ -393,7 +383,6 @@ export const QuickAddStudioModal: React.FC<QuickAddStudioModalProps> = ({
         pdfFileSize: bookPdfSize,
         photoUrl: bookPhotoUrl,
       });
-      await assignChapter('recommendation', created.id, targetChapterId);
       finishSuccess('book');
     } catch (err: any) {
       setIsSaving(false);
@@ -411,12 +400,11 @@ export const QuickAddStudioModal: React.FC<QuickAddStudioModalProps> = ({
 
     try {
       setIsSaving(true);
-      const created = await notesService.saveNote({
+      await notesService.saveNote({
         title: letterTitle,
         body: letterBody,
         isShared: letterShared,
       });
-      await assignChapter('note', created.id, targetChapterId);
       finishSuccess('letter');
     } catch (err: any) {
       setIsSaving(false);
@@ -484,17 +472,6 @@ export const QuickAddStudioModal: React.FC<QuickAddStudioModalProps> = ({
           <div className={styles.successBanner}>
             <div style={{ fontSize: '28px' }}>🌸✨</div>
             <div>Bloomed beautifully into Our Garden!</div>
-          </div>
-        )}
-
-        {!isSuccess && allChapters.length > 0 && (
-          <div style={{ marginBottom: '12px' }}>
-            <ChapterTargetSelect
-              chapters={allChapters}
-              value={targetChapterId}
-              onChange={setTargetChapterId}
-              label="Save to Chapter (defaults to active chapter)"
-            />
           </div>
         )}
 

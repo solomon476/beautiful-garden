@@ -8,7 +8,6 @@ export interface UserProfile {
 
 export interface NoteEntry {
   id: string;
-  chapterId?: string;
   authorId: string;
   authorName?: string;
   recipientId?: string;
@@ -23,7 +22,6 @@ export type SongStatus = 'want_to_listen' | 'listened' | 'recommend_back';
 
 export interface SongEntry {
   id: string;
-  chapterId?: string;
   addedBy: string;
   addedByName?: string;
   title: string;
@@ -45,7 +43,6 @@ export type ShelfStatus = 'to_explore' | 'in_progress' | 'loved' | 'done';
 
 export interface ShelfEntry {
   id: string;
-  chapterId?: string;
   contributorId: string;
   contributorName?: string;
   title: string;
@@ -63,7 +60,6 @@ export interface ShelfEntry {
 
 export interface MemoryEntry {
   id: string;
-  chapterId?: string;
   contributorId: string;
   contributorName?: string;
   title: string;
@@ -92,7 +88,6 @@ export interface DeletedMemoryItem {
 
 export interface PetalNoteEntry {
   id: string;
-  chapterId?: string;
   authorId: string;
   authorName?: string;
   recipientId?: string;
@@ -107,7 +102,6 @@ export type HangoutStatus = 'proposed' | 'interested' | 'confirmed' | 'completed
 
 export interface HangoutEntry {
   id: string;
-  chapterId?: string;
   suggestedBy: string;
   suggestedByName?: string;
   title: string;
@@ -144,7 +138,6 @@ export interface QuestionPrompt {
 
 export interface QuestionResponseEntry {
   id: string;
-  chapterId?: string;
   questionId: string;
   userId: string;
   userName?: string;
@@ -155,7 +148,6 @@ export interface QuestionResponseEntry {
 
 export interface TimeCapsuleEntry {
   id: string;
-  chapterId?: string;
   authorId: string;
   authorName?: string;
   recipientId?: string;
@@ -168,7 +160,6 @@ export interface TimeCapsuleEntry {
 
 export interface MoodEntry {
   id: string;
-  chapterId?: string;
   userId: string;
   userName?: string;
   moodKey: string;
@@ -176,26 +167,6 @@ export interface MoodEntry {
   emoji: string;
   note?: string;
   isShared: boolean;
-  createdAt: string;
-}
-
-export type ShareableEntityType =
-  | 'memory'
-  | 'note'
-  | 'petal'
-  | 'song'
-  | 'recommendation'
-  | 'hangout'
-  | 'mood'
-  | 'capsule';
-
-export interface ChapterSharedItem {
-  id: string;
-  chapterId: string;
-  entityType: ShareableEntityType;
-  entityId: string;
-  sharedBy: string;
-  sharedByName?: string;
   createdAt: string;
 }
 

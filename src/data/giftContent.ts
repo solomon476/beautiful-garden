@@ -44,11 +44,6 @@ export interface SecretSurprise {
   couponCode: string;
   validity: string;
   finePrint: string;
-  serialBadge?: string;
-  claimIntro?: string;
-  claimOutro?: string;
-  shareCtaLabel?: string;
-  pickerNotePlaceholder?: string;
 }
 
 export interface FinalLetter {
@@ -291,11 +286,6 @@ export const giftContent: GiftConfig = {
     couponCode: "NOELLA-VIP-PASS",
     validity: "Non-expiring • Solomon guaranteed",
     finePrint: "Terms: Redeemable anytime. Must be accompanied by good vibes and the usual laughs.",
-    serialBadge: "NO. 0001-VIP",
-    claimIntro: 'Hey Solomon! 🌷 Just redeemed my "Noella Gets Her Way" VIP Pass!',
-    claimOutro: "Time to honor your promise! 😄✨",
-    shareCtaLabel: "Claim with Solomon on WhatsApp",
-    pickerNotePlaceholder: "e.g., Boba run, tacos, or Saturday hangout!",
   },
   letter: {
     salutation: "Hey Noella,",

@@ -11,11 +11,7 @@ interface Particle {
   hue: number;
 }
 
-interface ParticleBackdropProps {
-  isDec12?: boolean;
-}
-
-export const ParticleBackdrop: React.FC<ParticleBackdropProps> = ({ isDec12 = false }) => {
+export const ParticleBackdrop: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -135,19 +131,6 @@ export const ParticleBackdrop: React.FC<ParticleBackdropProps> = ({ isDec12 = fa
       />
       {/* Twilight atmospheric overlay */}
       <div className="garden-overlay-gradient" />
-      {/* Subtle December 12 anticipated lunch warmth (purely atmospheric, never activates Ch.2) */}
-      {isDec12 && (
-        <div
-          aria-hidden="true"
-          style={{
-            position: 'absolute',
-            inset: 0,
-            background:
-              'radial-gradient(circle at 50% 18%, rgba(251, 191, 36, 0.14) 0%, rgba(245, 158, 11, 0.06) 36%, transparent 68%)',
-            pointerEvents: 'none',
-          }}
-        />
-      )}
       {/* Live fireflies and starlight canvas */}
       <canvas ref={canvasRef} className="particle-canvas" />
 

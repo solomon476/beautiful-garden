@@ -756,21 +756,3 @@
     display: none;
   }
 }
-
-.shorelineTheme .teaserCard {
-  background: rgba(7, 20, 42, 0.72);
-  border-color: rgba(125, 211, 252, 0.32);
-}
-
-.shorelineTheme .teaserGlow {
-  background: rgba(56, 189, 248, 0.18);
-}
-
-.shorelineTheme .beaconBtn {
-  background: linear-gradient(45deg, #0284c7, #38bdf8, #bae6fd);
-  box-shadow: 0 14px 28px rgba(14, 165, 233, 0.34);
-}
-
-.shorelineTheme .beaconInner {
-  background: #041022;
-}

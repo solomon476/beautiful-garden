@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Sparkles, Heart, ChevronDown, Music2, CalendarDays, Camera } from 'lucide-react';
+import { Sparkles, Heart, ChevronDown, Music2, CalendarDays } from 'lucide-react';
 import { giftContent } from '../data/giftContent';
 import {
   getActiveChapter,
@@ -9,27 +9,24 @@ import {
   soundEngine,
   type AmbientTrackId,
 } from '../utils/audio';
-import { isDecember12Date } from '../utils/chapterHelpers';
 import { hangoutService } from '../services/gardenService';
 import type { HangoutEntry } from '../types/garden';
 import { getHangoutTimingState } from '../utils/dateParser';
 import { PwaInstallPrompt } from './garden/PwaInstallPrompt';
 import { ChapterSelectorStrip } from './ChapterSelectorStrip';
+import { isDecember12Date } from '../utils/chapterHelpers';
 import { type InviteUserKey } from '../utils/pwaSetup';
 import styles from './WelcomeScreen.module.css';
 
 interface WelcomeScreenProps {
   onEnter: () => void;
   onOpenOurGarden?: () => void;
-  onOpenArchive?: () => void;
   onOpenTime?: () => void;
   onOpenSound?: () => void;
-  onScrollToSection?: (sectionId: string) => void;
   chapter?: GardenChapter;
   chapters?: GardenChapter[];
   selectedChapterId?: string;
   onSelectChapter?: (chapterId: string) => void;
-  referenceDate?: Date;
   invitedUser?: InviteUserKey | null;
   currentUsername?: string;
   isAuthenticated?: boolean;
@@ -71,15 +68,12 @@ const CornerVineFlourish: React.FC<{ className?: string }> = ({ className }) => 
 export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   onEnter,
   onOpenOurGarden,
-  onOpenArchive,
   onOpenTime,
   onOpenSound,
-  onScrollToSection,
   chapter = getActiveChapter(),
   chapters = [],
   selectedChapterId = chapter.id,
   onSelectChapter,
-  referenceDate,
   invitedUser = null,
   currentUsername = 'solomon',
   isAuthenticated = false,
@@ -120,7 +114,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   const upcomingDateTeaser = useMemo(() => {
     const now = new Date(renderNowMs);
     const candidates = hangouts
-      .filter((h) => !h.id.startsWith('seed-') && h.status !== 'completed' && h.status !== 'declined')
+      .filter((h) => !h.id.startsWith('seed-') && (h.status === 'confirmed' || h.status === 'interested'))
       .map((h) => ({
         hangout: h,
         timing: getHangoutTimingState(h.proposedDate, now, {
@@ -154,9 +148,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   }, [hangouts, renderNowMs]);
 
   const handleEnterClick = async () => {
-    if (!soundEngine.isTrackUnconfigured()) {
-      await soundEngine.start();
-    }
+    await soundEngine.start();
     soundEngine.playSparkle();
     onEnter();
   };
@@ -168,20 +160,17 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
 
   const trackMeta = soundEngine.getTrackMeta(track);
   const backdropPhoto = chapter.welcome.backdropPhoto;
-  const isShorelineTheme = chapter.accentTheme === 'shoreline';
   const isVelvetTheme = chapter.accentTheme === 'velvet-date';
-  const isDec12 = isDecember12Date(referenceDate ?? new Date(renderNowMs));
-  const isTrackUnconfigured = track === 'unconfigured' || Boolean(chapter.welcome.requireExplicitSoundtrack && track !== 'chapter');
-  const stageThemeClass = isShorelineTheme
-    ? styles.themeShoreline
-    : isVelvetTheme
-    ? styles.themeVelvetDate
-    : '';
+  const showDec12Pill = chapter.id === 'birthday-2026' && isDecember12Date();
 
   return (
     <section id="welcome" className={styles.section}>
       <div className={styles.container}>
-        <div className={`${styles.sanctuaryStage} ${stageThemeClass}`}>
+        <div
+          className={`${styles.sanctuaryStage} ${
+            isVelvetTheme ? styles.themeVelvetDate : ''
+          }`}
+        >
           {backdropPhoto && (
             <div className={styles.heroBackdropLayer} aria-hidden="true">
               <img
@@ -205,24 +194,18 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
             <div className={styles.newChapterBanner}>{chapter.newChapterBanner}</div>
           )}
 
-          {/* Chapter / Sanctuary Badge */}
-          <div className={styles.celebrationBadge}>
-            <Sparkles
-              className={`w-3.5 h-3.5 ${isShorelineTheme ? 'text-sky-200' : 'text-amber-300'} shrink-0`}
-            />
-            <span>{chapter.welcome.badge}</span>
-            <Sparkles
-              className={`w-3.5 h-3.5 ${isShorelineTheme ? 'text-cyan-200' : 'text-pink-300'} shrink-0`}
-            />
-          </div>
-
-          {/* Subtle Dec 12 anticipated lunch note ONLY on December 12 without altering Ch.1 */}
-          {isDec12 && chapter.id === 'birthday-2026' && (
-            <div className={styles.dec12NoticePill} role="status">
-              <span>🕯️</span>
-              <span>December 12 · Looking forward to today’s planned lunch — no rush, just saving the thought ✨</span>
+          {showDec12Pill && (
+            <div className={styles.dec12NoticePill}>
+              ✨ Dec 12 · Hoping for a quiet lunch together if the day aligns
             </div>
           )}
+
+          {/* Chapter / Sanctuary Badge */}
+          <div className={styles.celebrationBadge}>
+            <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+            <span>{chapter.welcome.badge}</span>
+            <Sparkles className="w-3.5 h-3.5 text-pink-300 shrink-0" />
+          </div>
 
           {/* Main Shimmering Title */}
           <h1 className={styles.heroTitle}>
@@ -270,160 +253,27 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
             )}
           </div>
 
-          {/* Chapter 2 Integrated Shared Photograph Frame (uses real archive/wallpaper photo) */}
-          {isShorelineTheme && backdropPhoto && (
-            <div className={styles.shorelinePhotoFrame}>
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playSparkle();
-                  onScrollToSection?.('memories');
-                }}
-                className={styles.shorelinePhotoThumbBtn}
-                title="View shared moments along the shore"
-              >
-                <img
-                  src={backdropPhoto.url}
-                  alt="Selected shared photo in Chapter 2"
-                  className={styles.shorelinePhotoThumbImg}
-                  style={{ objectPosition: backdropPhoto.objectPosition || 'center center' }}
-                />
-              </button>
-              <div className={styles.shorelinePhotoMeta}>
-                <p className={styles.shorelinePhotoLabel}>Selected Shoreline Photo</p>
-                <p className={styles.shorelinePhotoCaption}>
-                  Real shared keepsake framed inside this nighttide chapter.
-                </p>
-                {onOpenArchive && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playSparkle();
-                      onOpenArchive();
-                    }}
-                    className={styles.shorelinePhotoBtn}
-                  >
-                    <Camera className="w-3 h-3 shrink-0" />
-                    <span>Pick Photo from Our Archive</span>
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Chapter 2 Interactive Shoreline Locations */}
-          {isShorelineTheme && (
-            <nav className={styles.shorelineLandmarks} aria-label="Shoreline interactive spots">
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playSparkle();
-                  onScrollToSection?.('memories');
-                }}
-                className={styles.shorelineLandmarkBtn}
-              >
-                <span className={styles.shorelineLandmarkIcon} aria-hidden="true">🌊</span>
-                <span className={styles.shorelineLandmarkTitle}>Water’s Edge</span>
-                <span className={styles.shorelineLandmarkSub}>Photos & moments</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playSparkle();
-                  onScrollToSection?.('notes');
-                }}
-                className={styles.shorelineLandmarkBtn}
-              >
-                <span className={styles.shorelineLandmarkIcon} aria-hidden="true">🐚</span>
-                <span className={styles.shorelineLandmarkTitle}>Tide Notes</span>
-                <span className={styles.shorelineLandmarkSub}>Five whispers</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playSparkle();
-                  onScrollToSection?.('letter');
-                }}
-                className={styles.shorelineLandmarkBtn}
-              >
-                <span className={styles.shorelineLandmarkIcon} aria-hidden="true">🌕</span>
-                <span className={styles.shorelineLandmarkTitle}>Moonlit Note</span>
-                <span className={styles.shorelineLandmarkSub}>Chapter letter</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playSparkle();
-                  onOpenSound?.();
-                }}
-                className={styles.shorelineLandmarkBtn}
-              >
-                <span className={styles.shorelineLandmarkIcon} aria-hidden="true">🎶</span>
-                <span className={styles.shorelineLandmarkTitle}>Nighttide Sound</span>
-                <span className={styles.shorelineLandmarkSub}>Music & voice</span>
-              </button>
-            </nav>
-          )}
-
           {/* Interactive Live Soundtrack Pill */}
           <div className={styles.soundDock}>
-            <Music2
-              className={`w-3.5 h-3.5 ${isShorelineTheme ? 'text-sky-300' : 'text-pink-300'} shrink-0`}
-            />
-            {isTrackUnconfigured ? (
-              <>
-                <span>Chapter 2 Soundtrack: Not chosen yet 🌙</span>
-                {onOpenSound && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playSparkle();
-                      onOpenSound();
-                    }}
-                    className={styles.soundDockBtn}
-                  >
-                    Choose Song
-                  </button>
-                )}
-              </>
-            ) : (
-              <>
-                <span>
-                  {trackMeta.artist} — {trackMeta.label} {trackMeta.icon}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => soundEngine.toggle()}
-                  className={styles.soundDockBtn}
-                >
-                  {isPlaying ? 'Pause' : 'Play'}
-                </button>
-                {track === 'chapter' && onOpenSound ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playSparkle();
-                      onOpenSound();
-                    }}
-                    className={styles.soundSwitchLink}
-                  >
-                    Configure in Sound Garden
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => soundEngine.cycleTrack()}
-                    className={styles.soundSwitchLink}
-                  >
-                    Switch track
-                  </button>
-                )}
-              </>
-            )}
-            {chapter.welcome.featuredSongHint && onOpenSound && !isTrackUnconfigured && (
+            <Music2 className="w-3.5 h-3.5 text-pink-300 shrink-0" />
+            <span>
+              {trackMeta.artist} — {trackMeta.label} {trackMeta.icon}
+            </span>
+            <button
+              type="button"
+              onClick={() => soundEngine.toggle()}
+              className={styles.soundDockBtn}
+            >
+              {isPlaying ? 'Pause' : 'Play'}
+            </button>
+            <button
+              type="button"
+              onClick={() => soundEngine.cycleTrack()}
+              className={styles.soundSwitchLink}
+            >
+              Switch track
+            </button>
+            {chapter.welcome.featuredSongHint && onOpenSound && (
               <button
                 type="button"
                 onClick={() => {

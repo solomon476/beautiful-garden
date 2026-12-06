@@ -220,19 +220,40 @@ export function isChapterActivated(
 
 /**
  * Returns true specifically on December 12 (local calendar day) so subtle anticipated
- * lunch-date visual touches appear on that day alone without activating Chapter 2.
+ * lunch-date acknowledgment can render on Chapter 1 without auto-opening Chapter 2.
  */
 export function isDecember12Date(referenceDate: Date = new Date()): boolean {
   return referenceDate.getMonth() === 11 && referenceDate.getDate() === 12;
 }
 
+export interface ChapterUnlockRecord {
+  chapterId: string;
+  unlocked: boolean;
+  updatedAt: string;
+  updatedBy: string;
+  updatedByName: string;
+}
+
 /**
- * Shared newest-timestamp-wins reducer per chapterId for synchronized chapter records.
+ * Epoch threshold separating pre-release Dec 2 testing unlocks from real Chapter 2 activations
+ * so leftover test rows do not silently keep Chapter 2 open before a shared moment happens.
  */
-function mergeLatestChapterRecords<
-  T extends { chapterId: string; updatedAt: string }
->(records: T[]): Record<string, T> {
-  const byChapter: Record<string, T> = {};
+export const CHAPTER_2_RESET_EPOCH_ISO = '2026-12-07T01:52:00.000Z';
+
+export function isStalePreResetUnlock(rec: Partial<ChapterUnlockRecord>): boolean {
+  if (rec.chapterId !== 'december-linkup-2026') return false;
+  const ts = Date.parse(rec.updatedAt || '');
+  return !Number.isFinite(ts) || ts < Date.parse(CHAPTER_2_RESET_EPOCH_ISO);
+}
+
+/**
+ * Merges cloud and local unlock records per chapter using newest-timestamp-wins
+ * so toggles from either Solomon or Noella never collide across user rows.
+ */
+export function mergeChapterUnlockRecords(
+  records: ChapterUnlockRecord[]
+): Record<string, ChapterUnlockRecord> {
+  const byChapter: Record<string, ChapterUnlockRecord> = {};
   for (const rec of records) {
     if (!rec || !rec.chapterId) continue;
     const prev = byChapter[rec.chapterId];
@@ -247,24 +268,6 @@ function mergeLatestChapterRecords<
     }
   }
   return byChapter;
-}
-
-export interface ChapterUnlockRecord {
-  chapterId: string;
-  unlocked: boolean;
-  updatedAt: string;
-  updatedBy: string;
-  updatedByName: string;
-}
-
-/**
- * Merges cloud and local unlock records per chapter using newest-timestamp-wins
- * so toggles from either Solomon or Noella never collide across user rows.
- */
-export function mergeChapterUnlockRecords(
-  records: ChapterUnlockRecord[]
-): Record<string, ChapterUnlockRecord> {
-  return mergeLatestChapterRecords(records);
 }
 
 /**
@@ -303,17 +306,6 @@ export interface ChapterBackdropSpec {
   monochrome?: boolean;
 }
 
-export interface ChapterSoundtrackRecord {
-  chapterId: string;
-  audioUrl: string; // Empty string clears selection back to unconfigured state
-  title: string;
-  artist: string;
-  sourceSongId?: string;
-  updatedAt: string;
-  updatedBy: string;
-  updatedByName: string;
-}
-
 /**
  * Merges cloud and local chapter hero photo overrides using newest-timestamp-wins
  * per chapter so both phones stay aligned on the latest chosen hero snapshot.
@@ -321,17 +313,21 @@ export interface ChapterSoundtrackRecord {
 export function mergeChapterHeroRecords(
   records: ChapterHeroRecord[]
 ): Record<string, ChapterHeroRecord> {
-  return mergeLatestChapterRecords(records);
-}
-
-/**
- * Merges cloud and local configured chapter soundtracks using newest-timestamp-wins
- * per chapter so Chapter 2's chosen track stays aligned across devices.
- */
-export function mergeChapterSoundtrackRecords(
-  records: ChapterSoundtrackRecord[]
-): Record<string, ChapterSoundtrackRecord> {
-  return mergeLatestChapterRecords(records);
+  const byChapter: Record<string, ChapterHeroRecord> = {};
+  for (const rec of records) {
+    if (!rec || !rec.chapterId) continue;
+    const prev = byChapter[rec.chapterId];
+    if (!prev) {
+      byChapter[rec.chapterId] = rec;
+      continue;
+    }
+    const prevTs = Date.parse(prev.updatedAt) || 0;
+    const nextTs = Date.parse(rec.updatedAt) || 0;
+    if (nextTs >= prevTs) {
+      byChapter[rec.chapterId] = rec;
+    }
+  }
+  return byChapter;
 }
 
 /**

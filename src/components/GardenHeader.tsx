@@ -6,23 +6,18 @@ import {
 } from '../utils/audio';
 import { notificationService } from '../services/notificationService';
 import { authService } from '../services/gardenService';
-import type { ChapterAccentTheme } from '../data/chapters';
 import styles from './GardenHeader.module.css';
 
 interface GardenHeaderProps {
   onScrollTo: (sectionId: string) => void;
   activeSection: string;
   onOpenOurGarden: () => void;
-  onOpenSound?: () => void;
-  chapterTheme?: ChapterAccentTheme;
 }
 
 export const GardenHeader: React.FC<GardenHeaderProps> = ({
   onScrollTo,
   activeSection,
   onOpenOurGarden,
-  onOpenSound,
-  chapterTheme = 'rose',
 }) => {
   const [isPlaying, setIsPlaying] = useState<boolean>(soundEngine.getIsPlaying());
   const [track, setTrack] = useState<AmbientTrackId>(soundEngine.getCurrentTrack());
@@ -69,30 +64,12 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({
     };
   }, []);
 
-  const isUnconfigured = track === 'unconfigured';
-
   const handleToggleSound = () => {
-    if (isUnconfigured) {
-      soundEngine.playSparkle();
-      onOpenSound?.();
-      return;
-    }
     soundEngine.toggle();
   };
 
   const handleCycleTrack = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (isUnconfigured) {
-      soundEngine.playSparkle();
-      onOpenSound?.();
-      return;
-    }
-    const order = soundEngine.getAvailableTrackOrder();
-    if (order.length <= 1) {
-      soundEngine.playSparkle();
-      onOpenSound?.();
-      return;
-    }
     const nextTrack = soundEngine.cycleTrack();
     setTrack(nextTrack);
     if (!soundEngine.getIsPlaying()) {
@@ -101,7 +78,6 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({
   };
 
   const trackMeta = soundEngine.getTrackMeta(track);
-  const isShoreline = chapterTheme === 'shoreline';
 
   const navItems = [
     { id: 'timing', label: 'Timing' },
@@ -113,7 +89,7 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({
 
   return (
     <header className={styles.headerWrapper}>
-      <div className={`${styles.headerPill} ${isShoreline ? styles.headerPillShoreline : ''}`}>
+      <div className={styles.headerPill}>
         {/* Brand / Title */}
         <button
           type="button"
@@ -121,14 +97,12 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({
           className={styles.brandBtn}
           aria-label="Return to top"
         >
-          <div className={`${styles.brandIcon} ${isShoreline ? styles.brandIconShoreline : ''}`}>
+          <div className={styles.brandIcon}>
             <Heart className="w-4 h-4 fill-white" />
           </div>
           <span className={styles.brandTitle}>
             <span className={styles.brandTitleText}>Perfect Time</span>
-            <span className={styles.brandTulip} aria-hidden="true">
-              {isShoreline ? '🌙' : '🌷'}
-            </span>
+            <span className={styles.brandTulip} aria-hidden="true">🌷</span>
           </span>
         </button>
 
@@ -176,33 +150,15 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({
           <button
             type="button"
             onClick={handleToggleSound}
-            className={`${styles.soundToggleBtn} ${
-              isPlaying && !isUnconfigured ? styles.soundToggleBtnPlaying : ''
-            } ${isUnconfigured ? styles.soundToggleBtnUnset : ''}`}
+            className={`${styles.soundToggleBtn} ${isPlaying ? styles.soundToggleBtnPlaying : ''}`}
             title={
-              isUnconfigured
-                ? 'Chapter 2 soundtrack not selected yet — tap to configure in Sound Garden'
-                : isPlaying
+              isPlaying
                 ? `Pause ${trackMeta.artist} — ${trackMeta.label}`
                 : `Play ${trackMeta.artist} — ${trackMeta.label}`
             }
-            aria-label={
-              isUnconfigured
-                ? 'Configure Chapter 2 soundtrack'
-                : isPlaying
-                ? 'Pause music'
-                : 'Play music'
-            }
+            aria-label={isPlaying ? 'Pause music' : 'Play music'}
           >
-            {isUnconfigured ? (
-              <>
-                <Disc3 className="w-3.5 h-3.5 text-sky-300 shrink-0" />
-                <span className={styles.soundLabel}>
-                  <span className={styles.soundLabelFull}>Set Ch.2 Song</span>
-                  <span className={styles.soundLabelCompact}>Song</span>
-                </span>
-              </>
-            ) : isPlaying ? (
+            {isPlaying ? (
               <>
                 <Volume2 className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                 <span className={styles.soundLabel}>
@@ -228,31 +184,19 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({
             )}
           </button>
 
-          {/* Track Switcher Button: Cycles Piano -> Vocal -> Music Box in Ch.1, or opens Sound Garden in Ch.2 */}
-          {!isUnconfigured && (
-            <button
-              type="button"
-              onClick={handleCycleTrack}
-              className={styles.trackBtn}
-              title={
-                track === 'chapter'
-                  ? `Chapter 2 Soundtrack: ${trackMeta.label} (${trackMeta.artist}). Tap to configure in Sound Garden.`
-                  : `Soundtrack: ${trackMeta.label} (${trackMeta.description}). Tap to switch mode.`
-              }
-              aria-label={
-                track === 'chapter'
-                  ? 'Change Chapter 2 soundtrack'
-                  : 'Switch background music mode'
-              }
-            >
-              <Disc3
-                className={`w-3 h-3 ${isShoreline ? 'text-sky-300' : 'text-pink-400'} shrink-0 ${
-                  isPlaying ? styles.spinDisc : ''
-                }`}
-              />
-              <span>{trackMeta.shortLabel}</span>
-            </button>
-          )}
+          {/* Track Switcher Button: Cycles Piano -> Vocal -> Music Box */}
+          <button
+            type="button"
+            onClick={handleCycleTrack}
+            className={styles.trackBtn}
+            title={`Soundtrack: ${trackMeta.label} (${trackMeta.description}). Tap to switch mode.`}
+            aria-label="Switch background music mode"
+          >
+            <Disc3
+              className={`w-3 h-3 text-pink-400 shrink-0 ${isPlaying ? styles.spinDisc : ''}`}
+            />
+            <span>{trackMeta.shortLabel}</span>
+          </button>
         </div>
       </div>
     </header>

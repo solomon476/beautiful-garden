@@ -60,14 +60,12 @@ interface MoreGardenSectionProps {
   currentUser: UserProfile;
   onSelectTab: (tab: any) => void;
   onJumpToHome?: () => void;
-  onSelectChapter?: (chapterId: string) => void;
 }
 
 export const MoreGardenSection: React.FC<MoreGardenSectionProps> = ({
   currentUser: propUser,
   onSelectTab,
   onJumpToHome,
-  onSelectChapter,
 }) => {
   const [currentUser, setCurrentUser] = useState<UserProfile>(() =>
     authService.getCurrentUser() || propUser
@@ -284,8 +282,8 @@ export const MoreGardenSection: React.FC<MoreGardenSectionProps> = ({
         </button>
       </div>
 
-      {/* Story Chapter Manager & Dynamic Creator */}
-      <ChapterUnlockControl onJumpToHome={onJumpToHome} onSelectChapter={onSelectChapter} />
+      {/* Story Chapter 2 Activation Switch */}
+      <ChapterUnlockControl onJumpToHome={onJumpToHome} />
 
       {/* Phone App Install, Alerts & Partner Invite Hub */}
       <div className={styles.shareHubCard}>

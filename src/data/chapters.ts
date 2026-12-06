@@ -3,16 +3,10 @@ import {
   type FlowerNoteItem,
   type MemoryItem,
   type PerkOption,
-} from './giftContent.ts';
-import type { ChapterSpotlightConfig } from '../utils/chapterHelpers.ts';
-import { filterUnlockedChapters } from '../utils/chapterHelpers.ts';
-import type { AmbientTrackId, ChapterMusicConfig } from '../utils/audio.ts';
-import type {
-  ChapterEnvironmentType,
-  ChapterLayoutMode,
-  ChapterSectionKey,
-  CustomChapterRecord,
-} from '../utils/chapterOwnership.ts';
+} from './giftContent';
+import type { ChapterSpotlightConfig } from '../utils/chapterHelpers';
+import { filterUnlockedChapters } from '../utils/chapterHelpers';
+import type { AmbientTrackId, ChapterMusicConfig } from '../utils/audio';
 
 export interface ChapterWelcomeContent {
   badge: string;
@@ -22,7 +16,6 @@ export interface ChapterWelcomeContent {
   enterButtonText: string;
   soundPromptText: string;
   recommendedTrackId?: AmbientTrackId;
-  requireExplicitSoundtrack?: boolean;
   customMusic?: ChapterMusicConfig;
   backdropPhoto?: {
     url: string;
@@ -86,36 +79,17 @@ export interface ChapterSurpriseOverride {
   subtitle?: string;
   perkOptions?: PerkOption[];
   couponCode?: string;
-  validity?: string;
-  finePrint?: string;
-  serialBadge?: string;
-  claimIntro?: string;
-  claimOutro?: string;
-  shareCtaLabel?: string;
-  pickerNotePlaceholder?: string;
 }
 
-export type ChapterAccentTheme =
-  | 'rose'
-  | 'shoreline'
-  | 'velvet-date'
-  | 'amber-dusk'
-  | 'emerald-meadow'
-  | 'lavender-twilight';
+export type ChapterAccentTheme = 'rose' | 'velvet-date';
 
 export interface GardenChapter {
   id: string;
   chapterNumber: number;
-  title?: string;
   shortLabel: string;
-  description?: string;
   occasionLabel: string;
   eventDateLabel: string;
   accentTheme?: ChapterAccentTheme;
-  environmentType?: ChapterEnvironmentType;
-  layoutMode?: ChapterLayoutMode;
-  enabledSections?: ChapterSectionKey[];
-  isCustom?: boolean;
   activateAt?: string; // Optional YYYY-MM-DD or ISO timestamp gating visibility until event morning
   requiresManualUnlock?: boolean; // Stays locked behind in-app Solomon/Noella cloud switch until activated
   newChapterBanner?: string;
@@ -139,15 +113,9 @@ export const CHAPTERS: GardenChapter[] = [
   {
     id: 'birthday-2026',
     chapterNumber: 1,
-    title: 'Birthday Sanctuary',
     shortLabel: '🎂 Birthday Sanctuary',
-    description: giftContent.welcome.subtitle,
     occasionLabel: 'Birthday Edition',
     eventDateLabel: 'Birthday Chapter',
-    accentTheme: 'rose',
-    environmentType: 'night-garden',
-    layoutMode: 'birthday-story',
-    enabledSections: ['welcome', 'story', 'memories', 'notes', 'surprise', 'letter'],
     welcome: {
       badge: `🎂 Birthday Sanctuary • ${giftContent.welcome.badge}`,
       headline: giftContent.welcome.headline,
@@ -202,114 +170,114 @@ export const CHAPTERS: GardenChapter[] = [
   {
     id: 'december-linkup-2026',
     chapterNumber: 2,
-    title: 'Moonlit Shoreline',
-    shortLabel: '🌙 Chapter 2',
-    description:
-      'A calm coastal sanctuary opened by hand whenever a real moment brings us together, in person or online.',
-    occasionLabel: 'Moonlit Shoreline',
+    shortLabel: '✨ Chapter 2',
+    occasionLabel: 'Link-Up Edition',
     eventDateLabel: 'Chapter 2',
-    accentTheme: 'shoreline',
-    environmentType: 'moonlit-shoreline-3d',
-    layoutMode: 'shoreline-sanctuary',
-    enabledSections: ['welcome', 'story', 'memories', 'notes', 'surprise', 'letter'],
+    accentTheme: 'velvet-date',
     requiresManualUnlock: true,
     newChapterBanner:
-      '🌙 Chapter 2 opened manually — welcome to the Moonlit Shoreline. Pick a real photograph from Our Archive or configure a Chapter 2 soundtrack whenever you wish.',
+      '✨ Chapter 2 unlocked — upload today’s photos in Our Archive and they highlight right on Home.',
     welcome: {
-      badge: 'Chapter 02 • Moonlit Shoreline',
-      headline: 'Quiet Waters Under Moonlight, Noella 🌙',
+      badge: 'Chapter 02 • Link-Up Edition',
+      headline: 'Still Smiling About Today, Noella ✨',
       subtitle:
-        'A calmer coastal corner of our garden — opened by hand whenever a real moment brings us together, in person or online.',
-      chips: ['🌙 3D Moonlit Shoreline', '📸 Shared Archive Frame', '🎶 Own Soundtrack', '🐚 Tide Notes'],
-      enterButtonText: 'Explore the Shoreline 🌊',
-      soundPromptText: 'Choose a Chapter 2 soundtrack when ready',
-      requireExplicitSoundtrack: true,
+        'Another chapter, another reason to smile — snapshots, shared songs, and quick notes from linking up.',
+      chips: ['✨ Chapter 2', '📸 Link-Up Pictorial', '💌 Sealed Note'],
+      enterButtonText: 'Open Chapter 2 ✨',
+      soundPromptText: 'Tap anywhere to begin with music',
+      recommendedTrackId: 'piano',
+      backdropPhoto: {
+        url: '/assets/memories/photo-holding-hands.jpg',
+        objectPosition: '34% 44%',
+        monochrome: true,
+      },
     },
     timing: {
-      badge: 'Chapter 2 • Still Waters',
-      headline: 'Opened at Our Own Pace',
-      originalContext: 'Reserved for our next genuine shared moment — near or online',
-      cardTitle: 'Moonlit Shoreline Note',
-      cardTag: 'Chapter 2',
+      badge: 'Chapter 2 • Moments & Vibes',
+      headline: 'Worth Making Time For',
+      originalContext: 'Written for linking up and making good memories together',
+      cardTitle: 'After We Linked Up',
+      cardTag: 'Chapter 2 Note',
       journalExcerpt: [
-        'Some spaces mean more when they wait patiently until two people choose to step into them.',
-        'Whether we share time in person or across a call late at night, this shoreline begins only when the moment is real.',
+        'Some moments work simply because the vibe between two people is effortless.',
+        'Glad we took the time to actually link up — good energy, easy laughs, and zero need to force anything.',
       ],
       reflection:
-        'Chapter 1 remains right where we left it. Here by the water, you can highlight any photo from Our Archive and choose a separate Chapter 2 song whenever one fits.',
+        'Everything uploaded from today steps straight to the front here while every Birthday memory stays safely kept in Chapter 1.',
       coreThemes: [
         {
-          icon: '🌕',
-          label: 'Unforced Timing',
-          description: 'Never opened automatically by a calendar — only when a shared moment happens.',
+          icon: '✨',
+          label: 'Effortless Vibe',
+          description: 'No scripts or awkward pressure — just genuinely good company.',
         },
         {
-          icon: '🌊',
-          label: 'Existing Gallery',
-          description: 'Integrates directly with Our Archive so any shared photo belongs naturally here.',
+          icon: '📸',
+          label: 'The Pictorial',
+          description: 'Every snapshot & video from the day stays grouped right at the front.',
         },
         {
           icon: '🎵',
-          label: 'Own Soundtrack',
-          description: 'Keeps Chapter 1 on Tom Odell while leaving Chapter 2 open for its own song.',
+          label: 'Right Soundtrack',
+          description: 'Ready for whatever song owns this chapter next.',
         },
       ],
     },
     memoriesSpotlight: {
-      sectionKicker: 'Shoreline Gallery',
+      sectionKicker: 'Chapter 2 Pictorial',
       sectionSubtitle:
-        'Photos & clips owned by Chapter 2 or intentionally shared into this shore — Chapter 1 stays cleanly separated.',
-      featuredKeywords: ['chapter 2', 'shoreline', 'moonlit', 'linkup'],
-      spotlightLimit: 6,
+        'Snapshots & clips uploaded from linking up lead at the top — Birthday memories stay preserved right under View All.',
+      spotlightFromDate: '2026-12-12',
+      featuredKeywords: ['december 12', 'dec 12', 'link-up', 'linkup', 'chapter 2'],
+      spotlightLimit: 8,
       strictSpotlight: true,
     },
     flowerNotes: {
-      badge: 'Tide Whispers',
-      title: 'Five Shoreline Notes',
-      subtitle: 'Tap each blossom along the water to open a quiet thought saved for Chapter 2.',
+      badge: 'Chapter 2 Notes',
+      title: 'Five Quick Notes',
+      subtitle: 'Tap each flower to read a short note saved for this chapter.',
       notes: [
         {
           id: 'ch2-flower-1',
-          emoji: '🪷',
-          name: 'Moonlit Lotus',
-          title: 'Peaceful Ground',
-          note: 'Good things never need rushing — they feel calm just by being honest and unhurried.',
-          color: '#38bdf8',
-          petalCount: 7,
+          emoji: '🌹',
+          name: 'Red Rose',
+          title: 'Zero Awkwardness',
+          note: 'Best part about linking up with you is how easy everything feels right from hello.',
+          color: '#fb7185',
+          petalCount: 5,
         },
         {
           id: 'ch2-flower-2',
-          emoji: '🐚',
-          name: 'Sea Shell',
-          title: 'Real Presence',
-          note: 'Whether a moment is shared at a table or online from miles away, real attention is what makes it count.',
-          color: '#7dd3fc',
+          emoji: '🌷',
+          name: 'Pink Tulip',
+          title: 'Best Vibes Only',
+          note: 'Simple plans always turn into my favorite part of the week when it is with you.',
+          color: '#f472b6',
           petalCount: 6,
         },
         {
           id: 'ch2-flower-3',
-          emoji: '🌷',
-          name: 'Night Tulip',
-          title: 'Easy Company',
-          note: 'I appreciate how little effort it takes to talk with you when the moment is right.',
-          color: '#a5b4fc',
-          petalCount: 6,
+          emoji: '🌼',
+          name: 'Gold Daisy',
+          title: 'Inside Jokes',
+          note: 'Still laughing at how fast small conversations turn into jokes only we get.',
+          color: '#fbbf24',
+          petalCount: 8,
         },
         {
           id: 'ch2-flower-4',
-          emoji: '🌼',
-          name: 'Harbor Star',
-          title: 'Room to Breathe',
-          note: 'No grand speeches needed here — just a quiet place that keeps what we genuinely share.',
-          color: '#fde68a',
-          petalCount: 8,
+          emoji: '🪷',
+          name: 'Lotus Bloom',
+          title: 'Good Company',
+          note: 'No empty clichés — just real presence and appreciating you right as you are.',
+          color: '#38bdf8',
+          petalCount: 7,
         },
         {
           id: 'ch2-flower-5',
           emoji: '🪻',
-          name: 'Coastal Lavender',
-          title: 'Keeping What Matters',
-          note: 'Every chapter from our Birthday Sanctuary onward stays safe right beside this shore.',
+          name: 'Lavender',
+          title: 'Next Time',
+          note: 'Consider this your standing invite whenever you are up for round two.',
           color: '#c084fc',
           petalCount: 5,
         },
@@ -317,58 +285,51 @@ export const CHAPTERS: GardenChapter[] = [
     },
     surpriseOverride: {
       badge: 'Chapter 2 Perks',
-      title: 'Shoreline Passes 🌙',
-      headline: 'Redeem Whenever It Fits',
-      subtitle: 'Open invites saved quietly for a future hangout or call — zero expiration.',
+      title: 'Link-Up Passes ✨',
+      headline: 'Redeem Anytime Next',
+      subtitle: 'Pick your pass for our next hangout — zero expiration.',
       perkOptions: [
         {
           id: 'ch2-perk-1',
-          emoji: '🎧',
-          title: 'Soundtrack First Pick',
-          description: 'You choose the music we listen to or set as Chapter 2’s theme.',
+          emoji: '🎛️',
+          title: 'Full Aux Control',
+          description: 'You pick the entire soundtrack while we cruise or chill.',
           category: 'Music Pass',
         },
         {
           id: 'ch2-perk-2',
-          emoji: '☕',
-          title: 'Warm Drink or Dessert',
-          description: 'Coffee, tea, or dessert on me the next time our schedules line up.',
-          category: 'Shoreline Treat',
+          emoji: '🍨',
+          title: 'First Round / Dessert On Me',
+          description: 'Whatever snack, coffee, or dessert hits the spot next time.',
+          category: 'Treat Pass',
         },
         {
           id: 'ch2-perk-3',
-          emoji: '🌌',
-          title: 'Late-Night Chat / Movie Pick',
-          description: 'Pick the film, conversation topic, or chill online hang whenever you want.',
-          category: 'Shared Time',
+          emoji: '🧭',
+          title: 'Wildcard Spot',
+          description: 'Call any spot you want to check out next and we make it happen.',
+          category: 'Link-Up Pass',
         },
       ],
-      couponCode: 'SHORELINE-CH2',
-      validity: 'Open Invite • Chapter 2 Edition',
-      finePrint: 'Terms: Created specifically for Chapter 2 — valid whenever our schedules meet.',
-      serialBadge: 'CH02-PASS',
-      claimIntro: 'Hey Solomon! 🌙 Just chose a Shoreline Invite from Chapter 2:',
-      claimOutro: 'Saved gently for whenever our next moment lines up. ✨',
-      shareCtaLabel: 'Share Chapter 2 Pass on WhatsApp',
-      pickerNotePlaceholder: 'e.g., Late-night tea, walk by the water, or call this weekend',
+      couponCode: 'CHAPTER-2-PASS',
     },
     letter: {
       badge: 'Chapter 2 Sealed Note',
-      title: 'By the Quiet Tide',
-      subtitle: 'A serene note kept sealed until Chapter 2 opens.',
+      title: 'Just For You',
+      subtitle: 'A quiet note unlocked for Chapter 2.',
       stampTop: 'CHAPTER 2',
-      stampBottom: 'MOONLIGHT 🌙',
-      parchmentKicker: 'Chapter 2 · Moonlit Shoreline Sanctuary',
+      stampBottom: 'NOELLA ✨',
+      parchmentKicker: 'Chapter 2 Edition • Crafted for Noella',
       salutation: 'Hey Noella,',
       paragraphs: [
-        'This second chapter sits apart from our birthday garden so it never rushes a moment before its time.',
-        'Whether we opened it together across town or simply while sharing time online, everything behind it stays honest: Chapter 1 holds the birthday memories as we lived them, and this shoreline stays ready for the memories that actually come next.',
-        'Pick a photo you like from Our Archive, choose a soundtrack in Sound Garden when one feels right, and take it all at your own pace.',
+        'Some moments are perfect not because of what we do, but because it is you and me.',
+        'Thanks for being my beautiful chaos, bringing effortless energy every time we link up, and turning normal plans into highlights worth saving.',
+        'This is just the beginning.',
       ],
-      closing: 'Calmly yours,',
-      signature: 'Solomon 🌙',
+      closing: 'Good vibes always,',
+      signature: 'Solomon ✨',
       postScript:
-        'P.S. Every birthday photo, letter, note, and Tom Odell’s “Flying” stays right in Chapter 1 whenever you switch back.',
+        'P.S. Every snapshot you add in Our Archive from today highlights automatically above in Chapter 2.',
     },
   },
 ];
@@ -451,179 +412,18 @@ export const CHAPTERS: GardenChapter[] = [
  * }
  */
 
-/**
- * Hydrates a runtime user-created chapter record (`Chapter 3`, `Chapter 4`, ...)
- * into a complete `GardenChapter` so future chapters start clean or progressively grow
- * without requiring code edits.
- */
-export function buildCustomGardenChapter(record: CustomChapterRecord): GardenChapter {
-  const numLabel = `Chapter ${record.chapterNumber}`;
-  const isMinimalBlank = record.layoutMode === 'minimal-blank';
-  const sections: ChapterSectionKey[] =
-    record.enabledSections && record.enabledSections.length > 0
-      ? record.enabledSections
-      : isMinimalBlank
-      ? ['welcome']
-      : ['welcome', 'memories', 'letter'];
-
-  return {
-    id: record.id,
-    chapterNumber: record.chapterNumber,
-    title: record.title,
-    shortLabel: record.shortLabel || record.title,
-    description: record.subtitle,
-    occasionLabel: record.occasionLabel || 'Shared Chapter',
-    eventDateLabel: record.eventDateLabel || numLabel,
-    accentTheme: record.accentTheme || 'lavender-twilight',
-    environmentType: record.environmentType || 'starlit-horizon',
-    layoutMode: record.layoutMode || 'curated-sections',
-    enabledSections: sections,
-    isCustom: true,
-    requiresManualUnlock: record.requiresManualUnlock,
-    welcome: {
-      badge: `${numLabel} • ${record.occasionLabel || 'New Chapter'}`,
-      headline: record.title,
-      subtitle:
-        record.subtitle ||
-        'A fresh space inside our garden ready to grow as memories, photos, and songs are added.',
-      chips: [
-        record.occasionLabel || 'Open Chapter',
-        record.eventDateLabel || numLabel,
-        `${sections.length} Active Space${sections.length === 1 ? '' : 's'}`,
-      ],
-      enterButtonText: 'Explore This Chapter ✨',
-      soundPromptText: 'Configure a dedicated soundtrack for this chapter in Sound Garden',
-      requireExplicitSoundtrack: true,
-    },
-    timing: {
-      badge: `${numLabel} Story`,
-      headline: record.title,
-      originalContext: record.eventDateLabel
-        ? `${record.occasionLabel} • ${record.eventDateLabel}`
-        : record.occasionLabel || 'Added to our growing Garden',
-      cardTitle: `${record.title} Note`,
-      cardTag: numLabel,
-      journalExcerpt: [
-        record.subtitle ||
-          'Every new chapter begins as an open page waiting for genuine moments.',
-      ],
-      reflection:
-        'Photos, letters, notes, and songs added to this chapter stay cleanly isolated here unless you intentionally share them across chapters.',
-      coreThemes: [
-        {
-          icon: '🌿',
-          label: 'Independent Space',
-          description: 'Owns its own memories, letters, notes, and soundtrack.',
-        },
-        {
-          icon: '🔗',
-          label: 'Shared by Choice',
-          description: 'Reference favorite items from earlier chapters without duplicating.',
-        },
-        {
-          icon: '🕊️',
-          label: 'Always Editable',
-          description: 'Grow or rearrange sections here anytime.',
-        },
-      ],
-    },
-    memoriesSpotlight: {
-      sectionKicker: `${numLabel} Memories`,
-      sectionSubtitle:
-        'Photographs and clips owned by this chapter or intentionally shared into it.',
-      spotlightLimit: 8,
-      strictSpotlight: true,
-    },
-    fallbackMemories: [],
-    flowerNotes: {
-      badge: `${numLabel} Whispers`,
-      title: `${record.title} Notes`,
-      subtitle: 'Chapter-owned whispers and open petal space.',
-      notes: [
-        {
-          id: `${record.id}-note-1`,
-          emoji: '✨',
-          name: 'Open Spark',
-          title: 'A Fresh Page',
-          note:
-            record.subtitle ||
-            'Saved as the opening note for this new chapter in Our Garden.',
-          color: '#a78bfa',
-          petalCount: 6,
-        },
-      ],
-    },
-    surpriseOverride: {
-      badge: `${numLabel} Keep`,
-      title: `${record.title} Invite`,
-      headline: 'Open Chapter Pass',
-      subtitle: 'Optional invitation saved for this chapter.',
-      perkOptions: [
-        {
-          id: `${record.id}-perk-1`,
-          emoji: '💫',
-          title: 'Shared Moment Pick',
-          description: 'Pick an activity, playlist, or hangout tied to this chapter.',
-          category: record.occasionLabel || 'Chapter Pass',
-        },
-      ],
-      couponCode: `CH${record.chapterNumber}-PASS`,
-      validity: `Open Invite • ${numLabel}`,
-      finePrint: 'Chapter pass saved cleanly within this chapter only.',
-      serialBadge: `CH0${record.chapterNumber}-PASS`,
-      claimIntro: `Hey! Just opened an invite from ${record.title}:`,
-      claimOutro: 'Saved right in our Garden.',
-      shareCtaLabel: 'Share Chapter Pass',
-      pickerNotePlaceholder: 'Add a quick note for this invite...',
-    },
-    letter: {
-      badge: `${numLabel} Letter`,
-      title: record.title,
-      subtitle: 'An unhurried space for reflections as this chapter unfolds.',
-      stampTop: `CH ${record.chapterNumber}`,
-      stampBottom: (record.occasionLabel || 'GARDEN').slice(0, 14).toUpperCase(),
-      parchmentKicker: `${numLabel} • ${record.occasionLabel || 'Shared Sanctuary'}`,
-      salutation: `For ${giftContent.recipientName},`,
-      paragraphs: [
-        record.subtitle ||
-          `Welcome to ${record.title}. Add photographs, letters, petal whispers, and songs here whenever the moment feels worth preserving.`,
-      ],
-      closing: 'With warmth,',
-      signature: giftContent.senderName,
-    },
-  };
-}
-
-export function getAllChapters(
-  customRecords: CustomChapterRecord[] = []
-): GardenChapter[] {
-  const map = new Map<string, GardenChapter>();
-  for (const ch of CHAPTERS) {
-    map.set(ch.id, ch);
-  }
-  for (const rec of customRecords) {
-    if (!rec.deleted) {
-      map.set(rec.id, buildCustomGardenChapter(rec));
-    }
-  }
-  return Array.from(map.values()).sort((a, b) => a.chapterNumber - b.chapterNumber);
-}
-
 export function getVisibleChapters(
   referenceDate: Date = new Date(),
-  unlockedManualIds: string[] = [],
-  customRecords: CustomChapterRecord[] = []
+  unlockedManualIds: string[] = []
 ): GardenChapter[] {
-  return filterUnlockedChapters(getAllChapters(customRecords), referenceDate, unlockedManualIds);
+  return filterUnlockedChapters(CHAPTERS, referenceDate, unlockedManualIds);
 }
 
 export function getActiveChapter(
   referenceDate: Date = new Date(),
-  unlockedManualIds: string[] = [],
-  customRecords: CustomChapterRecord[] = []
+  unlockedManualIds: string[] = []
 ): GardenChapter {
-  const all = getAllChapters(customRecords);
-  const visible = filterUnlockedChapters(all, referenceDate, unlockedManualIds);
+  const visible = getVisibleChapters(referenceDate, unlockedManualIds);
   const latestManualUnlocked = [...visible]
     .filter((c) => Boolean(c.requiresManualUnlock))
     .sort((a, b) => b.chapterNumber - a.chapterNumber)[0];
@@ -637,30 +437,27 @@ export function getActiveChapter(
     return scheduledLatest;
   }
   const explicitActive = visible.find((c) => c.id === ACTIVE_CHAPTER_ID);
-  return explicitActive || visible[0] || all[0] || CHAPTERS[0];
+  return explicitActive || visible[0] || CHAPTERS[0];
 }
 
 export function getChapterById(
   chapterId?: string,
   referenceDate: Date = new Date(),
-  unlockedManualIds: string[] = [],
-  customRecords: CustomChapterRecord[] = []
+  unlockedManualIds: string[] = []
 ): GardenChapter {
-  const all = getAllChapters(customRecords);
-  const visible = filterUnlockedChapters(all, referenceDate, unlockedManualIds);
+  const visible = getVisibleChapters(referenceDate, unlockedManualIds);
   if (chapterId) {
     const found = visible.find((c) => c.id === chapterId);
     if (found) return found;
   }
-  return getActiveChapter(referenceDate, unlockedManualIds, customRecords);
+  return getActiveChapter(referenceDate, unlockedManualIds);
 }
 
 export function getChaptersNewestFirst(
   referenceDate: Date = new Date(),
-  unlockedManualIds: string[] = [],
-  customRecords: CustomChapterRecord[] = []
+  unlockedManualIds: string[] = []
 ): GardenChapter[] {
-  return [...getVisibleChapters(referenceDate, unlockedManualIds, customRecords)].sort(
+  return [...getVisibleChapters(referenceDate, unlockedManualIds)].sort(
     (a, b) => b.chapterNumber - a.chapterNumber
   );
 }

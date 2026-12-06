@@ -1,9 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Sparkles, CheckCircle2, X } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { type FlowerNoteItem } from '../data/giftContent';
 import { getActiveChapter, type GardenChapter } from '../data/chapters';
-import { chapterStateService } from '../services/chapterStateService';
 import { soundEngine } from '../utils/audio';
 import { GardenHeartButton } from './garden/GardenHeartButton';
 import styles from './FlowerNotesSection.module.css';
@@ -15,19 +14,12 @@ interface FlowerNotesSectionProps {
 export const FlowerNotesSection: React.FC<FlowerNotesSectionProps> = ({
   chapter = getActiveChapter(),
 }) => {
-  const [uiState, setUiState] = useState(() => chapterStateService.getState());
+  const [unlockedIds, setUnlockedIds] = useState<string[]>([]);
   const [activeNoteState, setActiveNoteState] = useState<{
     chapterId: string;
     note: FlowerNoteItem;
   } | null>(null);
 
-  useEffect(() => {
-    return chapterStateService.subscribe(() => {
-      setUiState(chapterStateService.getState());
-    });
-  }, []);
-
-  const unlockedIds = uiState.unlockedFlowersByChapter[chapter.id] || [];
   const chapterNotes = chapter.flowerNotes.notes;
   const activeNote =
     activeNoteState && activeNoteState.chapterId === chapter.id ? activeNoteState.note : null;
@@ -36,18 +28,17 @@ export const FlowerNotesSection: React.FC<FlowerNotesSectionProps> = ({
     soundEngine.playSparkle();
 
     if (!unlockedIds.includes(flower.id)) {
-      const nextUnlocked = chapterStateService.unlockFlower(chapter.id, flower.id);
+      const nextUnlocked = [...unlockedIds, flower.id];
+      setUnlockedIds(nextUnlocked);
+
       const unlockedInChapter = chapterNotes.filter((n) => nextUnlocked.includes(n.id)).length;
-      if (unlockedInChapter === chapterNotes.length && chapterNotes.length > 0) {
+      if (unlockedInChapter === chapterNotes.length) {
         soundEngine.playHarpStrum();
         confetti({
           particleCount: 70,
           spread: 80,
           origin: { y: 0.6 },
-          colors:
-            chapter.accentTheme === 'shoreline'
-              ? ['#7dd3fc', '#bae6fd', '#fde68a', '#ffffff']
-              : ['#f472b6', '#fda4af', '#fde047', '#a855f7'],
+          colors: ['#f472b6', '#fda4af', '#fde047', '#a855f7'],
         });
       }
     }
@@ -59,13 +50,9 @@ export const FlowerNotesSection: React.FC<FlowerNotesSectionProps> = ({
 
   const unlockedCount = chapterNotes.filter((n) => unlockedIds.includes(n.id)).length;
   const totalCount = chapterNotes.length;
-  const isShoreline = chapter.accentTheme === 'shoreline';
 
   return (
-    <section
-      id="notes"
-      className={`${styles.section} ${isShoreline ? styles.shorelineTheme : ''}`}
-    >
+    <section id="notes" className={styles.section}>
       {/* Header */}
       <div className={styles.header}>
         <div className={styles.topBadge}>
