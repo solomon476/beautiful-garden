@@ -58,6 +58,7 @@ import {
 import { handlePushRequest } from '../api/push.ts';
 import {
   prioritizeChapterMemories,
+  resolveChapterGalleryView,
   resolveMemoryDate,
   isChapterActivated,
   isDecember12Date,
@@ -551,6 +552,40 @@ test('chapterHelpers prioritizes event photos by date window, keyword, and pinne
   assert.equal(noMatchYet.hasSpotlightMatch, false);
   assert.equal(noMatchYet.featured.length, 4);
   assert.equal(noMatchYet.remaining.length, 0);
+
+  // Fresh-start chapter hides earlier memories on Home until user expands or adds new chapter photos
+  const freshConfig = {
+    spotlightFromDate: '2027-02-14',
+    strictSpotlight: true,
+    startFreshWhenEmpty: true,
+  };
+  const freshCollapsed = resolveChapterGalleryView(noMatchYet, freshConfig, 8, false);
+  assert.equal(freshCollapsed.isFreshEmpty, true);
+  assert.equal(freshCollapsed.visibleMemories.length, 0);
+  assert.equal(freshCollapsed.hiddenCount, 4);
+
+  const freshPeekEarlier = resolveChapterGalleryView(noMatchYet, freshConfig, 8, true);
+  assert.equal(freshPeekEarlier.isFreshEmpty, true);
+  assert.equal(freshPeekEarlier.visibleMemories.length, 4);
+  assert.equal(freshPeekEarlier.hiddenCount, 0);
+
+  const populatedFresh = resolveChapterGalleryView(
+    dec12Spotlight,
+    {
+      spotlightFromDate: '2026-12-12',
+      featuredKeywords: ['link-up', 'december'],
+      strictSpotlight: true,
+      startFreshWhenEmpty: true,
+    },
+    8,
+    false
+  );
+  assert.equal(populatedFresh.isFreshEmpty, false);
+  assert.equal(populatedFresh.isEventSpotlightActive, true);
+  assert.deepEqual(
+    populatedFresh.visibleMemories.map((m) => m.id),
+    ['dec-1', 'dec-2']
+  );
 });
 
 test('isChapterActivated gates scheduled chapters and AmbientSoundEngine supports per-chapter custom music', () => {

@@ -15,10 +15,15 @@ import {
   ChevronDown,
   ChevronUp,
   ArrowDown,
+  Moon,
+  Sparkles,
 } from 'lucide-react';
 import { giftContent, type MemoryItem } from '../data/giftContent';
 import { getActiveChapter, type GardenChapter } from '../data/chapters';
-import { prioritizeChapterMemories } from '../utils/chapterHelpers';
+import {
+  prioritizeChapterMemories,
+  resolveChapterGalleryView,
+} from '../utils/chapterHelpers';
 import { PhotoLightbox } from './PhotoLightbox';
 import { soundEngine } from '../utils/audio';
 import { memoryArchiveService, authService } from '../services/gardenService';
@@ -155,15 +160,13 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({
       ? (chapter.memoriesSpotlight.spotlightLimit ?? 6)
       : Math.min(4, chapter.memoriesSpotlight.spotlightLimit ?? 4);
 
-  const isEventSpotlightActive = Boolean(
-    chapter.memoriesSpotlight.strictSpotlight && spotlight.hasSpotlightMatch
-  );
-  const collapsedLimit = isEventSpotlightActive
-    ? Math.min(spotlight.featured.length, baseLimit)
-    : baseLimit;
-
-  const visibleMemories = showAllMoments ? allMemories : allMemories.slice(0, collapsedLimit);
-  const hiddenCount = Math.max(0, allMemories.length - visibleMemories.length);
+  const {
+    isFreshEmpty,
+    isEventSpotlightActive,
+    collapsedLimit,
+    visibleMemories,
+    hiddenCount,
+  } = resolveChapterGalleryView(spotlight, chapter.memoriesSpotlight, baseLimit, showAllMoments);
 
   const handleJumpToLowerHome = () => {
     soundEngine.playSparkle();
@@ -277,8 +280,68 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({
         </div>
       )}
 
-      {/* View Switcher Tabs — Matching Mockup Reference */}
-      <div className="archive-tabs">
+      {isFreshEmpty && !showAllMoments ? (
+        <div
+          className={`max-w-xl mx-auto mt-6 mb-4 rounded-3xl border px-6 py-8 text-center backdrop-blur-xl shadow-2xl ${
+            isMoonlit
+              ? 'border-sky-300/25 bg-[#071128]/78 shadow-sky-950/50'
+              : 'border-pink-300/25 bg-slate-900/75 shadow-purple-950/40'
+          }`}
+        >
+          <div
+            className={`w-12 h-12 rounded-2xl mx-auto mb-3.5 flex items-center justify-center border ${
+              isMoonlit
+                ? 'bg-sky-500/15 border-sky-300/35 text-amber-200'
+                : 'bg-pink-500/15 border-pink-300/30 text-pink-200'
+            }`}
+          >
+            {isMoonlit ? <Moon className="w-6 h-6" /> : <Sparkles className="w-6 h-6" />}
+          </div>
+
+          <h3 className="text-lg sm:text-xl font-semibold text-white tracking-wide">
+            {isMoonlit ? 'Your New Shoreline Starts Here' : `${chapter.shortLabel} Starts Fresh`}
+          </h3>
+          <p className="text-xs sm:text-sm text-slate-300/90 mt-2 max-w-md mx-auto leading-relaxed">
+            Earlier Birthday moments stay tucked safely in Chapter 1 and Our Archive. Add your
+            first shot or video clip from linking up to begin this chapter&apos;s gallery.
+          </p>
+
+          <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playSparkle();
+                if (onOpenArchive) onOpenArchive();
+              }}
+              className="add-new-moment-btn"
+            >
+              <Camera className="w-4 h-4 text-white" />
+              <span>Add First Moment 📸</span>
+            </button>
+
+            {allMemories.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playSparkle();
+                  setShowAllMoments(() => true);
+                }}
+                className={`inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full border text-xs font-semibold transition-all cursor-pointer ${
+                  isMoonlit
+                    ? 'bg-white/5 hover:bg-white/15 border-sky-300/30 text-sky-100'
+                    : 'bg-white/10 hover:bg-white/20 border-pink-300/30 text-pink-100'
+                }`}
+              >
+                <ChevronDown className="w-3.5 h-3.5" />
+                <span>Look Back at Chapter 1 ({allMemories.length})</span>
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* View Switcher Tabs — Matching Mockup Reference */}
+          <div className="archive-tabs">
         <button
           type="button"
           onClick={() => {
@@ -568,10 +631,12 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({
           })}
         </div>
       )}
+        </>
+      )}
 
       {/* Bottom Actions: Expand/Collapse + Quick Jump + Open Archive */}
       <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3 flex-wrap">
-        {allMemories.length > collapsedLimit && (
+        {allMemories.length > collapsedLimit && !(isFreshEmpty && !showAllMoments) && (
           <button
             type="button"
             onClick={() => {
@@ -584,9 +649,11 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({
               <>
                 <ChevronUp className="w-4 h-4 text-pink-300" />
                 <span>
-                  {isEventSpotlightActive
-                    ? `Show ${chapter.shortLabel} Highlights Only`
-                    : `Show Latest ${collapsedLimit} Only`}
+                  {isFreshEmpty
+                    ? `Return to Fresh ${chapter.shortLabel} View`
+                    : isEventSpotlightActive
+                      ? `Show ${chapter.shortLabel} Highlights Only`
+                      : `Show Latest ${collapsedLimit} Only`}
                 </span>
               </>
             ) : (

@@ -225,11 +225,12 @@ export const CHAPTERS: GardenChapter[] = [
     memoriesSpotlight: {
       sectionKicker: 'Shoreline Gallery',
       sectionSubtitle:
-        'Snapshots & clips uploaded from linking up lead at the top — Birthday memories stay preserved right under View All.',
+        'A fresh gallery for our new moments together — earlier Birthday memories stay safely preserved in Chapter 1 & Our Archive.',
       spotlightFromDate: '2026-12-07',
       featuredKeywords: ['december', 'link-up', 'linkup', 'shoreline', 'chapter 2'],
       spotlightLimit: 8,
       strictSpotlight: true,
+      startFreshWhenEmpty: true,
     },
     flowerNotes: {
       badge: 'Crystal Rose & Keepsakes',

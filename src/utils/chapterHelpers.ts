@@ -21,6 +21,7 @@ export interface ChapterSpotlightConfig {
   prioritizeIds?: string[];    // Explicit IDs pinned first in order
   spotlightLimit?: number;
   strictSpotlight?: boolean;   // If true & matches exist, home view showcases chapter matches by default
+  startFreshWhenEmpty?: boolean; // If true & zero spotlight matches exist yet, show an empty fresh-start card instead of prior chapters
 }
 
 export interface PrioritizedMemoriesResult<T extends ChapterMemoryShape> {
@@ -29,6 +30,14 @@ export interface PrioritizedMemoriesResult<T extends ChapterMemoryShape> {
   orderedAll: T[];
   hasSpotlightMatch: boolean;
   hasExplicitRules: boolean;
+}
+
+export interface ChapterGalleryViewState<T extends ChapterMemoryShape> {
+  isFreshEmpty: boolean;
+  isEventSpotlightActive: boolean;
+  collapsedLimit: number;
+  visibleMemories: T[];
+  hiddenCount: number;
 }
 
 function parseIsoDayBoundary(isoDate: string, endOfDay: boolean): Date | null {
@@ -181,6 +190,39 @@ export function prioritizeChapterMemories<T extends ChapterMemoryShape>(
     orderedAll: [...matched, ...remaining],
     hasSpotlightMatch: true,
     hasExplicitRules: true,
+  };
+}
+
+/**
+ * Computes which memories are visible in a chapter's Home gallery while supporting
+ * fresh-start chapters that keep earlier memories tucked behind an explicit toggle
+ * until new chapter moments arrive.
+ */
+export function resolveChapterGalleryView<T extends ChapterMemoryShape>(
+  spotlight: PrioritizedMemoriesResult<T>,
+  config: ChapterSpotlightConfig = {},
+  baseLimit: number = 6,
+  showAllMoments: boolean = false
+): ChapterGalleryViewState<T> {
+  const isEventSpotlightActive = Boolean(config.strictSpotlight && spotlight.hasSpotlightMatch);
+  const isFreshEmpty = Boolean(config.startFreshWhenEmpty && !spotlight.hasSpotlightMatch);
+  const collapsedLimit = isFreshEmpty
+    ? 0
+    : isEventSpotlightActive
+      ? Math.min(spotlight.featured.length, baseLimit)
+      : baseLimit;
+
+  const visibleMemories = showAllMoments
+    ? spotlight.orderedAll
+    : spotlight.orderedAll.slice(0, collapsedLimit);
+  const hiddenCount = Math.max(0, spotlight.orderedAll.length - visibleMemories.length);
+
+  return {
+    isFreshEmpty,
+    isEventSpotlightActive,
+    collapsedLimit,
+    visibleMemories,
+    hiddenCount,
   };
 }
 
