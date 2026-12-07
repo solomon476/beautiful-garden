@@ -235,10 +235,10 @@ export interface ChapterUnlockRecord {
 }
 
 /**
- * Epoch threshold separating pre-release Dec 2 testing unlocks from real Chapter 2 activations
- * so leftover test rows do not silently keep Chapter 2 open before a shared moment happens.
+ * Epoch threshold separating pre-release/preview unlock rows from intentional Chapter 2 activations
+ * so prior test unlocks stay inactive on both phones until freshly revealed after linking up.
  */
-export const CHAPTER_2_RESET_EPOCH_ISO = '2026-12-07T01:52:00.000Z';
+export const CHAPTER_2_RESET_EPOCH_ISO = '2026-12-07T04:32:00.000Z';
 
 export function isStalePreResetUnlock(rec: Partial<ChapterUnlockRecord>): boolean {
   if (rec.chapterId !== 'december-linkup-2026') return false;

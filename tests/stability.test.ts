@@ -600,12 +600,20 @@ test('isChapterActivated gates scheduled chapters and AmbientSoundEngine support
     ['birthday-2026']
   );
 
-  // Stale pre-release test unlock rows from Dec 2 must be filtered out while fresh unlocks apply
+  // Stale pre-release/preview test unlock rows must be filtered out while fresh unlocks apply
   assert.equal(
     isStalePreResetUnlock({
       chapterId: 'december-linkup-2026',
       unlocked: true,
       updatedAt: '2026-12-02T11:33:08.623Z',
+    }),
+    true
+  );
+  assert.equal(
+    isStalePreResetUnlock({
+      chapterId: 'december-linkup-2026',
+      unlocked: true,
+      updatedAt: '2026-12-07T02:48:51.915Z',
     }),
     true
   );
