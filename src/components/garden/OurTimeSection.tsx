@@ -477,7 +477,11 @@ export const OurTimeSection: React.FC<OurTimeSectionProps> = ({
                   <span className="font-semibold text-pink-300">{c.formattedDate}</span>
                   <span className="opacity-40">•</span>
                   <span className="font-mono text-purple-200">
-                    {c.isToday ? 'Today! 🎉' : `in ${c.daysUntil} days`}
+                    {c.isToday
+                      ? 'Today! 🎉'
+                      : c.isTomorrow || c.daysUntil === 0
+                      ? 'Tomorrow'
+                      : `in ${c.daysUntil} ${c.daysUntil === 1 ? 'day' : 'days'}`}
                   </span>
                 </div>
               </div>

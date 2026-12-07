@@ -7,12 +7,14 @@ export interface SpecialCelebration {
   day: number;
   person?: 'noella' | 'solomon' | 'both';
   badgeColor?: string;
+  isTentative?: boolean;
 }
 
 export interface UpcomingCelebration extends SpecialCelebration {
   targetDate: Date;
   daysUntil: number;
   isToday: boolean;
+  isTomorrow: boolean;
   formattedDate: string;
 }
 
@@ -46,6 +48,7 @@ export const SPECIAL_CELEBRATIONS: SpecialCelebration[] = [
     day: 12,
     person: 'both',
     badgeColor: 'border-pink-400/50 text-pink-200 bg-pink-500/20',
+    isTentative: true,
   },
   {
     id: 'christmas',
@@ -98,13 +101,27 @@ export function getUpcomingCelebrations(refDate: Date = new Date()): UpcomingCel
     }
 
     const diffMs = target.getTime() - refDate.getTime();
-    const daysUntil = isToday ? 0 : Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+    const tomorrow = new Date(
+      refDate.getFullYear(),
+      refDate.getMonth(),
+      refDate.getDate() + 1
+    );
+    const isTomorrow =
+      !isToday &&
+      target.getFullYear() === tomorrow.getFullYear() &&
+      target.getMonth() === tomorrow.getMonth() &&
+      target.getDate() === tomorrow.getDate();
+    // Whole 24h days left so badge counts ("4 days" / "4d") stay identical to the countdown "04 DAYS" box
+    const daysUntil = isToday
+      ? 0
+      : Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
 
     return {
       ...c,
       targetDate: target,
-      daysUntil: Math.max(0, daysUntil),
+      daysUntil,
       isToday,
+      isTomorrow,
       formattedDate: target.toLocaleDateString(undefined, {
         month: 'short',
         day: 'numeric',

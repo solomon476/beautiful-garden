@@ -74,18 +74,18 @@ export const LoveMilestoneWidget: React.FC<LoveMilestoneWidgetProps> = ({ onSele
     return getUpcomingCelebrations(now);
   }, [now]);
 
-  // Active celebration
+  // Active celebration (prefer non-tentative fixed occasions unless user taps a tentative chip)
   const activeCelebration: UpcomingCelebration = useMemo(() => {
     if (selectedCelebrationId) {
       const found = celebrations.find((c) => c.id === selectedCelebrationId);
       if (found) return found;
     }
-    return celebrations[0];
+    return celebrations.find((c) => !c.isTentative) || celebrations[0];
   }, [celebrations, selectedCelebrationId]);
 
-  // Check if any celebration has an active reminder (within 14 days or today)
+  // Check if any confirmed celebration has an active reminder (within 14 days, tomorrow, or today)
   const reminderCelebration = useMemo(() => {
-    return celebrations.find((c) => c.daysUntil <= 14);
+    return celebrations.find((c) => !c.isTentative && (c.daysUntil <= 14 || c.isTomorrow));
   }, [celebrations]);
 
   // Celebration countdown parts
@@ -358,10 +358,19 @@ export const LoveMilestoneWidget: React.FC<LoveMilestoneWidgetProps> = ({ onSele
               <span className="truncate">
                 {reminderCelebration.isToday ? (
                   <strong className="text-amber-200">TODAY is {reminderCelebration.title}! 🎉</strong>
+                ) : reminderCelebration.isTomorrow || reminderCelebration.daysUntil === 0 ? (
+                  <>
+                    <strong className="text-pink-100">{reminderCelebration.title}</strong> is{' '}
+                    <span className="text-amber-300 font-bold">tomorrow</span> ✨
+                  </>
                 ) : (
                   <>
                     <strong className="text-pink-100">{reminderCelebration.title}</strong> is in{' '}
-                    <span className="text-amber-300 font-bold">{reminderCelebration.daysUntil} days</span> ✨
+                    <span className="text-amber-300 font-bold">
+                      {reminderCelebration.daysUntil}{' '}
+                      {reminderCelebration.daysUntil === 1 ? 'day' : 'days'}
+                    </span>{' '}
+                    ✨
                   </>
                 )}
               </span>
@@ -679,7 +688,11 @@ export const LoveMilestoneWidget: React.FC<LoveMilestoneWidgetProps> = ({ onSele
                     : c.title.replace(/ 🎂| 🎄| 🥂| 🌹/g, '')}
                 </span>
                 <span className="text-[10px] opacity-80 font-semibold tabular-nums">
-                  {c.isToday ? 'Today! 🎉' : `${c.daysUntil}d`}
+                  {c.isToday
+                    ? 'Today! 🎉'
+                    : c.isTomorrow || c.daysUntil === 0
+                    ? 'Tomorrow'
+                    : `${c.daysUntil}d`}
                 </span>
               </button>
             );

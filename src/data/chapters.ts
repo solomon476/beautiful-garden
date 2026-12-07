@@ -189,7 +189,7 @@ export const CHAPTERS: GardenChapter[] = [
       backdropPhoto: {
         url: '/assets/memories/photo-holding-hands.jpg',
         objectPosition: '34% 44%',
-        monochrome: false,
+        monochrome: true,
       },
     },
     timing: {

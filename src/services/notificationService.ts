@@ -1444,7 +1444,7 @@ export const notificationService = {
         );
       } else if (isTentativeNote) {
         continue;
-      } else if (c.daysUntil === 1) {
+      } else if (c.isTomorrow || c.daysUntil === 1) {
         enqueueReminder(
           {
             id: `rem-cel-eve-${c.id}-${todayKey}`,

@@ -136,6 +136,7 @@ export const MoonlitShorelineStage: React.FC<MoonlitShorelineStageProps> = ({
   const trackMeta = soundEngine.getTrackMeta(track);
   const heroPhotoUrl =
     chapter.welcome.backdropPhoto?.url || '/assets/memories/photo-holding-hands.jpg';
+  const isMonochromeHero = chapter.welcome.backdropPhoto?.monochrome !== false;
   const showDec12Note = isDecember12Date();
 
   return (
@@ -258,11 +259,16 @@ export const MoonlitShorelineStage: React.FC<MoonlitShorelineStageProps> = ({
                   <img
                     src={heroPhotoUrl}
                     alt="Our Shoreline moment"
-                    className={styles.framedPhotoImg}
+                    className={`${styles.framedPhotoImg} ${
+                      isMonochromeHero ? styles.framedPhotoLuminescent : ''
+                    }`}
                     style={{
                       objectPosition: chapter.welcome.backdropPhoto?.objectPosition || 'center center',
                     }}
                   />
+                  {isMonochromeHero && (
+                    <div className={styles.framedPhotoAura} aria-hidden="true" />
+                  )}
                 </div>
               </div>
               {onOpenArchive && (

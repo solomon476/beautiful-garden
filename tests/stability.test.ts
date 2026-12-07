@@ -575,6 +575,13 @@ test('isChapterActivated gates scheduled chapters and AmbientSoundEngine support
   engine.setChapterMusic(null, 'vocal', true);
   assert.equal(engine.getCurrentTrack(), 'vocal');
 
+  // Dec 12 tentative note aligns whole-day count (04d left on Dec 7 07:04 -> Dec 12) and stays flagged tentative
+  const dec7Morning = getUpcomingCelebrations(new Date(2026, 11, 7, 7, 4, 0));
+  const dec12OnDec7 = dec7Morning.find((c) => c.id === 'december-12');
+  assert.ok(dec12OnDec7);
+  assert.equal(dec12OnDec7.daysUntil, 4);
+  assert.equal(dec12OnDec7.isTentative, true);
+
   // Dec 12 celebration note activates only cleanly on Dec 12 with non-presumptive copy
   const dec12List = getUpcomingCelebrations(new Date(2026, 11, 12, 10, 0, 0));
   assert.equal(dec12List[0].id, 'december-12');
