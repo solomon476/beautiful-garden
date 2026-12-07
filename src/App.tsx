@@ -48,12 +48,29 @@ function syncChapterSoundtrack(chapter: GardenChapter) {
 }
 import { Sparkles } from 'lucide-react';
 
-function getInitialUrlState(): { chapterId: string; openGarden: boolean; initialTab: string } {
-  const unlockedIds = chapterUnlockService.getUnlockedChapterIds();
+function getDevPreviewChapterId(): string | null {
+  if (!import.meta.env.DEV || typeof window === 'undefined') return null;
+  try {
+    return new URLSearchParams(window.location.search).get('previewChapter');
+  } catch {
+    return null;
+  }
+}
+
+function getInitialUrlState(devPreviewId: string | null): {
+  chapterId: string;
+  openGarden: boolean;
+  initialTab: string;
+} {
+  const baseUnlocked = chapterUnlockService.getUnlockedChapterIds();
+  const unlockedIds =
+    devPreviewId && !baseUnlocked.includes(devPreviewId)
+      ? [...baseUnlocked, devPreviewId]
+      : baseUnlocked;
   if (typeof window !== 'undefined') {
     try {
       const params = new URLSearchParams(window.location.search);
-      const chapterParam = params.get('chapter');
+      const chapterParam = devPreviewId || params.get('chapter');
       const tabParam = params.get('tab');
       const validChapter =
         chapterParam && getVisibleChapters(new Date(), unlockedIds).some((c) => c.id === chapterParam)
@@ -76,8 +93,9 @@ function getInitialUrlState(): { chapterId: string; openGarden: boolean; initial
 }
 
 export const App: React.FC = () => {
+  const [devPreviewChapterId] = useState<string | null>(getDevPreviewChapterId);
   const [referenceDate, setReferenceDate] = useState<Date>(() => new Date());
-  const [initialUrlState] = useState(getInitialUrlState);
+  const [initialUrlState] = useState(() => getInitialUrlState(devPreviewChapterId));
   const [activeSection, setActiveSection] = useState<string>('welcome');
   const [unlockedManualIds, setUnlockedManualIds] = useState<string[]>(() =>
     chapterUnlockService.getUnlockedChapterIds()
@@ -117,10 +135,14 @@ export const App: React.FC = () => {
         setSelectedChapterId(newlyAdded);
       } else {
         setSelectedChapterId((currentSelected) => {
-          const visible = getVisibleChapters(new Date(), nextUnlocked);
+          const effective =
+            devPreviewChapterId && !nextUnlocked.includes(devPreviewChapterId)
+              ? [...nextUnlocked, devPreviewChapterId]
+              : nextUnlocked;
+          const visible = getVisibleChapters(new Date(), effective);
           return visible.some((c) => c.id === currentSelected)
             ? currentSelected
-            : getActiveChapter(new Date(), nextUnlocked).id;
+            : getActiveChapter(new Date(), effective).id;
         });
       }
     });
@@ -162,7 +184,7 @@ export const App: React.FC = () => {
       window.clearInterval(dateTimer);
       document.removeEventListener('visibilitychange', checkDateBoundary);
     };
-  }, []);
+  }, [devPreviewChapterId]);
 
   // Background pre-warm Archive cache right after first paint so opening any tab is instant
   useEffect(() => {
@@ -227,8 +249,13 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  const chaptersList = getChaptersNewestFirst(referenceDate, unlockedManualIds);
-  const rawActiveChapter = getChapterById(selectedChapterId, referenceDate, unlockedManualIds);
+  const effectiveUnlockedIds =
+    devPreviewChapterId && !unlockedManualIds.includes(devPreviewChapterId)
+      ? [...unlockedManualIds, devPreviewChapterId]
+      : unlockedManualIds;
+
+  const chaptersList = getChaptersNewestFirst(referenceDate, effectiveUnlockedIds);
+  const rawActiveChapter = getChapterById(selectedChapterId, referenceDate, effectiveUnlockedIds);
   const resolvedBackdrop = resolveChapterHeroBackdrop(
     rawActiveChapter.welcome.backdropPhoto,
     heroOverrides[rawActiveChapter.id],
@@ -251,7 +278,7 @@ export const App: React.FC = () => {
   // allow immediate track switching, while useEffect below handles initial mount & cloud sync.
   const handleSelectChapter = (chapterId: string) => {
     setSelectedChapterId(chapterId);
-    const nextChapter = getChapterById(chapterId, referenceDate, unlockedManualIds);
+    const nextChapter = getChapterById(chapterId, referenceDate, effectiveUnlockedIds);
     syncChapterSoundtrack(nextChapter);
   };
 
