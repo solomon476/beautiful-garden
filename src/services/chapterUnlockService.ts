@@ -154,7 +154,10 @@ export const chapterUnlockService = {
   },
 
   async setChapterUnlocked(chapterId: string, unlocked: boolean): Promise<ChapterUnlockRecord> {
-    const user = authService.getCurrentUser();
+    const user = authService.getAuthenticatedUser();
+    if (!user || user.username !== 'solomon') {
+      throw new Error('Only Solomon can update chapter activation state.');
+    }
     const record: ChapterUnlockRecord = {
       chapterId,
       unlocked,

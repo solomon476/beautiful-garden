@@ -1,4 +1,5 @@
 import { supabase, isLiveSupabaseConfigured } from './supabaseClient';
+import { AUTH_SESSION_STORAGE_KEY, isStoredSessionRecordValid } from '../utils/appSync';
 import type { UserProfile } from '../types/garden';
 
 export interface AuthSession {
@@ -42,7 +43,7 @@ const AUTH_CONFIG = {
   },
 };
 
-const STORAGE_KEY_SESSION = 'PT_AUTH_SESSION_V2';
+const STORAGE_KEY_SESSION = AUTH_SESSION_STORAGE_KEY;
 const STORAGE_KEY_CUSTOM_HASH = 'PT_AUTH_CUSTOM_HASH_';
 const STORAGE_KEY_CUSTOM_AVATAR = 'PT_CUSTOM_AVATAR_';
 
@@ -104,10 +105,23 @@ class AuthService {
   private activeUser: UserProfile | null = null;
   private userListeners = new Set<(user: UserProfile) => void>();
   private initialized = false;
+  private isExplicitSignOut = false;
 
   constructor() {
     this.restoreLocalSessionSync();
     this.init();
+  }
+
+  private hasValidLocalSession(): boolean {
+    if (typeof window === 'undefined') return false;
+    try {
+      const localRaw = localStorage.getItem(STORAGE_KEY_SESSION);
+      if (isStoredSessionRecordValid(localRaw)) return true;
+      const sessRaw = sessionStorage.getItem(STORAGE_KEY_SESSION);
+      return isStoredSessionRecordValid(sessRaw);
+    } catch {
+      return false;
+    }
   }
 
   private restoreLocalSessionSync(): void {
@@ -148,11 +162,14 @@ class AuthService {
           }
         }
 
-        // Listen for live Supabase Auth changes without triggering spurious no-op reloads
+        // Listen for live Supabase Auth changes without logging out valid local sessions on refresh blips
         supabase.auth.onAuthStateChange((event, session) => {
           const beforeKey = `${this.activeUser?.id || 'guest'}:${Boolean(this.activeUser)}`;
           if (event === 'SIGNED_OUT') {
-            this.activeUser = null;
+            if (this.isExplicitSignOut || !this.hasValidLocalSession()) {
+              this.clearLocalSession();
+              this.activeUser = null;
+            }
           } else if (session?.user) {
             const email = session.user.email?.toLowerCase() || '';
             const metaUsername = (session.user.user_metadata?.username || '').toLowerCase();
@@ -312,7 +329,17 @@ class AuthService {
             user: targetProfile,
             expiresAt: Date.now() + duration,
           });
-          setAuthItem(STORAGE_KEY_SESSION, serialized);
+          if (typeof window !== 'undefined') {
+            if (rememberMe) {
+              setAuthItem(STORAGE_KEY_SESSION, serialized);
+              sessionStorage.removeItem(STORAGE_KEY_SESSION);
+            } else {
+              sessionStorage.setItem(STORAGE_KEY_SESSION, serialized);
+              removeAuthItem(STORAGE_KEY_SESSION);
+            }
+          } else {
+            setAuthItem(STORAGE_KEY_SESSION, serialized);
+          }
           this.notifyListeners();
           return { success: true, user: targetProfile };
         }
@@ -382,17 +409,22 @@ class AuthService {
   }
 
   public async signOut(): Promise<void> {
-    if (isLiveSupabaseConfigured && supabase) {
-      try {
-        await supabase.auth.signOut();
-      } catch (err) {
-        console.warn('Supabase signOut error:', err);
+    this.isExplicitSignOut = true;
+    try {
+      if (isLiveSupabaseConfigured && supabase) {
+        try {
+          await supabase.auth.signOut();
+        } catch (err) {
+          console.warn('Supabase signOut error:', err);
+        }
       }
-    }
 
-    this.clearLocalSession();
-    this.activeUser = null;
-    this.notifyListeners();
+      this.clearLocalSession();
+      this.activeUser = null;
+      this.notifyListeners();
+    } finally {
+      this.isExplicitSignOut = false;
+    }
   }
 
   private clearLocalSession(): void {

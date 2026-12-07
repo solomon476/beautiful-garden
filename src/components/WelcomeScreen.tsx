@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Sparkles, Heart, ChevronDown, Music2, CalendarDays } from 'lucide-react';
+import confetti from 'canvas-confetti';
 import { giftContent } from '../data/giftContent';
 import {
   getActiveChapter,
@@ -86,6 +87,101 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
     hangoutService.getCachedHangouts()
   );
   const [renderNowMs] = useState<number>(() => Date.now());
+  const [bloomChapterId, setBloomChapterId] = useState<string | null>(null);
+  const showChapter2Bloom =
+    chapter.id === 'december-linkup-2026' && bloomChapterId === 'december-linkup-2026';
+  const stageRef = useRef<HTMLDivElement | null>(null);
+
+  // Trigger a one-time Velvet & Gold Bloom curtain the first time Chapter 2 opens
+  useEffect(() => {
+    if (chapter.id !== 'december-linkup-2026' || typeof window === 'undefined') {
+      return;
+    }
+    const REVEAL_KEY = 'pt_ch2_reveal_seen_v1';
+    let alreadySeen = false;
+    try {
+      alreadySeen = window.localStorage.getItem(REVEAL_KEY) === '1';
+      if (!alreadySeen) {
+        window.localStorage.setItem(REVEAL_KEY, '1');
+      }
+    } catch {
+      alreadySeen = true;
+    }
+    if (alreadySeen) return;
+
+    const startTimer = window.setTimeout(() => {
+      setBloomChapterId('december-linkup-2026');
+      try {
+        confetti({
+          particleCount: 55,
+          spread: 85,
+          origin: { y: 0.42 },
+          colors: ['#fbbf24', '#f472b6', '#fda4af', '#ffffff'],
+        });
+      } catch {
+        // ignore headless environments without canvas
+      }
+    }, 20);
+    const endTimer = window.setTimeout(() => setBloomChapterId(null), 2650);
+    return () => {
+      window.clearTimeout(startTimer);
+      window.clearTimeout(endTimer);
+    };
+  }, [chapter.id]);
+
+  // Smooth 3D card perspective parallax via CSS custom properties (no re-renders per frame)
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || typeof window === 'undefined') return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const applyTilt = (normX: number, normY: number) => {
+      const clampedX = Math.max(-1, Math.min(1, normX));
+      const clampedY = Math.max(-1, Math.min(1, normY));
+      el.style.setProperty('--tilt-x', `${(-clampedY * 3.4).toFixed(2)}deg`);
+      el.style.setProperty('--tilt-y', `${(clampedX * 3.8).toFixed(2)}deg`);
+      el.style.setProperty('--bg-shift-x', `${(-clampedX * 10).toFixed(1)}px`);
+      el.style.setProperty('--bg-shift-y', `${(-clampedY * 8).toFixed(1)}px`);
+      el.style.setProperty('--glow-x', `${(50 + clampedX * 26).toFixed(1)}%`);
+      el.style.setProperty('--glow-y', `${(35 + clampedY * 22).toFixed(1)}%`);
+    };
+
+    const handleDeviceOrientation = (ev: DeviceOrientationEvent) => {
+      if (ev.gamma == null || ev.beta == null) return;
+      const nx = Math.max(-25, Math.min(25, ev.gamma)) / 25;
+      const ny = Math.max(-25, Math.min(25, ev.beta - 38)) / 25;
+      applyTilt(nx, ny);
+    };
+
+    window.addEventListener('deviceorientation', handleDeviceOrientation, { passive: true });
+    return () => window.removeEventListener('deviceorientation', handleDeviceOrientation);
+  }, []);
+
+  const handleStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = stageRef.current;
+    if (!el || e.pointerType === 'touch') return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const rect = el.getBoundingClientRect();
+    const nx = ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2;
+    const ny = ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2;
+    el.style.setProperty('--tilt-x', `${(-ny * 3.4).toFixed(2)}deg`);
+    el.style.setProperty('--tilt-y', `${(nx * 3.8).toFixed(2)}deg`);
+    el.style.setProperty('--bg-shift-x', `${(-nx * 10).toFixed(1)}px`);
+    el.style.setProperty('--bg-shift-y', `${(-ny * 8).toFixed(1)}px`);
+    el.style.setProperty('--glow-x', `${(50 + nx * 28).toFixed(1)}%`);
+    el.style.setProperty('--glow-y', `${(38 + ny * 24).toFixed(1)}%`);
+  };
+
+  const handleStagePointerLeave = () => {
+    const el = stageRef.current;
+    if (!el) return;
+    el.style.setProperty('--tilt-x', '0deg');
+    el.style.setProperty('--tilt-y', '0deg');
+    el.style.setProperty('--bg-shift-x', '0px');
+    el.style.setProperty('--bg-shift-y', '0px');
+    el.style.setProperty('--glow-x', '50%');
+    el.style.setProperty('--glow-y', '35%');
+  };
 
   useEffect(() => {
     const unsubPlay = soundEngine.subscribe(setIsPlaying);
@@ -166,29 +262,39 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   return (
     <section id="welcome" className={styles.section}>
       <div className={styles.container}>
-        <div
-          className={`${styles.sanctuaryStage} ${
-            isVelvetTheme ? styles.themeVelvetDate : ''
-          }`}
-        >
-          {backdropPhoto && (
-            <div className={styles.heroBackdropLayer} aria-hidden="true">
-              <img
-                src={backdropPhoto.url}
-                alt=""
-                className={`${styles.heroBackdropImg} ${
-                  backdropPhoto.monochrome !== false
-                    ? styles.heroBackdropMonochrome
-                    : styles.heroBackdropSoft
-                }`}
-                style={{ objectPosition: backdropPhoto.objectPosition || 'center center' }}
-              />
-              <div className={styles.heroBackdropVignette} />
-            </div>
-          )}
-          <div className={styles.topHalo} aria-hidden="true" />
-          <CornerVineFlourish className={styles.cornerFlourishTopLeft} />
-          <CornerVineFlourish className={styles.cornerFlourishBottomRight} />
+        <div className={styles.sanctuaryPerspectiveWrap}>
+          <div
+            ref={stageRef}
+            onPointerMove={handleStagePointerMove}
+            onPointerLeave={handleStagePointerLeave}
+            className={`${styles.sanctuaryStage} ${
+              isVelvetTheme ? styles.themeVelvetDate : ''
+            }`}
+          >
+            {backdropPhoto && (
+              <div className={styles.heroBackdropLayer} aria-hidden="true">
+                <img
+                  src={backdropPhoto.url}
+                  alt=""
+                  className={`${styles.heroBackdropImg} ${
+                    backdropPhoto.monochrome !== false
+                      ? styles.heroBackdropMonochrome
+                      : styles.heroBackdropSoft
+                  }`}
+                  style={{ objectPosition: backdropPhoto.objectPosition || 'center center' }}
+                />
+                <div className={styles.heroBackdropVignette} />
+              </div>
+            )}
+            <div className={styles.stageGlintOverlay} aria-hidden="true" />
+            {showChapter2Bloom && (
+              <div className={styles.chapterBloomReveal} aria-hidden="true">
+                <span className={styles.chapterBloomTag}>✨ Chapter 2 Has Bloomed</span>
+              </div>
+            )}
+            <div className={styles.topHalo} aria-hidden="true" />
+            <CornerVineFlourish className={styles.cornerFlourishTopLeft} />
+            <CornerVineFlourish className={styles.cornerFlourishBottomRight} />
 
           {chapter.newChapterBanner && chapters.length > 1 && (
             <div className={styles.newChapterBanner}>{chapter.newChapterBanner}</div>
@@ -315,6 +421,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
               compact
             />
           )}
+          </div>
         </div>
 
         {/* Down indicator */}

@@ -398,7 +398,6 @@ export const OurGardenModal: React.FC<OurGardenModalProps> = ({
                 onSelectTab={(tab: TabKey) => handleSelectTab(tab)}
                 currentUser={currentUser}
                 onOpenAddStudio={handleOpenQuickAdd}
-                onJumpToHome={handleGoHome}
               />
             )}
 

@@ -5,7 +5,58 @@
  */
 
 const AUTO_SYNC_PREFIX = 'pt_auto_synced_';
+export const AUTH_SESSION_STORAGE_KEY = 'PT_AUTH_SESSION_V2';
 export const AUTO_SYNC_COOLDOWN_MS = 120_000;
+
+export function isStoredSessionRecordValid(
+  raw: string | null,
+  nowMs: number = Date.now()
+): boolean {
+  if (!raw) return false;
+  try {
+    const parsed = JSON.parse(raw) as { expiresAt?: unknown; user?: unknown };
+    return Boolean(
+      parsed &&
+        parsed.user &&
+        typeof parsed.expiresAt === 'number' &&
+        Number.isFinite(parsed.expiresAt) &&
+        parsed.expiresAt > nowMs
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function clearSessionStoragePreservingAuth(
+  storage: Pick<Storage, 'getItem' | 'setItem' | 'clear'> | null = typeof sessionStorage !==
+  'undefined'
+    ? sessionStorage
+    : null,
+  preserveKeys: readonly string[] = [AUTH_SESSION_STORAGE_KEY]
+): void {
+  if (!storage) return;
+  const saved: Array<[string, string]> = [];
+  for (const key of preserveKeys) {
+    try {
+      const val = storage.getItem(key);
+      if (val !== null) saved.push([key, val]);
+    } catch {
+      // ignore read errors
+    }
+  }
+  try {
+    storage.clear();
+  } catch {
+    // ignore clear errors
+  }
+  for (const [key, val] of saved) {
+    try {
+      storage.setItem(key, val);
+    } catch {
+      // ignore restore errors
+    }
+  }
+}
 
 function readSyncMarker(key: string): string | null {
   try {
@@ -87,14 +138,8 @@ export async function forceAppSync(): Promise<void> {
     console.warn('[AppSync] Cache wipe non-fatal error:', err);
   }
 
-  // 3. Clear session state only (keep localStorage auto-sync cooldown guard intact!)
-  try {
-    if (typeof sessionStorage !== 'undefined') {
-      sessionStorage.clear();
-    }
-  } catch {
-    // ignore
-  }
+  // 3. Clear volatile session flags while preserving active sign-in session across updates
+  clearSessionStoragePreservingAuth();
 
   // 4. Reload preserving meaningful params like ?tab= or ?u= while stripping stale ?sync=
   const url = new URL(window.location.href);

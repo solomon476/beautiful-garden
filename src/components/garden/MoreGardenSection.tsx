@@ -43,6 +43,7 @@ import {
   type PushRegistrationStatus,
 } from '../../services/pushService';
 import { ChapterUnlockControl } from './ChapterUnlockControl';
+import { APP_VERSION } from '../../version';
 import type { UserProfile } from '../../types/garden';
 import styles from './MoreGardenPanel.module.css';
 
@@ -263,7 +264,7 @@ export const MoreGardenSection: React.FC<MoreGardenSectionProps> = ({
           <div>
             <h4 className="text-sm font-bold text-white flex items-center gap-2 flex-wrap">
               <span>App Updates</span>
-              <span className={styles.hubBadge}>v5.56.0</span>
+              <span className={styles.hubBadge}>v{APP_VERSION}</span>
             </h4>
             <p className="text-xs text-pink-200/75 mt-0.5">
               Tap refresh anytime if anything feels out of date

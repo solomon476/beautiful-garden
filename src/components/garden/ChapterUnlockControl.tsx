@@ -20,17 +20,20 @@ export const ChapterUnlockControl: React.FC<ChapterUnlockControlProps> = ({
   const [unlockMap, setUnlockMap] = useState<Record<string, ChapterUnlockRecord>>(() =>
     chapterUnlockService.getUnlockMap()
   );
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() =>
-    authService.isAuthenticated()
-  );
+  const [isSolomonOwner, setIsSolomonOwner] = useState<boolean>(() => {
+    const authed = authService.getAuthenticatedUser();
+    return Boolean(authed && authed.username === 'solomon');
+  });
+  const [isConfirmingActivate, setIsConfirmingActivate] = useState<boolean>(false);
   const [isBusy, setIsBusy] = useState<boolean>(false);
 
   useEffect(() => {
     const refresh = () => setUnlockMap(chapterUnlockService.getUnlockMap());
     const unsub = chapterUnlockService.subscribe(refresh);
-    const unsubAuth = authService.subscribeUser(() =>
-      setIsAuthenticated(authService.isAuthenticated())
-    );
+    const unsubAuth = authService.subscribeUser(() => {
+      const authed = authService.getAuthenticatedUser();
+      setIsSolomonOwner(Boolean(authed && authed.username === 'solomon'));
+    });
     void chapterUnlockService.syncFromCloud();
     return () => {
       unsub();
@@ -38,20 +41,32 @@ export const ChapterUnlockControl: React.FC<ChapterUnlockControlProps> = ({
     };
   }, []);
 
+  // Only Solomon sees unreleased Chapter 2 controls; Noella only sees Chapter 2 once live.
+  if (!isSolomonOwner) {
+    return null;
+  }
+
   const record = unlockMap[TARGET_CHAPTER_ID];
   const isChapter2Live = Boolean(record?.unlocked);
 
   const handleToggleChapter2 = async () => {
     if (isBusy) return;
+    if (!isChapter2Live && !isConfirmingActivate) {
+      soundEngine.playSparkle();
+      setIsConfirmingActivate(true);
+      return;
+    }
+
     setIsBusy(true);
     try {
       const nextState = !isChapter2Live;
       await chapterUnlockService.setChapterUnlocked(TARGET_CHAPTER_ID, nextState);
+      setIsConfirmingActivate(false);
       if (nextState) {
         soundEngine.playHarpStrum();
         confetti({
-          particleCount: 55,
-          spread: 70,
+          particleCount: 70,
+          spread: 78,
           origin: { y: 0.65 },
           colors: ['#f472b6', '#fbbf24', '#ffffff'],
         });
@@ -78,36 +93,55 @@ export const ChapterUnlockControl: React.FC<ChapterUnlockControlProps> = ({
           <div className="min-w-0">
             <div className={styles.titleRow}>
               <h4 className={styles.title}>
-                {isChapter2Live ? 'Chapter 2 is Live' : 'Chapter 2 · Ready When You Link Up'}
+                {isChapter2Live ? 'Chapter 2 is Live' : 'Chapter 2 · Private Solomon Control'}
               </h4>
               <span className={`${styles.statusPill} ${isChapter2Live ? styles.statusPillLive : ''}`}>
-                {isChapter2Live ? 'Active' : 'Locked'}
+                {isChapter2Live ? 'Active' : 'Hidden'}
               </span>
             </div>
 
             <p className={styles.desc}>
               {isChapter2Live
-                ? `Activated${record?.updatedByName ? ` by ${record.updatedByName}` : ''} — Chapter 2 story, 5 notes & photo pictorial are open while Chapter 1 stays saved.`
-                : 'Stays inactive until either of you taps to activate it once a shared moment has happened.'}
+                ? `Activated${record?.updatedByName ? ` by ${record.updatedByName}` : ''} — Chapter 2 story, 5 notes & photo pictorial are open for both of you while Chapter 1 stays saved.`
+                : isConfirmingActivate
+                ? 'Ready to bloom? Only reveal Chapter 2 once a real shared moment has happened.'
+                : 'Completely hidden from Noella until you choose to activate it here after you link up.'}
             </p>
-            {!isAuthenticated && (
-              <p className={styles.authHint}>
-                Previewing locally — sign in with your passcode so activating Chapter 2 syncs to both phones.
-              </p>
-            )}
           </div>
         </div>
 
         <div className={styles.actions}>
-          <button
-            type="button"
-            disabled={isBusy}
-            onClick={handleToggleChapter2}
-            className={`${styles.activateBtn} ${isChapter2Live ? styles.lockBtn : ''}`}
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>{isChapter2Live ? 'Lock Back to Ch. 1' : 'Activate Chapter 2 ✨'}</span>
-          </button>
+          {isConfirmingActivate && !isChapter2Live ? (
+            <>
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={handleToggleChapter2}
+                className={styles.activateBtn}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{isBusy ? 'Revealing...' : 'Yes, Reveal Chapter 2 ✨'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => setIsConfirmingActivate(false)}
+                className={`${styles.activateBtn} ${styles.lockBtn}`}
+              >
+                <span>Not Yet</span>
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={handleToggleChapter2}
+              className={`${styles.activateBtn} ${isChapter2Live ? styles.lockBtn : ''}`}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>{isChapter2Live ? 'Hide Back to Ch. 1' : 'Activate Chapter 2 ✨'}</span>
+            </button>
+          )}
 
           {isChapter2Live && onJumpToHome && (
             <button

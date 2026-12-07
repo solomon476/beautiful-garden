@@ -226,8 +226,8 @@ export const CHAPTERS: GardenChapter[] = [
       sectionKicker: 'Chapter 2 Pictorial',
       sectionSubtitle:
         'Snapshots & clips uploaded from linking up lead at the top — Birthday memories stay preserved right under View All.',
-      spotlightFromDate: '2026-12-12',
-      featuredKeywords: ['december 12', 'dec 12', 'link-up', 'linkup', 'chapter 2'],
+      spotlightFromDate: '2026-12-07',
+      featuredKeywords: ['december', 'link-up', 'linkup', 'chapter 2'],
       spotlightLimit: 8,
       strictSpotlight: true,
     },

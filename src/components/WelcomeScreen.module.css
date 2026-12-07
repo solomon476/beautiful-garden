@@ -25,12 +25,22 @@
   align-items: center;
 }
 
+/* 3D Perspective Stage Container */
+.sanctuaryPerspectiveWrap {
+  width: 100%;
+  perspective: 1200px;
+}
+
 /* Framed Sanctuary Dedication Stage */
 .sanctuaryStage {
   position: relative;
   width: 100%;
   padding: 2rem 1.25rem 1.85rem;
   border-radius: 2rem;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease;
+  will-change: transform;
   background: linear-gradient(
     165deg,
     rgba(22, 13, 44, 0.62) 0%,
@@ -48,6 +58,12 @@
   flex-direction: column;
   align-items: center;
   overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sanctuaryStage {
+    transform: none !important;
+  }
 }
 
 @media (min-width: 640px) {
@@ -70,10 +86,66 @@
 /* Monochrome Atmospheric Hero Background */
 .heroBackdropLayer {
   position: absolute;
-  inset: 0;
+  inset: -14px;
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
+  transform: translate3d(var(--bg-shift-x, 0px), var(--bg-shift-y, 0px), -18px);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stageGlintOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(
+    circle 360px at var(--glow-x, 50%) var(--glow-y, 35%),
+    rgba(254, 243, 199, 0.13) 0%,
+    rgba(244, 114, 182, 0.05) 45%,
+    transparent 74%
+  );
+  mix-blend-mode: screen;
+}
+
+.chapterBloomReveal {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 50% 45%,
+    rgba(245, 158, 11, 0.26) 0%,
+    rgba(190, 18, 60, 0.45) 45%,
+    rgba(12, 5, 12, 0.84) 100%
+  );
+  backdrop-filter: blur(8px);
+  animation: chapterBloomFade 2.6s ease forwards;
+}
+
+.chapterBloomTag {
+  padding: 0.7rem 1.45rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(253, 230, 138, 0.65);
+  background: rgba(28, 7, 16, 0.85);
+  color: #fef3c7;
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  box-shadow:
+    0 12px 35px rgba(245, 158, 11, 0.28),
+    0 0 28px rgba(244, 114, 182, 0.25);
+}
+
+@keyframes chapterBloomFade {
+  0% { opacity: 0; transform: scale(0.97); }
+  16% { opacity: 1; transform: scale(1); }
+  72% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.02); }
 }
 
 .heroBackdropImg {
@@ -491,11 +563,21 @@
     rgba(19, 7, 16, 0.66) 55%,
     rgba(38, 10, 22, 0.74) 100%
   );
-  border-color: rgba(225, 29, 72, 0.44);
+  border-color: rgba(251, 191, 36, 0.42);
   box-shadow:
-    0 28px 65px rgba(8, 2, 8, 0.68),
-    0 0 46px rgba(225, 29, 72, 0.16),
-    inset 0 1px 0 rgba(254, 243, 199, 0.14);
+    0 30px 72px rgba(8, 2, 8, 0.72),
+    0 0 54px rgba(225, 29, 72, 0.2),
+    0 0 32px rgba(245, 158, 11, 0.14),
+    inset 0 1px 0 rgba(254, 243, 199, 0.22);
+}
+
+.themeVelvetDate .stageGlintOverlay {
+  background: radial-gradient(
+    circle 380px at var(--glow-x, 50%) var(--glow-y, 35%),
+    rgba(253, 230, 138, 0.18) 0%,
+    rgba(225, 29, 72, 0.08) 46%,
+    transparent 76%
+  );
 }
 
 .themeVelvetDate .topHalo {

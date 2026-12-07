@@ -36,7 +36,7 @@ import {
   getVisibleChapters,
   type GardenChapter,
 } from './data/chapters';
-import { resolveChapterHeroBackdrop } from './utils/chapterHelpers';
+import { resolveChapterHeroBackdrop, isDecember12Date } from './utils/chapterHelpers';
 
 function syncChapterSoundtrack(chapter: GardenChapter) {
   soundEngine.setChapterMusic(
@@ -258,7 +258,10 @@ export const App: React.FC = () => {
   return (
     <div className="relative min-h-screen text-slate-100 flex flex-col selection:bg-pink-500/30 selection:text-pink-100">
       {/* Visual Ambiance: Background + Particles */}
-      <ParticleBackdrop />
+      <ParticleBackdrop
+        theme={activeChapter.accentTheme ?? 'rose'}
+        isDec12={activeChapter.id === 'birthday-2026' && isDecember12Date(referenceDate)}
+      />
 
       {/* Floating Header */}
       <GardenHeader

@@ -12,7 +12,14 @@ import {
   formatMemoryDisplayCaption,
 } from '../src/utils/memoryFormat.ts';
 import { getUpcomingCelebrations } from '../src/services/celebrationService.ts';
-import { hasRecentAutoSync, markAutoSyncedVersion, AUTO_SYNC_COOLDOWN_MS } from '../src/utils/appSync.ts';
+import {
+  hasRecentAutoSync,
+  markAutoSyncedVersion,
+  AUTO_SYNC_COOLDOWN_MS,
+  AUTH_SESSION_STORAGE_KEY,
+  clearSessionStoragePreservingAuth,
+  isStoredSessionRecordValid,
+} from '../src/utils/appSync.ts';
 import {
   isChunkLoadError,
   triggerSafeChunkRecovery,
@@ -146,6 +153,26 @@ test('appSync auto-sync cooldown guard prevents infinite reload loops', () => {
     hasRecentAutoSync('5.37.0', now + AUTO_SYNC_COOLDOWN_MS + 1, AUTO_SYNC_COOLDOWN_MS, (k) => store.get(k) ?? null),
     false
   );
+
+  // forceAppSync session cleanup preserves active sign-in session across updates
+  const sessionMap = new Map<string, string>([
+    [AUTH_SESSION_STORAGE_KEY, JSON.stringify({ user: { username: 'noella' }, expiresAt: now + 60_000 })],
+    ['transient_flag', '1'],
+  ]);
+  const fakeSessionStorage = {
+    getItem: (k: string) => sessionMap.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      sessionMap.set(k, v);
+    },
+    clear: () => {
+      sessionMap.clear();
+    },
+  };
+  clearSessionStoragePreservingAuth(fakeSessionStorage);
+  assert.equal(sessionMap.get('transient_flag'), undefined);
+  assert.equal(isStoredSessionRecordValid(sessionMap.get(AUTH_SESSION_STORAGE_KEY) ?? null, now), true);
+  assert.equal(isStoredSessionRecordValid(sessionMap.get(AUTH_SESSION_STORAGE_KEY) ?? null, now + 120_000), false);
+  assert.equal(isStoredSessionRecordValid('not-json', now), false);
 });
 
 test('lazyRecovery identifies chunk errors and enforces recovery cooldown', () => {
@@ -622,6 +649,24 @@ test('isChapterActivated gates scheduled chapters and AmbientSoundEngine support
       (c) => c.id
     ),
     ['birthday-2026', 'december-linkup-2026']
+  );
+
+  // Dec 7+ window catches photos from whichever day Chapter 2 is activated (Dec 7, Dec 10, Dec 12...)
+  const ch2Spotlight = prioritizeChapterMemories(
+    [
+      { id: 'old-nov', title: 'Birthday Toast', date: '2026-11-08' },
+      { id: 'early-dec-meetup', title: 'Coffee Walk', date: '2026-12-10' },
+    ],
+    {
+      spotlightFromDate: '2026-12-07',
+      featuredKeywords: ['december', 'link-up', 'linkup', 'chapter 2'],
+      strictSpotlight: true,
+    },
+    new Date(2026, 11, 10, 18, 0, 0)
+  );
+  assert.deepEqual(
+    ch2Spotlight.featured.map((m) => m.id),
+    ['early-dec-meetup']
   );
 
   // Chapter 1 retains its original hero photo even on Dec 12 when no scheduledBackdrop is configured
