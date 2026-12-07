@@ -343,10 +343,17 @@ export function resolveChapterHeroBackdrop(
   referenceDate: Date = new Date()
 ): ChapterBackdropSpec | undefined {
   if (override && typeof override.photoUrl === 'string' && override.photoUrl.trim()) {
+    const normalizedUrl = override.photoUrl.trim();
+    const matchesMonochromeDefault =
+      Boolean(defaultBackdrop?.monochrome) &&
+      (normalizedUrl === defaultBackdrop?.url || normalizedUrl.includes('photo-holding-hands'));
     return {
-      url: override.photoUrl.trim(),
-      objectPosition: 'center center',
-      monochrome: override.monochrome ?? false,
+      url: normalizedUrl,
+      objectPosition:
+        normalizedUrl === defaultBackdrop?.url
+          ? defaultBackdrop?.objectPosition || 'center center'
+          : 'center center',
+      monochrome: matchesMonochromeDefault ? true : (override.monochrome ?? false),
     };
   }
   if (

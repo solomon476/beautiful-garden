@@ -767,6 +767,28 @@ test('isChapterActivated gates scheduled chapters and AmbientSoundEngine support
     false
   );
 
+  // Cloud/local hero overrides pointing back to the chapter's default B&W holding-hands
+  // moment preserve monochrome: true even if an earlier override persisted monochrome: false.
+  assert.equal(
+    resolveChapterHeroBackdrop(
+      {
+        url: '/assets/memories/photo-holding-hands.jpg',
+        objectPosition: 'center center',
+        monochrome: true,
+      },
+      {
+        chapterId: 'december-linkup-2026',
+        photoUrl: '/assets/memories/photo-holding-hands.jpg',
+        memoryId: 'mem-2',
+        monochrome: false,
+        updatedAt: '2026-12-06T22:41:02.295Z',
+        updatedBy: 'user-solomon-uuid',
+        updatedByName: 'Solomon',
+      }
+    )?.monochrome,
+    true
+  );
+
   const resetHero = mergeChapterHeroRecords([
     mergedHero['december-linkup-2026'],
     {

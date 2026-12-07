@@ -325,18 +325,20 @@
 }
 
 .framedPhotoLuminescent {
-  filter: grayscale(100%) contrast(1.42) brightness(1.06);
+  filter: grayscale(100%) contrast(1.36) brightness(0.96);
 }
 
 .framedPhotoAura {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background:
-    radial-gradient(circle at 50% 45%, rgba(224, 242, 254, 0.16) 0%, transparent 58%),
-    radial-gradient(circle at 18% 85%, rgba(251, 191, 36, 0.24) 0%, transparent 52%);
-  box-shadow: inset 0 0 22px rgba(125, 211, 252, 0.34);
-  mix-blend-mode: screen;
+  background: radial-gradient(
+    circle at 50% 48%,
+    rgba(255, 255, 255, 0.04) 0%,
+    transparent 54%,
+    rgba(4, 8, 20, 0.44) 100%
+  );
+  box-shadow: inset 0 0 18px rgba(4, 8, 20, 0.45);
 }
 
 .candleGlowFloor {

@@ -136,7 +136,9 @@ export const MoonlitShorelineStage: React.FC<MoonlitShorelineStageProps> = ({
   const trackMeta = soundEngine.getTrackMeta(track);
   const heroPhotoUrl =
     chapter.welcome.backdropPhoto?.url || '/assets/memories/photo-holding-hands.jpg';
-  const isMonochromeHero = chapter.welcome.backdropPhoto?.monochrome !== false;
+  const isMonochromeHero =
+    chapter.welcome.backdropPhoto?.monochrome !== false ||
+    heroPhotoUrl.includes('photo-holding-hands');
   const showDec12Note = isDecember12Date();
 
   return (
