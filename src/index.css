@@ -2516,6 +2516,71 @@ input[type="checkbox"].decorated-checkbox:hover {
   fill: #1db954 !important;
 }
 
+/* ==========================================================================
+   Chapter 2 Moonlit Shoreline — Full-App Theme Renovation Overrides
+   ========================================================================== */
+[data-chapter-theme="moonlit-shoreline"] {
+  --archive-surface: rgba(11, 21, 48, 0.86);
+  --archive-surface-light: rgba(125, 211, 252, 0.08);
+  --archive-pink: #7dd3fc;
+  --archive-pink-light: #fde68a;
+  --archive-purple: #38bdf8;
+  --archive-lavender: #bae6fd;
+  --archive-text: #f8fafc;
+  --archive-muted: #bae6fd;
+  --archive-border: rgba(147, 197, 253, 0.32);
+  --archive-glow: rgba(56, 189, 248, 0.24);
+}
+
+[data-chapter-theme="moonlit-shoreline"] .add-memory-banner {
+  border-color: rgba(253, 230, 138, 0.42);
+  background: linear-gradient(110deg, rgba(14, 116, 144, 0.48), rgba(30, 58, 138, 0.56), rgba(15, 23, 42, 0.68));
+  box-shadow: 0 8px 24px rgba(56, 189, 248, 0.18);
+}
+
+[data-chapter-theme="moonlit-shoreline"] .archive-tab.active {
+  background: linear-gradient(110deg, rgba(2, 132, 199, 0.85), rgba(30, 64, 175, 0.9));
+  border-color: rgba(253, 230, 138, 0.65);
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.28);
+}
+
+[data-chapter-theme="moonlit-shoreline"] .keepsake-album-card {
+  border-color: rgba(147, 197, 253, 0.36);
+  background: linear-gradient(145deg, rgba(11, 21, 48, 0.94), rgba(18, 35, 74, 0.86));
+  box-shadow: 0 10px 28px rgba(2, 6, 20, 0.45), inset 0 0 22px rgba(125, 211, 252, 0.08);
+}
+
+[data-chapter-theme="moonlit-shoreline"] .nav-tab-active {
+  background: rgba(56, 189, 248, 0.18);
+  color: #fef3c7 !important;
+  border: 1px solid rgba(253, 230, 138, 0.48);
+  box-shadow: 0 4px 16px -2px rgba(56, 189, 248, 0.26), inset 0 1px 1px rgba(255, 255, 255, 0.14);
+}
+
+.mobile-bottom-nav[data-chapter-theme="moonlit-shoreline"],
+[data-chapter-theme="moonlit-shoreline"] .mobile-bottom-nav {
+  background: linear-gradient(180deg, rgba(8, 15, 36, 0.9) 0%, rgba(4, 9, 22, 0.97) 100%) !important;
+  border-top: 1px solid rgba(147, 197, 253, 0.28) !important;
+  box-shadow: 0 -12px 32px rgba(2, 6, 20, 0.65);
+}
+
+.mobile-bottom-nav[data-chapter-theme="moonlit-shoreline"] .mobile-bottom-nav-item.active,
+[data-chapter-theme="moonlit-shoreline"] .mobile-bottom-nav-item.active {
+  color: #fde68a !important;
+}
+
+.mobile-bottom-nav[data-chapter-theme="moonlit-shoreline"] .mobile-bottom-nav-item.active .mobile-bottom-nav-icon,
+[data-chapter-theme="moonlit-shoreline"] .mobile-bottom-nav-item.active .mobile-bottom-nav-icon {
+  color: #7dd3fc;
+}
+
+.mobile-bottom-nav[data-chapter-theme="moonlit-shoreline"] .mobile-bottom-nav-badge,
+[data-chapter-theme="moonlit-shoreline"] .mobile-bottom-nav-badge {
+  background: #fde68a;
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.9);
+}
+
+
 
 
 

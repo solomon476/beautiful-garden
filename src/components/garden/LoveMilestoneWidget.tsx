@@ -17,6 +17,7 @@ import {
   type UpcomingCelebration,
 } from '../../services/celebrationService';
 import type { HangoutEntry } from '../../types/garden';
+import type { ChapterAccentTheme } from '../../data/chapters';
 import { soundEngine } from '../../utils/audio';
 import {
   parseHangoutDate,
@@ -30,9 +31,14 @@ export { parseHangoutDate };
 
 interface LoveMilestoneWidgetProps {
   onSelectTab: (tab: any) => void;
+  accentTheme?: ChapterAccentTheme;
 }
 
-export const LoveMilestoneWidget: React.FC<LoveMilestoneWidgetProps> = ({ onSelectTab }) => {
+export const LoveMilestoneWidget: React.FC<LoveMilestoneWidgetProps> = ({
+  onSelectTab,
+  accentTheme = 'rose',
+}) => {
+  const isMoonlit = accentTheme === 'moonlit-shoreline';
   // Hangout countdown state
   const [hangouts, setHangouts] = useState<HangoutEntry[]>([]);
   const [now, setNow] = useState<Date>(new Date());
@@ -286,7 +292,7 @@ export const LoveMilestoneWidget: React.FC<LoveMilestoneWidgetProps> = ({ onSele
   return (
     <div className={styles.widgetContainer}>
       {/* CELEBRATIONS & SPECIAL OCCASIONS COUNTDOWN CARD */}
-      <div className={styles.countdownCard}>
+      <div className={`${styles.countdownCard} ${isMoonlit ? styles.countdownMoonlit : ''}`}>
         <div className={styles.countdownGlow} />
 
         {/* 1. Card Top Bar with Title, Mode Switcher & Date Badge */}

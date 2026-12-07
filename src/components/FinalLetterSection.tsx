@@ -116,6 +116,7 @@ export const FinalLetterSection: React.FC<FinalLetterSectionProps> = ({
   const [showInstallHint, setShowInstallHint] = useState<boolean>(false);
 
   const isOpen = Boolean(openedByChapter[chapter.id]);
+  const isMoonlit = chapter.accentTheme === 'moonlit-shoreline';
   const { letter } = chapter;
 
   useEffect(() => {
@@ -128,7 +129,9 @@ export const FinalLetterSection: React.FC<FinalLetterSectionProps> = ({
       particleCount: 55,
       spread: 65,
       origin: { y: 0.7 },
-      colors: ['#fda4af', '#f472b6', '#ffffff', '#fde047'],
+      colors: isMoonlit
+        ? ['#7dd3fc', '#fde68a', '#ffffff', '#38bdf8']
+        : ['#fda4af', '#f472b6', '#ffffff', '#fde047'],
     });
     setOpenedByChapter((prev) => ({ ...prev, [chapter.id]: true }));
   };
@@ -141,7 +144,10 @@ export const FinalLetterSection: React.FC<FinalLetterSectionProps> = ({
   };
 
   return (
-    <section id="letter" className={styles.section}>
+    <section
+      id="letter"
+      className={`${styles.section} ${isMoonlit ? styles.sectionMoonlit : ''}`}
+    >
       {/* Section Header */}
       <div className={styles.header}>
         <div className={styles.topBadge}>

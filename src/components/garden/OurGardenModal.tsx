@@ -15,7 +15,9 @@ import {
   Globe,
   Flower2,
   ArrowLeft,
+  Moon,
 } from 'lucide-react';
+import type { ChapterAccentTheme } from '../../data/chapters';
 import { authService, memoryArchiveService } from '../../services/gardenService';
 import type { UserProfile } from '../../types/garden';
 import type { PrivacyTestResult } from '../../utils/privacyTests';
@@ -44,6 +46,7 @@ interface OurGardenModalProps {
   initialTab?: TabKey;
   activeChapterId?: string;
   activeChapterLabel?: string;
+  accentTheme?: ChapterAccentTheme;
 }
 
 type TabKey =
@@ -83,7 +86,9 @@ export const OurGardenModal: React.FC<OurGardenModalProps> = ({
   initialTab = 'garden',
   activeChapterId = 'birthday-2026',
   activeChapterLabel = 'Ch.1',
+  accentTheme = 'rose',
 }) => {
+  const isMoonlit = accentTheme === 'moonlit-shoreline';
   const [activeTab, setActiveTab] = useState<TabKey>(initialTab);
   const [currentUser, setCurrentUser] = useState<UserProfile>(authService.getCurrentUser());
   const [auditResults, setAuditResults] = useState<PrivacyTestResult[] | null>(null);
@@ -261,16 +266,18 @@ export const OurGardenModal: React.FC<OurGardenModalProps> = ({
 
   return (
     <div
+      data-chapter-theme={accentTheme}
       className="fixed inset-0 z-modal flex flex-col bg-garden-canvas animate-fade-in overflow-hidden font-body"
-      style={{ zIndex: 1000, backgroundColor: '#070311' }}
+      style={{ zIndex: 1000, backgroundColor: isMoonlit ? '#040918' : '#090514' }}
     >
       <div
         className="relative w-full h-full flex flex-col min-h-0 overflow-hidden bg-garden-canvas"
         style={{
           minHeight: 0,
-          backgroundColor: '#0c031a',
-          background:
-            'radial-gradient(circle at 50% 10%, rgba(217, 70, 239, 0.22) 0%, transparent 50%), radial-gradient(circle at 12% 85%, rgba(168, 85, 247, 0.18) 0%, transparent 50%), radial-gradient(circle at 88% 85%, rgba(244, 114, 182, 0.16) 0%, transparent 45%), linear-gradient(180deg, #18082e 0%, #0c031a 100%)',
+          backgroundColor: isMoonlit ? '#050b1e' : '#0b0518',
+          background: isMoonlit
+            ? 'radial-gradient(circle at 50% 8%, rgba(56, 189, 248, 0.16) 0%, transparent 48%), radial-gradient(circle at 12% 84%, rgba(245, 158, 11, 0.12) 0%, transparent 48%), linear-gradient(180deg, #071026 0%, #040917 100%)'
+            : 'radial-gradient(circle at 50% 10%, rgba(236, 72, 153, 0.14) 0%, transparent 48%), radial-gradient(circle at 12% 85%, rgba(168, 85, 247, 0.12) 0%, transparent 50%), linear-gradient(180deg, #130824 0%, #090414 100%)',
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -278,43 +285,65 @@ export const OurGardenModal: React.FC<OurGardenModalProps> = ({
         <div className="garden-glow-orb-top" />
         <div className="garden-glow-orb-bottom" />
 
-        {/* Top Header — Uncramped, Mobile-Optimized with Photos of Both & Notifications */}
+        {/* Top Header — Refined Obsidian Glass */}
         <header
-          className="relative z-40 px-3 sm:px-8 py-2.5 sm:py-3.5 border-b border-purple-400/15 flex items-center justify-between gap-2 sm:gap-4 bg-garden-header backdrop-blur-xl shrink-0"
-          style={{ backgroundColor: 'rgba(13, 8, 30, 0.98)' }}
+          className={`relative z-40 px-3 sm:px-8 py-2.5 sm:py-3.5 border-b flex items-center justify-between gap-2 sm:gap-4 backdrop-blur-xl shrink-0 ${
+            isMoonlit ? 'border-sky-400/20' : 'border-purple-400/15'
+          }`}
+          style={{
+            backgroundColor: isMoonlit ? 'rgba(6, 12, 30, 0.94)' : 'rgba(11, 6, 24, 0.94)',
+          }}
         >
-          {/* Logo & Brand Title — Calligraphy Script Matching Sanctuary Mockup (Click to return Home) */}
+          {/* Logo & Brand Title */}
           <button
             type="button"
             onClick={handleGoHome}
             className="flex items-center gap-2 sm:gap-3 min-w-0 text-left bg-transparent border-0 p-0 cursor-pointer group transition-transform active:scale-95"
             title="Return to Home page"
           >
-            <div className="hidden sm:flex w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-tr from-pink-500 via-rose-500 to-purple-600 items-center justify-center text-white shadow-md shadow-pink-500/25 shrink-0 border border-white/20 group-hover:scale-105 transition-transform">
-              <Flower2 className="w-4 h-4 sm:w-5 sm:h-5 fill-white text-white" />
+            <div
+              className={`hidden sm:flex w-9 h-9 sm:w-10 sm:h-10 rounded-2xl items-center justify-center text-white shadow-md shrink-0 border border-white/20 group-hover:scale-105 transition-transform ${
+                isMoonlit
+                  ? 'bg-gradient-to-tr from-sky-600 via-indigo-600 to-amber-400 shadow-sky-500/25'
+                  : 'bg-gradient-to-tr from-pink-500 via-rose-500 to-purple-600 shadow-pink-500/25'
+              }`}
+            >
+              {isMoonlit ? (
+                <Moon className="w-4 h-4 sm:w-5 sm:h-5 fill-white text-white" />
+              ) : (
+                <Flower2 className="w-4 h-4 sm:w-5 sm:h-5 fill-white text-white" />
+              )}
             </div>
             <div className="min-w-0">
-              <h2 className="text-xl sm:text-2xl md:text-3xl text-white font-script tracking-wide flex items-center gap-1.5 truncate drop-shadow-[0_2px_10px_rgba(236,72,153,0.5)] group-hover:text-pink-100 transition-colors">
+              <h2 className="text-xl sm:text-2xl md:text-3xl text-white font-script tracking-wide flex items-center gap-1.5 truncate drop-shadow-[0_2px_10px_rgba(236,72,153,0.4)] group-hover:text-pink-100 transition-colors">
                 <span>Perfect Time</span>
-                <span className="text-pink-300 font-sans text-sm sm:text-base font-light">♡</span>
+                <span className={`font-sans text-sm sm:text-base font-light ${isMoonlit ? 'text-amber-300' : 'text-pink-300'}`}>
+                  {isMoonlit ? '🌙' : '♡'}
+                </span>
               </h2>
-              <p className="text-[11px] sm:text-xs text-pink-200/90 font-serif italic tracking-wide leading-none pt-0.5">
-                Together... always
+              <p className={`text-[11px] sm:text-xs font-serif italic tracking-wide leading-none pt-0.5 ${
+                isMoonlit ? 'text-sky-200/90' : 'text-pink-200/90'
+              }`}>
+                {isMoonlit ? 'Chapter 2 • Moonlit Shoreline' : 'Together... always'}
               </p>
             </div>
           </button>
 
-          {/* Right Header Area: Balanced Notification Bell & Partner Avatar */}
+          {/* Right Header Area */}
           <div
             className="flex items-center gap-2.5 sm:gap-3.5 shrink-0 pr-1"
             style={{ display: 'flex', alignItems: 'center', alignSelf: 'center' }}
           >
-            {/* Quick Add Studio Launcher Button (Shown on Sanctuary Dashboard) */}
+            {/* Quick Add Studio Launcher Button */}
             {activeTab === 'garden' && (
               <button
                 onClick={() => handleOpenQuickAdd('photo')}
                 className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-white font-semibold text-xs shadow-md hover:scale-105 active:scale-95 transition-all border border-white/20 shrink-0"
-                style={{ background: 'linear-gradient(90deg, #ec4899, #9333ea)' }}
+                style={{
+                  background: isMoonlit
+                    ? 'linear-gradient(90deg, #0284c7, #d97706)'
+                    : 'linear-gradient(90deg, #ec4899, #9333ea)',
+                }}
                 aria-label="Add to Our Garden"
                 title="Add photos, suggest a date, upload audio/book, write letter"
               >
@@ -329,14 +358,16 @@ export const OurGardenModal: React.FC<OurGardenModalProps> = ({
               onSelectTab={(tab) => handleSelectTab(tab)}
             />
 
-            {/* Partner Avatar (Displays her photo for Solomon, his photo for Noella) */}
+            {/* Partner Avatar */}
             <UserSwitcher currentUser={currentUser} compact={true} />
           </div>
         </header>
 
         {/* Feature Tab Navigation Bar — Desktop / Tablet Bar */}
         <nav
-          className="relative z-10 px-3 sm:px-8 py-2 sm:py-2.5 border-b border-purple-400/10 bg-[#090514]/80 hidden sm:flex items-center gap-1.5 sm:gap-2 overflow-x-auto scrollbar-none shrink-0"
+          className={`relative z-10 px-3 sm:px-8 py-2 sm:py-2.5 border-b hidden sm:flex items-center gap-1.5 sm:gap-2 overflow-x-auto scrollbar-none shrink-0 ${
+            isMoonlit ? 'border-sky-400/15 bg-[#050b1e]/85' : 'border-purple-400/10 bg-[#090514]/80'
+          }`}
           style={{ WebkitOverflowScrolling: 'touch' }}
           aria-label="Garden feature sections"
         >
@@ -353,7 +384,17 @@ export const OurGardenModal: React.FC<OurGardenModalProps> = ({
                 }`}
                 aria-current={isActive ? 'page' : undefined}
               >
-                <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-pink-300' : 'text-purple-300/70'}`} />
+                <Icon
+                  className={`w-3.5 h-3.5 ${
+                    isActive
+                      ? isMoonlit
+                        ? 'text-amber-300'
+                        : 'text-pink-300'
+                      : isMoonlit
+                      ? 'text-sky-200/70'
+                      : 'text-purple-300/70'
+                  }`}
+                />
                 <span>{tab.label}</span>
               </button>
             );
@@ -398,6 +439,7 @@ export const OurGardenModal: React.FC<OurGardenModalProps> = ({
                 onSelectTab={(tab: TabKey) => handleSelectTab(tab)}
                 currentUser={currentUser}
                 onOpenAddStudio={handleOpenQuickAdd}
+                accentTheme={accentTheme}
               />
             )}
 
@@ -501,6 +543,7 @@ export const OurGardenModal: React.FC<OurGardenModalProps> = ({
         <MobileBottomNav
           currentView={activeTab}
           isGardenOpen={true}
+          accentTheme={accentTheme}
           onNavigate={(target) => {
             if (target === 'home') {
               handleGoHome();

@@ -965,3 +965,97 @@
   color: rgba(251, 207, 232, 0.9);
   text-align: center;
 }
+
+/* ==========================================================================
+   Path B Full Renovation: Sleeker Obsidian Glass (Ch.1) & Moonlit Indigo (Ch.2)
+   ========================================================================== */
+.heroBanner {
+  border-color: rgba(244, 114, 182, 0.24);
+  background:
+    linear-gradient(120deg, rgba(10, 6, 22, 0.92) 0%, rgba(22, 10, 42, 0.76) 55%, rgba(12, 6, 26, 0.9) 100%),
+    url('/assets/garden/hero_bench.jpg') center / cover no-repeat;
+}
+
+.mobileArtCard,
+.mobileFeaturedBanner,
+.mobileTrioCard {
+  background: rgba(12, 7, 26, 0.92);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.mobileCardScrim {
+  background: linear-gradient(
+    165deg,
+    rgba(14, 8, 30, 0.45) 0%,
+    rgba(10, 5, 22, 0.84) 50%,
+    rgba(7, 4, 16, 0.96) 100%
+  );
+}
+
+.heroBannerMoonlit {
+  border-color: rgba(147, 197, 253, 0.34);
+  background:
+    linear-gradient(120deg, rgba(6, 12, 30, 0.88) 0%, rgba(12, 24, 58, 0.72) 55%, rgba(5, 10, 26, 0.9) 100%),
+    url('/assets/shoreline/moonlit_bay_backdrop.jpg') center / cover no-repeat;
+  box-shadow: 0 18px 48px rgba(2, 6, 20, 0.65);
+}
+
+.heroBannerMoonlit .heroAmbientGlow {
+  background:
+    radial-gradient(circle at 18% 45%, rgba(56, 189, 248, 0.22) 0%, transparent 55%),
+    radial-gradient(circle at 82% 50%, rgba(245, 158, 11, 0.18) 0%, transparent 60%);
+}
+
+.heroBannerMoonlit .heroTag {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(125, 211, 252, 0.42);
+  color: #fde68a;
+}
+
+.heroBannerMoonlit .heroTitleHeart {
+  color: #fde68a;
+  filter: drop-shadow(0 0 12px rgba(251, 191, 36, 0.75));
+}
+
+.heroBannerMoonlit .quoteMark,
+.heroBannerMoonlit .quoteHeart {
+  color: #fde68a;
+}
+
+.mobileHeroMoonlit {
+  border-color: rgba(147, 197, 253, 0.36);
+  background-image: url('/assets/shoreline/moonlit_bay_backdrop.jpg');
+  box-shadow:
+    0 16px 38px rgba(2, 6, 20, 0.68),
+    0 0 28px rgba(56, 189, 248, 0.18);
+}
+
+.moonlitMode .mobileArtCard,
+.moonlitMode .mobileFeaturedBanner,
+.moonlitMode .mobileTrioCard,
+.moonlitMode .moodCard {
+  background: rgba(8, 15, 36, 0.92);
+  border-color: rgba(147, 197, 253, 0.24);
+}
+
+.moonlitMode .mobileCardScrim,
+.moonlitMode .mobileTrioScrim {
+  background: linear-gradient(
+    165deg,
+    rgba(8, 16, 40, 0.5) 0%,
+    rgba(6, 12, 30, 0.85) 52%,
+    rgba(4, 8, 22, 0.96) 100%
+  );
+}
+
+.moonlitMode .footerQuoteLineLeft {
+  background: linear-gradient(90deg, transparent, rgba(125, 211, 252, 0.5));
+}
+
+.moonlitMode .footerQuoteLineRight {
+  background: linear-gradient(90deg, rgba(125, 211, 252, 0.5), transparent);
+}
+
+.moonlitMode .footerQuoteText {
+  color: rgba(186, 230, 253, 0.92);
+}

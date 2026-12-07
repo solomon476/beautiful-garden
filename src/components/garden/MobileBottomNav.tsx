@@ -9,12 +9,14 @@ import {
 import { soundEngine } from '../../utils/audio';
 import { notificationService } from '../../services/notificationService';
 import { authService } from '../../services/gardenService';
+import type { ChapterAccentTheme } from '../../data/chapters';
 
 interface MobileBottomNavProps {
   currentView: 'home' | 'garden' | 'music' | 'archive' | 'more' | string;
   onNavigate: (target: 'home' | 'garden' | 'music' | 'archive' | 'more' | string) => void;
   isGardenOpen: boolean;
   unreadCount?: number;
+  accentTheme?: ChapterAccentTheme;
 }
 
 export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
@@ -22,6 +24,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   onNavigate,
   isGardenOpen,
   unreadCount: controlledUnreadCount,
+  accentTheme = 'rose',
 }) => {
   const [liveUnreadCount, setLiveUnreadCount] = useState<number>(() =>
     notificationService.getUnreadCount(authService.getCurrentUser().id)
@@ -91,6 +94,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
   return (
     <nav
+      data-chapter-theme={accentTheme}
       className="mobile-bottom-nav sm:hidden"
       style={{ zIndex: 3000 }}
       aria-label="Mobile Bottom Navigation"

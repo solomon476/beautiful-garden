@@ -225,9 +225,11 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({
     return Math.abs(hash % 8) + 1;
   };
 
+  const isMoonlit = chapter.accentTheme === 'moonlit-shoreline';
+
   return (
     <section id="memories" className="relative py-12 px-3 sm:px-4 z-10 max-w-5xl mx-auto">
-      {/* Top Banner Button — Matching Mockup Reference */}
+      {/* Top Banner Button */}
       <div
         onClick={() => {
           soundEngine.playSparkle();
@@ -241,11 +243,13 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({
         </div>
         <div className="min-w-0 text-left">
           <h3 className="font-bold text-base text-white tracking-wide leading-tight flex items-center gap-1.5">
-            <span>Pin a Photo or Video to Our Album</span>
-            <span className="text-pink-300">📸 🎬</span>
+            <span>{isMoonlit ? 'Add Today’s Link-Up Photo or Video' : 'Pin a Photo or Video to Our Album'}</span>
+            <span className={isMoonlit ? 'text-amber-200' : 'text-pink-300'}>📸 🎬</span>
           </h3>
-          <p className="text-xs text-pink-200/90 font-serif italic mt-0.5 leading-tight">
-            Capture moments & video clips, share thoughts ♡
+          <p className={`text-xs font-serif italic mt-0.5 leading-tight ${isMoonlit ? 'text-sky-100/90' : 'text-pink-200/90'}`}>
+            {isMoonlit
+              ? 'Drops straight into your Shoreline Gallery above ✨'
+              : 'Capture moments & video clips, share thoughts ♡'}
           </p>
         </div>
       </div>
@@ -253,7 +257,13 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({
       {/* Chapter Spotlight Kicker when section meta or event filtering is active */}
       {chapter.memoriesSpotlight.sectionKicker && (
         <div className="text-center mt-5 mb-2">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-pink-500/15 border border-pink-400/30 text-[11px] font-semibold uppercase tracking-wider text-pink-200">
+          <div
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[11px] font-semibold uppercase tracking-wider ${
+              isMoonlit
+                ? 'bg-sky-500/15 border-sky-300/35 text-sky-200'
+                : 'bg-pink-500/15 border-pink-400/30 text-pink-200'
+            }`}
+          >
             <span>📸 {chapter.memoriesSpotlight.sectionKicker}</span>
             {isEventSpotlightActive && spotlight.remaining.length > 0 && (
               <span className="text-amber-200/90">• {spotlight.featured.length} spotlighted</span>
@@ -447,8 +457,8 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({
                   </div>
                 </div>
 
-                {/* Subtle corner blossom decoration */}
-                <span className="cherry-blossom-corner">🌸</span>
+                {/* Subtle corner emblem decoration */}
+                <span className="cherry-blossom-corner">{isMoonlit ? '🌙' : '🌸'}</span>
               </div>
             );
           })}
@@ -541,14 +551,18 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({
                       e.stopPropagation();
                       handleOpenPhoto(index);
                     }}
-                    className="px-3.5 py-1.5 rounded-xl bg-pink-500 hover:bg-pink-600 text-white font-medium flex items-center gap-1.5 shadow-md active:scale-95 transition-all"
+                    className={`px-3.5 py-1.5 rounded-xl text-white font-medium flex items-center gap-1.5 shadow-md active:scale-95 transition-all ${
+                      isMoonlit
+                        ? 'bg-sky-600 hover:bg-sky-500'
+                        : 'bg-pink-500 hover:bg-pink-600'
+                    }`}
                   >
                     <ZoomIn className="w-3.5 h-3.5" />
                     <span>View Fullscreen</span>
                   </button>
                 </div>
 
-                <span className="cherry-blossom-corner">🌸</span>
+                <span className="cherry-blossom-corner">{isMoonlit ? '🌙' : '🌸'}</span>
               </div>
             );
           })}

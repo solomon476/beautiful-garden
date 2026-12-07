@@ -26,7 +26,12 @@ export const TimingSection: React.FC<TimingSectionProps> = ({
   };
 
   return (
-    <section id="timing" className={styles.section}>
+    <section
+      id="timing"
+      className={`${styles.section} ${
+        chapter.accentTheme === 'moonlit-shoreline' ? styles.sectionMoonlit : ''
+      }`}
+    >
       {/* Section Header */}
       <div className={styles.sectionHeader}>
         <div className={styles.topBadge}>

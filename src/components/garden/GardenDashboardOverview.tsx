@@ -19,19 +19,23 @@ import type { UserProfile } from '../../types/garden';
 import { UserSwitcher } from './UserSwitcher';
 import type { QuickAddType } from './QuickAddStudioModal';
 import { LoveMilestoneWidget } from './LoveMilestoneWidget';
+import type { ChapterAccentTheme } from '../../data/chapters';
 import styles from './GardenDashboardOverview.module.css';
 
 interface GardenDashboardOverviewProps {
   onSelectTab: (tab: any) => void;
   currentUser: UserProfile;
   onOpenAddStudio?: (type: QuickAddType) => void;
+  accentTheme?: ChapterAccentTheme;
 }
 
 export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = ({
   onSelectTab,
   currentUser,
   onOpenAddStudio,
+  accentTheme = 'rose',
 }) => {
+  const isMoonlit = accentTheme === 'moonlit-shoreline';
   const [selectedMoodMessage, setSelectedMoodMessage] = useState<string | null>(null);
 
   const handleQuickMood = async (moodKey: string, emoji: string, label: string) => {
@@ -238,27 +242,36 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
   ];
 
   return (
-    <div className="space-y-5 sm:space-y-8 animate-fade-in pb-12 w-full max-w-7xl mx-auto">
+    <div
+      data-chapter-theme={accentTheme}
+      className={`space-y-5 sm:space-y-8 animate-fade-in pb-12 w-full max-w-7xl mx-auto ${
+        isMoonlit ? styles.moonlitMode : ''
+      }`}
+    >
       {/* ============================================================== */}
-      {/* MOBILE EXPERIENCE (Lush Botanical Art Sanctuary)                */}
+      {/* MOBILE EXPERIENCE (Refined Dark-Glass Sanctuary)               */}
       {/* ============================================================== */}
       <div className={`block sm:hidden ${styles.mobileWrap}`}>
-        {/* 1. Mobile Hero Rose Card */}
-        <div className={styles.mobileHeroRose} />
+        {/* 1. Mobile Hero Banner (Rose Garden for Ch.1, Moonlit Cove for Ch.2) */}
+        <div
+          className={`${styles.mobileHeroRose} ${isMoonlit ? styles.mobileHeroMoonlit : ''}`}
+        />
 
         {/* 2. Mobile Section Heading */}
         <div className={styles.mobileHeadingRow}>
           <h2 className={styles.mobileHeadingTitle}>
-            <span>🌸</span>
-            <span>Our Garden</span>
+            <span>{isMoonlit ? '🌙' : '🌸'}</span>
+            <span>{isMoonlit ? 'Moonlit Hub' : 'Our Garden'}</span>
           </h2>
           <p className={styles.mobileHeadingSub}>
-            A calm corner for everything we love and share.
+            {isMoonlit
+              ? 'Everything we share across this moonlit shoreline chapter.'
+              : 'A calm corner for everything we love and share.'}
           </p>
         </div>
 
         {/* 2.5 Love Milestone & Next Date Countdown Widget */}
-        <LoveMilestoneWidget onSelectTab={onSelectTab} />
+        <LoveMilestoneWidget onSelectTab={onSelectTab} accentTheme={accentTheme} />
 
         {/* 3. Spacious Two-Column Botanical Feature Grid */}
         <div className={styles.mobilePrimaryGrid}>
@@ -386,23 +399,25 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
         {/* ============================================================== */}
         {/* 1. HERO GARDEN SHOWCASE                                        */}
         {/* ============================================================== */}
-        <section className={styles.heroBanner}>
+        <section className={`${styles.heroBanner} ${isMoonlit ? styles.heroBannerMoonlit : ''}`}>
           <div className={styles.heroAmbientGlow} />
 
           {/* Left Column: Title & Subtitle */}
           <div className={styles.heroLeft}>
             <div className={styles.heroTag}>
               <Sparkles className={styles.heroTagIcon} />
-              <span>A Private Garden for Us ♡</span>
+              <span>{isMoonlit ? 'Chapter 2 • Moonlit Shoreline' : 'A Private Garden for Us ♡'}</span>
             </div>
 
             <h1 className={styles.heroTitle}>
-              <span>Our Garden</span>
-              <span className={styles.heroTitleHeart}>♡</span>
+              <span>{isMoonlit ? 'Moonlit Hub' : 'Our Garden'}</span>
+              <span className={styles.heroTitleHeart}>{isMoonlit ? '🌙' : '♡'}</span>
             </h1>
 
             <p className={styles.heroSubtitle}>
-              A little corner for our thoughts, dreams and everything that matters... ♡
+              {isMoonlit
+                ? 'Bottle notes, both sides of our day, shared tracks & snapshots in one calm corner.'
+                : 'A little corner for our thoughts, dreams and everything that matters... ♡'}
             </p>
           </div>
 
@@ -410,18 +425,20 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
           <div className={styles.heroQuoteCard}>
             <span className={styles.quoteMark}>“</span>
             <p className={styles.quoteText}>
-              A beautiful moment... shared forever.
+              {isMoonlit
+                ? 'Some moments are forever... like this moonlit shoreline.'
+                : 'A beautiful moment... shared forever.'}
             </p>
             <div className={styles.quoteFooter}>
-              <span className={styles.quoteHeart}>♡</span>
+              <span className={styles.quoteHeart}>{isMoonlit ? '🌙' : '♡'}</span>
               <span>Perfect Time</span>
-              <span className={styles.quoteHeart}>♡</span>
+              <span className={styles.quoteHeart}>{isMoonlit ? '🌙' : '♡'}</span>
             </div>
           </div>
         </section>
 
         {/* 1.5 Love Milestone & Next Date Countdown Widget */}
-        <LoveMilestoneWidget onSelectTab={onSelectTab} />
+        <LoveMilestoneWidget onSelectTab={onSelectTab} accentTheme={accentTheme} />
 
       {/* ============================================================== */}
       {/* 2. EIGHT MAIN KEEPSAKE FEATURE CARDS (4x2 Balanced Grid)       */}

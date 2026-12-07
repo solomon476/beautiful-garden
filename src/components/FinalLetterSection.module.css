@@ -558,3 +558,109 @@
   line-height: 1.55;
 }
 
+/* Chapter 2 Moonlit Shoreline Sealed Letter Palette */
+.sectionMoonlit .topBadge {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(147, 197, 253, 0.38);
+  color: #fde68a;
+}
+
+.sectionMoonlit .envelopeStage {
+  background: linear-gradient(160deg, rgba(10, 20, 48, 0.84) 0%, rgba(5, 11, 28, 0.94) 100%);
+  border-color: rgba(147, 197, 253, 0.32);
+  box-shadow:
+    0 28px 65px rgba(2, 6, 20, 0.72),
+    0 0 42px rgba(56, 189, 248, 0.14);
+}
+
+.sectionMoonlit .envelopeBody {
+  background: linear-gradient(155deg, #0d1d42 0%, #091330 58%, #060d24 100%);
+  border-color: rgba(253, 230, 138, 0.34);
+}
+
+.sectionMoonlit .envelopeTopFlap {
+  background: linear-gradient(180deg, rgba(14, 116, 144, 0.38) 0%, rgba(10, 20, 48, 0.35) 100%);
+}
+
+.sectionMoonlit .candleHalo {
+  background: radial-gradient(
+    circle,
+    rgba(56, 189, 248, 0.24) 0%,
+    rgba(251, 191, 36, 0.14) 48%,
+    transparent 74%
+  );
+}
+
+.sectionMoonlit .parchmentCard {
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 31px,
+      rgba(125, 211, 252, 0.06) 31px,
+      rgba(125, 211, 252, 0.06) 32px
+    ),
+    linear-gradient(172deg, #0c1836 0%, #09122b 55%, #060d21 100%);
+  color: #e2e8f0;
+  border-color: rgba(253, 230, 138, 0.38);
+  box-shadow:
+    0 24px 60px rgba(2, 6, 20, 0.78),
+    inset 0 0 50px rgba(56, 189, 248, 0.1);
+}
+
+.sectionMoonlit .parchmentCard::before {
+  border-color: rgba(253, 230, 138, 0.28);
+}
+
+.sectionMoonlit .parchmentCard::after {
+  border-color: rgba(125, 211, 252, 0.18);
+}
+
+.sectionMoonlit .letterTopCrest {
+  border-bottom-color: rgba(253, 230, 138, 0.22);
+}
+
+.sectionMoonlit .letterCrestKicker {
+  color: #fde68a;
+}
+
+.sectionMoonlit .letterSalutation {
+  color: #fef3c7;
+}
+
+.sectionMoonlit .letterBody {
+  color: #f1f5f9;
+}
+
+.sectionMoonlit .letterParaFirst::first-letter {
+  color: #fde68a;
+}
+
+.sectionMoonlit .signatureFooter {
+  border-top-color: rgba(147, 197, 253, 0.25);
+}
+
+.sectionMoonlit .closingLine {
+  color: #cbd5e1;
+}
+
+.sectionMoonlit .signatureLine {
+  color: #fde68a;
+}
+
+.sectionMoonlit .keepsakeSealBadge {
+  border-color: rgba(253, 230, 138, 0.55);
+  color: #fde68a;
+  background: radial-gradient(circle, rgba(245, 158, 11, 0.22), rgba(56, 189, 248, 0.12));
+}
+
+.sectionMoonlit .postScript {
+  color: #bae6fd;
+  border-top-color: rgba(147, 197, 253, 0.28);
+}
+
+.sectionMoonlit .primaryActionBtn {
+  background: linear-gradient(90deg, #0284c7, #d97706);
+  box-shadow: 0 10px 26px rgba(56, 189, 248, 0.28);
+}
+

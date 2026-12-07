@@ -1,23 +1,26 @@
 import React, { useState, useEffect } from 'react';
-import { Volume2, VolumeX, Heart, Disc3, Sparkles } from 'lucide-react';
+import { Volume2, VolumeX, Heart, Disc3, Sparkles, Moon } from 'lucide-react';
 import {
   soundEngine,
   type AmbientTrackId,
 } from '../utils/audio';
 import { notificationService } from '../services/notificationService';
 import { authService } from '../services/gardenService';
+import type { ChapterAccentTheme } from '../data/chapters';
 import styles from './GardenHeader.module.css';
 
 interface GardenHeaderProps {
   onScrollTo: (sectionId: string) => void;
   activeSection: string;
   onOpenOurGarden: () => void;
+  accentTheme?: ChapterAccentTheme;
 }
 
 export const GardenHeader: React.FC<GardenHeaderProps> = ({
   onScrollTo,
   activeSection,
   onOpenOurGarden,
+  accentTheme = 'rose',
 }) => {
   const [isPlaying, setIsPlaying] = useState<boolean>(soundEngine.getIsPlaying());
   const [track, setTrack] = useState<AmbientTrackId>(soundEngine.getCurrentTrack());
@@ -79,16 +82,27 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({
 
   const trackMeta = soundEngine.getTrackMeta(track);
 
-  const navItems = [
-    { id: 'timing', label: 'Timing' },
-    { id: 'memories', label: 'Memories' },
-    { id: 'notes', label: 'Petal Notes' },
-    { id: 'surprise', label: 'VIP Pass' },
-    { id: 'letter', label: 'Keepsake' },
-  ];
+  const isMoonlit = accentTheme === 'moonlit-shoreline';
+
+  const navItems = isMoonlit
+    ? [
+        { id: 'timing', label: 'Cove' },
+        { id: 'memories', label: 'Gallery' },
+        { id: 'shoreline-bottle', label: 'Bottle' },
+        { id: 'notes', label: 'Flip Cards' },
+        { id: 'surprise', label: 'Passes' },
+        { id: 'letter', label: 'Letter' },
+      ]
+    : [
+        { id: 'timing', label: 'Timing' },
+        { id: 'memories', label: 'Memories' },
+        { id: 'notes', label: 'Petal Notes' },
+        { id: 'surprise', label: 'VIP Pass' },
+        { id: 'letter', label: 'Keepsake' },
+      ];
 
   return (
-    <header className={styles.headerWrapper}>
+    <header className={`${styles.headerWrapper} ${isMoonlit ? styles.headerMoonlit : ''}`}>
       <div className={styles.headerPill}>
         {/* Brand / Title */}
         <button
@@ -98,11 +112,17 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({
           aria-label="Return to top"
         >
           <div className={styles.brandIcon}>
-            <Heart className="w-4 h-4 fill-white" />
+            {isMoonlit ? (
+              <Moon className="w-4 h-4 fill-white" />
+            ) : (
+              <Heart className="w-4 h-4 fill-white" />
+            )}
           </div>
           <span className={styles.brandTitle}>
             <span className={styles.brandTitleText}>Perfect Time</span>
-            <span className={styles.brandTulip} aria-hidden="true">🌷</span>
+            <span className={styles.brandTulip} aria-hidden="true">
+              {isMoonlit ? '🌙' : '🌷'}
+            </span>
           </span>
         </button>
 
@@ -128,8 +148,8 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({
             onClick={onOpenOurGarden}
             className={styles.gardenDesktopBtn}
           >
-            <Sparkles className="w-3 h-3 text-pink-300 shrink-0" />
-            <span>Our Garden 🌿</span>
+            <Sparkles className={`w-3 h-3 shrink-0 ${isMoonlit ? 'text-amber-200' : 'text-pink-300'}`} />
+            <span>{isMoonlit ? 'Shoreline Hub 🌙' : 'Our Garden 🌿'}</span>
             {unreadCount > 0 && <span className={styles.unreadDot} />}
           </button>
         </nav>
@@ -142,7 +162,7 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({
             className={`mobile-garden-btn ${styles.gardenMobileBtn}`}
             aria-label="Open Our Garden"
           >
-            <Sparkles className="w-3 h-3 text-pink-300 shrink-0" />
+            <Sparkles className={`w-3 h-3 shrink-0 ${isMoonlit ? 'text-amber-200' : 'text-pink-300'}`} />
             <span>Garden</span>
             {unreadCount > 0 && <span className={styles.unreadDot} />}
           </button>

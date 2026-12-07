@@ -198,7 +198,16 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     const handleScroll = () => {
-      const sections = ['welcome', 'timing', 'memories', 'notes', 'surprise', 'letter'];
+      const sections = [
+        'welcome',
+        'timing',
+        'memories',
+        'shoreline-bottle',
+        'shoreline-audio',
+        'notes',
+        'surprise',
+        'letter',
+      ];
       const scrollPos = window.scrollY + 200;
 
       for (const s of sections) {
@@ -236,6 +245,7 @@ export const App: React.FC = () => {
           },
         }
       : rawActiveChapter;
+  const activeTheme = activeChapter.accentTheme ?? 'rose';
 
   // Trigger chapter soundtrack change synchronously inside the tap gesture so mobile browsers
   // allow immediate track switching, while useEffect below handles initial mount & cloud sync.
@@ -257,10 +267,13 @@ export const App: React.FC = () => {
   }, [activeChapterId, activeCustomMusicUrl, activeRecommendedTrack]);
 
   return (
-    <div className="relative min-h-screen text-slate-100 flex flex-col selection:bg-pink-500/30 selection:text-pink-100">
+    <div
+      data-chapter-theme={activeTheme}
+      className="relative min-h-screen text-slate-100 flex flex-col selection:bg-pink-500/30 selection:text-pink-100"
+    >
       {/* Visual Ambiance: Background + Particles */}
       <ParticleBackdrop
-        theme={activeChapter.accentTheme ?? 'rose'}
+        theme={activeTheme}
         isDec12={activeChapter.id === 'birthday-2026' && isDecember12Date(referenceDate)}
       />
 
@@ -268,6 +281,7 @@ export const App: React.FC = () => {
       <GardenHeader
         onScrollTo={scrollToSection}
         activeSection={activeSection}
+        accentTheme={activeTheme}
         onOpenOurGarden={() => {
           setGardenInitialTab('garden');
           setIsOurGardenOpen(true);
@@ -301,6 +315,7 @@ export const App: React.FC = () => {
             initialTab={gardenInitialTab}
             activeChapterId={activeChapter.id}
             activeChapterLabel={`Ch.${activeChapter.chapterNumber}`}
+            accentTheme={activeTheme}
           />
       )}
 
@@ -396,13 +411,21 @@ export const App: React.FC = () => {
         <div className="max-w-md mx-auto space-y-1.5">
           <p className="text-xs text-slate-200 flex items-center justify-center gap-1.5 font-normal">
             <span>Crafted for</span>
-            <span className="text-pink-300 font-semibold">{giftContent.recipientName}</span>
+            <span
+              className={`font-semibold ${
+                activeTheme === 'moonlit-shoreline' ? 'text-sky-200' : 'text-pink-300'
+              }`}
+            >
+              {giftContent.recipientName}
+            </span>
             <span className="text-slate-400">•</span>
             <Sparkles className="w-3.5 h-3.5 text-amber-300" />
             <span className="text-amber-100 font-medium">{giftContent.senderName}</span>
           </p>
           <p className="text-[11px] text-slate-300 font-mono tracking-wide">
-            Perfect Time ✨ • A Private Corner
+            {activeTheme === 'moonlit-shoreline'
+              ? 'Perfect Time 🌙 • Chapter 2: Moonlit Shoreline'
+              : 'Perfect Time ✨ • A Private Corner'}
           </p>
         </div>
       </footer>
@@ -412,6 +435,7 @@ export const App: React.FC = () => {
         <MobileBottomNav
           currentView={activeSection}
           isGardenOpen={false}
+          accentTheme={activeTheme}
           onNavigate={(target) => {
             if (target === 'home') {
               if (typeof window !== 'undefined') {
