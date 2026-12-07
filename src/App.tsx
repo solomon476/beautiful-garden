@@ -413,14 +413,14 @@ export const App: React.FC = () => {
         )}
 
         {/* Step 4: Interactive Flower Notes */}
-        <FlowerNotesSection key={activeChapter.id} chapter={activeChapter} />
+        <FlowerNotesSection key={`notes-${activeChapter.id}`} chapter={activeChapter} />
 
         {/* Step 5: Playful VIP Perk Card */}
-        <HiddenSurpriseSection key={activeChapter.id} chapter={activeChapter} />
+        <HiddenSurpriseSection key={`surprise-${activeChapter.id}`} chapter={activeChapter} />
 
         {/* Step 6: The Final Letter */}
         <FinalLetterSection
-          key={activeChapter.id}
+          key={`letter-${activeChapter.id}`}
           chapter={activeChapter}
           chapters={chaptersList}
           selectedChapterId={selectedChapterId}
