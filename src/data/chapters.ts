@@ -81,7 +81,7 @@ export interface ChapterSurpriseOverride {
   couponCode?: string;
 }
 
-export type ChapterAccentTheme = 'rose' | 'velvet-date';
+export type ChapterAccentTheme = 'rose' | 'velvet-date' | 'moonlit-shoreline';
 
 export interface GardenChapter {
   id: string;
@@ -170,71 +170,71 @@ export const CHAPTERS: GardenChapter[] = [
   {
     id: 'december-linkup-2026',
     chapterNumber: 2,
-    shortLabel: '✨ Chapter 2',
-    occasionLabel: 'Link-Up Edition',
+    shortLabel: '🌙 Moonlit Shoreline',
+    occasionLabel: 'Moonlit Shoreline',
     eventDateLabel: 'Chapter 2',
-    accentTheme: 'velvet-date',
+    accentTheme: 'moonlit-shoreline',
     requiresManualUnlock: true,
     newChapterBanner:
-      '✨ Chapter 2 unlocked — upload today’s photos in Our Archive and they highlight right on Home.',
+      '🌙 Moonlit Shoreline is open — leave notes in a bottle, drop today’s shots, and share both sides of our day.',
     welcome: {
-      badge: 'Chapter 02 • Link-Up Edition',
-      headline: 'Still Smiling About Today, Noella ✨',
+      badge: 'Chapter 2 • Moonlit Shoreline',
+      headline: 'Our Moonlit Shoreline, Noella ✨',
       subtitle:
-        'Another chapter, another reason to smile — snapshots, shared songs, and quick notes from linking up.',
-      chips: ['✨ Chapter 2', '📸 Link-Up Pictorial', '💌 Sealed Note'],
-      enterButtonText: 'Open Chapter 2 ✨',
-      soundPromptText: 'Tap anywhere to begin with music',
+        'Explore · Remember · Share · Feel — a moonlit bay for our photos, two-way notes in a bottle, and the soundtrack of today.',
+      chips: ['🌊 Cove & Whispers', '🖼️ Shoreline Gallery', '🍾 Note in a Bottle', '🐚 Nighttide Audio'],
+      enterButtonText: 'Step Onto the Shoreline ✨',
+      soundPromptText: 'Tap anywhere to begin with sound',
       recommendedTrackId: 'piano',
       backdropPhoto: {
         url: '/assets/memories/photo-holding-hands.jpg',
         objectPosition: '34% 44%',
-        monochrome: true,
+        monochrome: false,
       },
     },
     timing: {
-      badge: 'Chapter 2 • Moments & Vibes',
-      headline: 'Worth Making Time For',
-      originalContext: 'Written for linking up and making good memories together',
-      cardTitle: 'After We Linked Up',
-      cardTag: 'Chapter 2 Note',
+      badge: 'Chapter 2 • Cove & Whispers',
+      headline: 'After We Linked Up',
+      originalContext: 'Two sides of one moonlit chapter',
+      cardTitle: 'Shoreline Whispers',
+      cardTag: 'Chapter 2',
       journalExcerpt: [
         'Some moments work simply because the vibe between two people is effortless.',
-        'Glad we took the time to actually link up — good energy, easy laughs, and zero need to force anything.',
+        'Glad we took the time to actually link up — warm lanterns, easy laughs, and zero need to force anything.',
       ],
       reflection:
-        'Everything uploaded from today steps straight to the front here while every Birthday memory stays safely kept in Chapter 1.',
+        'Everything uploaded from linking up steps straight into our Shoreline Gallery while every Birthday memory stays tucked safely in Chapter 1.',
       coreThemes: [
         {
-          icon: '✨',
-          label: 'Effortless Vibe',
-          description: 'No scripts or awkward pressure — just genuinely good company.',
+          icon: '🏮',
+          label: 'Cove & Whispers',
+          description: 'Answer our quick link-up prompts side by side from both phones.',
         },
         {
-          icon: '📸',
-          label: 'The Pictorial',
-          description: 'Every snapshot & video from the day stays grouped right at the front.',
+          icon: '🖼️',
+          label: 'Shoreline Gallery',
+          description: 'Every snapshot & video from the day framed right at the top.',
         },
         {
-          icon: '🎵',
-          label: 'Right Soundtrack',
-          description: 'Ready for whatever song owns this chapter next.',
+          icon: '🍾',
+          label: 'Bottle Notes & Audio',
+          description: 'Leave open notes in the bottle and pick the track that owns tonight.',
         },
       ],
     },
     memoriesSpotlight: {
-      sectionKicker: 'Chapter 2 Pictorial',
+      sectionKicker: 'Shoreline Gallery',
       sectionSubtitle:
         'Snapshots & clips uploaded from linking up lead at the top — Birthday memories stay preserved right under View All.',
       spotlightFromDate: '2026-12-07',
-      featuredKeywords: ['december', 'link-up', 'linkup', 'chapter 2'],
+      featuredKeywords: ['december', 'link-up', 'linkup', 'shoreline', 'chapter 2'],
       spotlightLimit: 8,
       strictSpotlight: true,
     },
     flowerNotes: {
-      badge: 'Chapter 2 Notes',
-      title: 'Five Quick Notes',
-      subtitle: 'Tap each flower to read a short note saved for this chapter.',
+      badge: 'Crystal Rose & Keepsakes',
+      title: 'Shoreline Flip Cards',
+      subtitle: 'Tap each moonlit card to flip it open and reveal a quiet keepsake saved for us.',
       notes: [
         {
           id: 'ch2-flower-1',

@@ -2,6 +2,7 @@ import React from 'react';
 import { Clock, Sparkles, BookOpen, Quote } from 'lucide-react';
 import { getActiveChapter, type GardenChapter } from '../data/chapters';
 import { ChapterSelectorStrip } from './ChapterSelectorStrip';
+import { ShorelineRecapBoard } from './moonlit/ShorelineRecapBoard';
 import { soundEngine } from '../utils/audio';
 import styles from './TimingSection.module.css';
 
@@ -86,6 +87,8 @@ export const TimingSection: React.FC<TimingSectionProps> = ({
           ))}
         </div>
       </div>
+
+      {chapter.accentTheme === 'moonlit-shoreline' && <ShorelineRecapBoard />}
     </section>
   );
 };

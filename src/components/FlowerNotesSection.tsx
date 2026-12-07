@@ -5,6 +5,7 @@ import { type FlowerNoteItem } from '../data/giftContent';
 import { getActiveChapter, type GardenChapter } from '../data/chapters';
 import { soundEngine } from '../utils/audio';
 import { GardenHeartButton } from './garden/GardenHeartButton';
+import { MoonlitFlipCards } from './moonlit/MoonlitFlipCards';
 import styles from './FlowerNotesSection.module.css';
 
 interface FlowerNotesSectionProps {
@@ -23,6 +24,10 @@ export const FlowerNotesSection: React.FC<FlowerNotesSectionProps> = ({
   const chapterNotes = chapter.flowerNotes.notes;
   const activeNote =
     activeNoteState && activeNoteState.chapterId === chapter.id ? activeNoteState.note : null;
+
+  if (chapter.accentTheme === 'moonlit-shoreline') {
+    return <MoonlitFlipCards chapter={chapter} />;
+  }
 
   const handleFlowerClick = (flower: FlowerNoteItem) => {
     soundEngine.playSparkle();

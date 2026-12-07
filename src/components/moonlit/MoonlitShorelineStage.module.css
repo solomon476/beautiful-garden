@@ -1,0 +1,583 @@
+.section {
+  position: relative;
+  min-height: calc(100vh - 4.75rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1.15rem 0.85rem 2.25rem;
+  z-index: 10;
+}
+
+@media (min-width: 640px) {
+  .section {
+    padding: 1.6rem 1.25rem 2.75rem;
+  }
+}
+
+.container {
+  max-width: 70rem;
+  width: 100%;
+  margin: 0 auto;
+  perspective: 1300px;
+}
+
+.panoramicStage {
+  position: relative;
+  width: 100%;
+  border-radius: 1.85rem;
+  border: 1px solid rgba(147, 197, 253, 0.28);
+  background: linear-gradient(
+    180deg,
+    rgba(6, 12, 30, 0.34) 0%,
+    rgba(8, 17, 40, 0.42) 56%,
+    rgba(6, 11, 26, 0.72) 100%
+  );
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  box-shadow:
+    0 32px 80px rgba(2, 6, 20, 0.72),
+    0 0 60px rgba(56, 189, 248, 0.12),
+    inset 0 1px 0 rgba(254, 243, 199, 0.18);
+  padding: 1.1rem 1rem 1.25rem;
+  overflow: hidden;
+  transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+@media (min-width: 640px) {
+  .panoramicStage {
+    padding: 1.45rem 1.85rem 1.45rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panoramicStage {
+    transform: none !important;
+  }
+}
+
+/* Inner moonlit artwork window layer inside the stage frame */
+.sceneArtLayer {
+  position: absolute;
+  inset: -12px;
+  z-index: 0;
+  pointer-events: none;
+  transform: translate3d(var(--bg-shift-x, 0px), var(--bg-shift-y, 0px), 0) scale(1.03);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sceneArtImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 42%;
+  opacity: 0.76;
+  filter: brightness(0.92) contrast(1.06);
+}
+
+.sceneScrim {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 28%, rgba(12, 22, 52, 0.18) 0%, rgba(6, 12, 28, 0.56) 66%, rgba(4, 9, 22, 0.88) 100%),
+    linear-gradient(180deg, rgba(5, 10, 26, 0.45) 0%, transparent 28%, rgba(5, 10, 24, 0.76) 100%);
+}
+
+.stageGlintOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(
+    circle 380px at var(--glow-x, 50%) var(--glow-y, 35%),
+    rgba(253, 230, 138, 0.14) 0%,
+    rgba(125, 211, 252, 0.06) 48%,
+    transparent 76%
+  );
+}
+
+/* Top Bar: <- Chapter 1 + Floating Soundtrack Widget */
+.topBar {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.1rem;
+}
+
+.backChapterPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 9999px;
+  background: rgba(9, 17, 40, 0.72);
+  border: 1px solid rgba(147, 197, 253, 0.36);
+  color: #e0f2fe;
+  font-size: 0.75rem;
+  font-weight: 600;
+  backdrop-filter: blur(12px);
+  cursor: pointer;
+  transition: border-color 0.2s ease, transform 0.2s ease, background-color 0.2s ease;
+}
+
+.backChapterPill:hover {
+  border-color: rgba(251, 191, 36, 0.65);
+  background: rgba(15, 28, 62, 0.88);
+  transform: translateY(-1px);
+}
+
+/* Floating Glass Soundtrack Card (right corner of scene) */
+.soundtrackCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 1rem;
+  background: rgba(9, 18, 42, 0.76);
+  border: 1px solid rgba(186, 230, 253, 0.32);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 12px 28px rgba(3, 8, 22, 0.48);
+  min-width: 15.5rem;
+  max-width: 100%;
+}
+
+.soundtrackRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.soundtrackTitle {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #fef3c7;
+  line-height: 1.25;
+}
+
+.soundtrackSub {
+  font-size: 0.66rem;
+  color: #bae6fd;
+  opacity: 0.88;
+}
+
+.soundPlayBtn {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #f59e0b 0%, #fde68a 100%);
+  color: #1e1b4b;
+  border: none;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35);
+}
+
+.soundActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.25rem;
+  border-top: 1px solid rgba(147, 197, 253, 0.16);
+}
+
+.soundMiniLink {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: 0.66rem;
+  color: #bae6fd;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.soundMiniLink:hover {
+  color: #fde68a;
+}
+
+/* Title & Poetic Centerpiece */
+.heroTitleWrap {
+  position: relative;
+  z-index: 3;
+  text-align: center;
+  margin-bottom: 1.35rem;
+}
+
+.heroTitle {
+  font-family: var(--font-serif);
+  font-size: clamp(1.85rem, 4.6vw, 3.1rem);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+  background: linear-gradient(135deg, #ffffff 0%, #e0f2fe 45%, #fde68a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: 0 8px 30px rgba(3, 8, 24, 0.5);
+}
+
+.heroTagline {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: clamp(0.95rem, 2.2vw, 1.2rem);
+  color: #fde68a;
+  letter-spacing: 0.06em;
+  margin-top: 0.35rem;
+}
+
+.heroQuote {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 0.9rem;
+  color: rgba(226, 232, 240, 0.92);
+  margin: 0.8rem auto 0;
+  max-width: 28rem;
+}
+
+/* Panoramic Middle Composition: Driftwood Hero Frame + 4 Glass Portals */
+.stageGrid {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.25rem;
+  align-items: end;
+}
+
+@media (min-width: 900px) {
+  .stageGrid {
+    grid-template-columns: 270px 1fr;
+    gap: 1.65rem;
+  }
+}
+
+/* Left Shore Framed Couple Keepsake */
+.driftwoodColumn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.woodSignPlaque {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.9rem;
+  margin-bottom: -0.45rem;
+  z-index: 2;
+  border-radius: 0.55rem;
+  background: linear-gradient(180deg, #5c3a21 0%, #3d2414 100%);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  color: #fef3c7;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 0.85rem;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+  transform: rotate(-1.5deg);
+}
+
+.driftwoodFrame {
+  position: relative;
+  width: min(100%, 260px);
+  padding: 0.55rem;
+  border-radius: 0.9rem;
+  background: linear-gradient(145deg, #6e472b 0%, #422716 48%, #5b3921 100%);
+  border: 1px solid rgba(251, 191, 36, 0.38);
+  box-shadow:
+    0 20px 44px rgba(2, 6, 18, 0.72),
+    0 0 34px rgba(245, 158, 11, 0.22);
+  cursor: pointer;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.driftwoodFrame:hover {
+  transform: translateY(-3px) scale(1.015);
+  box-shadow:
+    0 24px 52px rgba(2, 6, 18, 0.82),
+    0 0 42px rgba(251, 191, 36, 0.32);
+}
+
+.framedPhotoInner {
+  position: relative;
+  border-radius: 0.55rem;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  background: #091126;
+}
+
+.framedPhotoImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.candleGlowFloor {
+  margin-top: 0.45rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.addShotChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.28rem 0.72rem;
+  border-radius: 9999px;
+  background: rgba(15, 23, 42, 0.76);
+  border: 1px solid rgba(251, 191, 36, 0.42);
+  color: #fde68a;
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.addShotChip:hover {
+  background: rgba(245, 158, 11, 0.22);
+  transform: translateY(-1px);
+}
+
+/* 4 Translucent Frosted-Glass Shoreline Portals */
+.portalsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@media (min-width: 640px) {
+  .portalsGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.85rem;
+  }
+}
+
+.portalStone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: 8.6rem;
+  padding: 1rem 0.75rem;
+  border-radius: 1.35rem 1.35rem 1rem 1rem;
+  border: 1px solid rgba(253, 230, 138, 0.34);
+  background: linear-gradient(
+    180deg,
+    rgba(22, 36, 74, 0.56) 0%,
+    rgba(11, 20, 48, 0.68) 65%,
+    rgba(245, 158, 11, 0.14) 100%
+  );
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow:
+    0 14px 32px rgba(3, 8, 22, 0.48),
+    inset 0 1px 0 rgba(254, 243, 199, 0.25);
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.portalStone:hover {
+  transform: translateY(-4px);
+  border-color: rgba(253, 230, 138, 0.72);
+  box-shadow:
+    0 18px 36px rgba(3, 8, 22, 0.62),
+    0 0 26px rgba(245, 158, 11, 0.26);
+}
+
+.portalArtPreview {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.24;
+  transition: opacity 0.25s ease;
+  pointer-events: none;
+}
+
+.portalStone:hover .portalArtPreview {
+  opacity: 0.38;
+}
+
+.portalIconWrap {
+  position: relative;
+  z-index: 2;
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: 0.75rem;
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(253, 230, 138, 0.42);
+  color: #fde68a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.55rem;
+}
+
+.portalTitle {
+  position: relative;
+  z-index: 2;
+  font-family: var(--font-serif);
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.25;
+}
+
+.portalSub {
+  position: relative;
+  z-index: 2;
+  font-size: 0.68rem;
+  color: #bae6fd;
+  margin-top: 0.25rem;
+  line-height: 1.3;
+}
+
+.portalArrow {
+  position: relative;
+  z-index: 2;
+  margin-top: 0.55rem;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fef3c7;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Bottom Quick-Jump Dock + Crystal Rose Orb */
+.bottomRow {
+  position: relative;
+  z-index: 3;
+  margin-top: 1.35rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.bottomNavDock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.65rem;
+  border-radius: 9999px;
+  background: rgba(8, 15, 36, 0.78);
+  border: 1px solid rgba(251, 191, 36, 0.34);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 10px 28px rgba(3, 8, 22, 0.48);
+  margin: 0 auto;
+}
+
+.dockBtn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: #e2e8f0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.35rem 0.68rem;
+  border-radius: 9999px;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.dockBtn:hover {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(251, 191, 36, 0.42);
+  color: #fef3c7;
+}
+
+.dockGardenBtn {
+  background: linear-gradient(120deg, rgba(245, 158, 11, 0.26), rgba(56, 189, 248, 0.24));
+  border-color: rgba(253, 230, 138, 0.45);
+  color: #fef3c7;
+}
+
+.crystalRoseOrb {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.42rem 0.85rem;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 30% 30%, rgba(254, 243, 199, 0.32), rgba(244, 114, 182, 0.22), rgba(12, 22, 50, 0.85));
+  border: 1px solid rgba(253, 230, 138, 0.5);
+  box-shadow: 0 0 24px rgba(251, 191, 36, 0.28);
+  color: #fef3c7;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.crystalRoseOrb:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0 32px rgba(251, 191, 36, 0.44);
+}
+
+.dec12QuietNote {
+  font-size: 0.68rem;
+  color: #fde68a;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(251, 191, 36, 0.34);
+  padding: 0.34rem 0.75rem;
+  border-radius: 9999px;
+}
+
+.chapterBloomReveal {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 50% 45%,
+    rgba(125, 211, 252, 0.24) 0%,
+    rgba(245, 158, 11, 0.16) 40%,
+    rgba(5, 10, 26, 0.88) 100%
+  );
+  backdrop-filter: blur(8px);
+  animation: bloomFade 2.6s ease forwards;
+}
+
+.chapterBloomTag {
+  padding: 0.72rem 1.5rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(253, 230, 138, 0.65);
+  background: rgba(8, 16, 40, 0.9);
+  color: #fef3c7;
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  font-weight: 600;
+  box-shadow: 0 12px 35px rgba(56, 189, 248, 0.28);
+}
+
+@keyframes bloomFade {
+  0% { opacity: 0; transform: scale(0.97); }
+  16% { opacity: 1; transform: scale(1); }
+  72% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.02); }
+}
+

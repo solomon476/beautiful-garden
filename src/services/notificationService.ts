@@ -908,6 +908,63 @@ export const notificationService = {
             continue;
           }
 
+          if (q.question_id === '__garden_ch2_bottle__') {
+            try {
+              const payload = JSON.parse(q.response || '{}');
+              const noteId = String(payload.id || q.id);
+              const notifId = `notif-ch2-bottle-${noteId}`;
+              const createdAt = String(payload.createdAt || q.created_at);
+              if (!shouldInclude(notifId, createdAt, noteId)) continue;
+              cloudNotifs.push({
+                id: notifId,
+                type: 'petal',
+                title: 'Message in a Bottle 🍾',
+                message: String(payload.message || '').slice(0, 72),
+                targetTab: 'garden',
+                senderId: q.user_id,
+                senderName: cleanDisplayName(String(payload.authorName || partnerName)),
+                recipientId: userId,
+                isRead: readIds.has(notifId),
+                createdAt,
+                isPrivate: false,
+                entityId: noteId,
+              });
+            } catch {
+              // ignore malformed bottle note payload
+            }
+            continue;
+          }
+
+          if (q.question_id === '__garden_ch2_pass__') {
+            try {
+              const payload = JSON.parse(q.response || '{}');
+              const passId = String(payload.passId || q.id);
+              const notifId = `notif-ch2-pass-${passId}-${payload.updatedAt || q.created_at}`;
+              const createdAt = String(payload.updatedAt || q.created_at);
+              if (!shouldInclude(notifId, createdAt, passId)) continue;
+              cloudNotifs.push({
+                id: notifId,
+                type: 'petal',
+                title:
+                  payload.status === 'fulfilled'
+                    ? 'Chapter 2 Pass Fulfilled ✓'
+                    : 'Chapter 2 Pass Claimed ✨',
+                message: `${String(payload.perkTitle || 'Pass')}${payload.note ? ` · ${payload.note}` : ''}`,
+                targetTab: 'garden',
+                senderId: q.user_id,
+                senderName: cleanDisplayName(String(payload.claimedByName || partnerName)),
+                recipientId: userId,
+                isRead: readIds.has(notifId),
+                createdAt,
+                isPrivate: false,
+                entityId: `ch2-pass-${passId}`,
+              });
+            } catch {
+              // ignore malformed pass payload
+            }
+            continue;
+          }
+
           if (q.question_id?.startsWith('__garden_')) continue;
 
           const id = `notif-letter-${q.id}`;

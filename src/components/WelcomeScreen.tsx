@@ -16,12 +16,15 @@ import { getHangoutTimingState } from '../utils/dateParser';
 import { PwaInstallPrompt } from './garden/PwaInstallPrompt';
 import { ChapterSelectorStrip } from './ChapterSelectorStrip';
 import { isDecember12Date } from '../utils/chapterHelpers';
+import { MoonlitShorelineStage } from './moonlit/MoonlitShorelineStage';
 import { type InviteUserKey } from '../utils/pwaSetup';
 import styles from './WelcomeScreen.module.css';
 
 interface WelcomeScreenProps {
   onEnter: () => void;
+  onScrollToSection?: (sectionId: string) => void;
   onOpenOurGarden?: () => void;
+  onOpenArchive?: () => void;
   onOpenTime?: () => void;
   onOpenSound?: () => void;
   chapter?: GardenChapter;
@@ -68,7 +71,9 @@ const CornerVineFlourish: React.FC<{ className?: string }> = ({ className }) => 
 
 export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   onEnter,
+  onScrollToSection,
   onOpenOurGarden,
+  onOpenArchive,
   onOpenTime,
   onOpenSound,
   chapter = getActiveChapter(),
@@ -258,6 +263,26 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   const backdropPhoto = chapter.welcome.backdropPhoto;
   const isVelvetTheme = chapter.accentTheme === 'velvet-date';
   const showDec12Pill = chapter.id === 'birthday-2026' && isDecember12Date();
+
+  if (chapter.accentTheme === 'moonlit-shoreline') {
+    return (
+      <MoonlitShorelineStage
+        chapter={chapter}
+        chapters={chapters}
+        onSelectChapter={onSelectChapter}
+        onEnter={onEnter}
+        onScrollToSection={onScrollToSection}
+        onOpenOurGarden={onOpenOurGarden}
+        onOpenArchive={onOpenArchive}
+        onOpenSound={onOpenSound}
+        invitedUser={invitedUser}
+        currentUsername={currentUsername}
+        isAuthenticated={isAuthenticated}
+        onUnlockInvitedUser={onUnlockInvitedUser}
+        onDismissInvite={onDismissInvite}
+      />
+    );
+  }
 
   return (
     <section id="welcome" className={styles.section}>

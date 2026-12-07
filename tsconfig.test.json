@@ -21,6 +21,7 @@
     "src/services/celebrationService.ts",
     "src/utils/pushHelpers.ts",
     "src/utils/chapterHelpers.ts",
+    "src/utils/chapter2Helpers.ts",
     "api/push.ts"
   ]
 }

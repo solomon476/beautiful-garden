@@ -4,6 +4,7 @@ import { Sparkles, Gift, Check, Award, Flame, Heart, Send, Copy, RotateCcw, Chec
 import { giftContent, type PerkOption } from '../data/giftContent';
 import { getActiveChapter, type GardenChapter } from '../data/chapters';
 import { soundEngine } from '../utils/audio';
+import { MoonlitPassWallet } from './moonlit/MoonlitPassWallet';
 import styles from './HiddenSurpriseSection.module.css';
 
 interface HiddenSurpriseSectionProps {
@@ -28,6 +29,10 @@ export const HiddenSurpriseSection: React.FC<HiddenSurpriseSectionProps> = ({
     note: string;
   } | null>(null);
   const [copied, setCopied] = useState<boolean>(false);
+
+  if (chapter.accentTheme === 'moonlit-shoreline') {
+    return <MoonlitPassWallet chapter={chapter} />;
+  }
 
   const handleReveal = () => {
     soundEngine.playSparkle();

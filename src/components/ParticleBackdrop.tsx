@@ -33,7 +33,7 @@ interface TapRipple {
 }
 
 interface ParticleBackdropProps {
-  theme?: 'rose' | 'velvet-date';
+  theme?: 'rose' | 'velvet-date' | 'moonlit-shoreline';
   isDec12?: boolean;
 }
 
@@ -110,6 +110,7 @@ export const ParticleBackdrop: React.FC<ParticleBackdropProps> = ({
     const goldStamp = createStamp(46, 96, 78);
     const roseStamp = createStamp(332, 92, 74);
     const crimsonStamp = createStamp(348, 90, 68);
+    const azureStamp = createStamp(208, 92, 78);
 
     const particleCount = Math.min(38, Math.max(18, Math.floor((width * height) / 24000)));
     const particles: Particle[] = [];
@@ -165,6 +166,7 @@ export const ParticleBackdrop: React.FC<ParticleBackdropProps> = ({
       ctx.clearRect(0, 0, width, height);
       const tSec = now * 0.001;
       const isVelvet = themeRef.current === 'velvet-date';
+      const isShoreline = themeRef.current === 'moonlit-shoreline';
 
       if (!prefersReducedMotion) {
         smoothOffsetX += (pointerNormX * 16 - smoothOffsetX) * 0.06;
@@ -179,14 +181,14 @@ export const ParticleBackdrop: React.FC<ParticleBackdropProps> = ({
           : 0.25 + 0.7 * (0.5 + 0.5 * Math.sin(tSec * s.speed + s.phase));
         const sx = s.xFrac * width - smoothOffsetX * 0.32;
         const sy = s.yFrac * height - smoothOffsetY * 0.32;
-        ctx.globalAlpha = twinkle * (isVelvet ? 0.85 : 0.72);
-        ctx.fillStyle = isVelvet ? '#fde68a' : '#fef9c3';
+        ctx.globalAlpha = twinkle * (isVelvet || isShoreline ? 0.88 : 0.72);
+        ctx.fillStyle = isShoreline ? '#e0f2fe' : isVelvet ? '#fde68a' : '#fef9c3';
         ctx.beginPath();
         ctx.arc(sx, sy, s.radius, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // 2. Depth-layered drifting fireflies / candlelight embers
+      // 2. Depth-layered drifting fireflies / candlelight embers / shoreline lanterns
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
         if (!prefersReducedMotion) {
@@ -204,7 +206,8 @@ export const ParticleBackdrop: React.FC<ParticleBackdropProps> = ({
 
         const px = p.x - smoothOffsetX * p.depth;
         const py = p.y - smoothOffsetY * p.depth;
-        const stamp = p.hue === 46 ? goldStamp : isVelvet ? crimsonStamp : roseStamp;
+        const stamp =
+          p.hue === 46 ? goldStamp : isShoreline ? azureStamp : isVelvet ? crimsonStamp : roseStamp;
         const radius = p.size * 3.5;
 
         ctx.globalAlpha = p.alpha;
@@ -217,7 +220,7 @@ export const ParticleBackdrop: React.FC<ParticleBackdropProps> = ({
         ctx.fill();
       }
 
-      // 3. Interactive tap/click golden stardust ripples
+      // 3. Interactive tap/click golden stardust & tide ripples
       for (let i = ripples.length - 1; i >= 0; i--) {
         const rp = ripples[i];
         const progress = (now - rp.bornAt) / 1350;
@@ -229,7 +232,9 @@ export const ParticleBackdrop: React.FC<ParticleBackdropProps> = ({
         const radius = 8 + rp.maxRadius * ease;
         const alpha = (1 - progress) * 0.55;
 
-        ctx.strokeStyle = isVelvet
+        ctx.strokeStyle = isShoreline
+          ? `rgba(125, 211, 252, ${alpha})`
+          : isVelvet
           ? `rgba(251, 191, 36, ${alpha})`
           : `rgba(249, 168, 212, ${alpha})`;
         ctx.lineWidth = 1.25;
@@ -251,7 +256,7 @@ export const ParticleBackdrop: React.FC<ParticleBackdropProps> = ({
           const sx = rp.x + Math.cos(sp.angle) * sp.distance * ease;
           const sy = rp.y + Math.sin(sp.angle) * sp.distance * ease - progress * 10;
           ctx.globalAlpha = (1 - progress) * 0.85;
-          ctx.fillStyle = j % 2 === 0 ? '#fde68a' : '#fbcfe8';
+          ctx.fillStyle = j % 2 === 0 ? '#fde68a' : isShoreline ? '#bae6fd' : '#fbcfe8';
           ctx.beginPath();
           ctx.arc(sx, sy, sp.size * (1 - progress * 0.4), 0, Math.PI * 2);
           ctx.fill();
@@ -275,10 +280,11 @@ export const ParticleBackdrop: React.FC<ParticleBackdropProps> = ({
   }, []);
 
   const isVelvet = theme === 'velvet-date';
+  const isShoreline = theme === 'moonlit-shoreline';
 
   return (
     <div className="garden-backdrop-container">
-      {/* High-res backdrop image */}
+      {/* High-res Chapter 1 Night Garden backdrop */}
       <img
         src="/assets/dreamy_night_garden.jpg"
         alt="Romantic Dreamy Night Garden"
@@ -286,7 +292,21 @@ export const ParticleBackdrop: React.FC<ParticleBackdropProps> = ({
         decoding="async"
         fetchPriority="high"
       />
-      {/* Twilight atmospheric overlay */}
+
+      {/* Seamless painted Moonlit Shoreline backdrop cross-fade when Chapter 2 is active */}
+      <img
+        src="/assets/shoreline/moonlit_bay_backdrop.jpg"
+        alt="Moonlit Shoreline"
+        className="garden-backdrop-image"
+        style={{
+          opacity: isShoreline ? 1 : 0,
+          transition: 'opacity 900ms ease',
+          filter: 'brightness(0.84) contrast(1.06)',
+        }}
+        decoding="async"
+      />
+
+      {/* Twilight / Shoreline atmospheric overlay */}
       <div className="garden-overlay-gradient" />
 
       {/* Chapter 2 Velvet Burgundy & Candlelight Gold atmospheric tint */}
@@ -303,8 +323,22 @@ export const ParticleBackdrop: React.FC<ParticleBackdropProps> = ({
         }}
       />
 
+      {/* Moonlit Shoreline ambient azure + amber lantern vignette */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          opacity: isShoreline ? 1 : 0,
+          transition: 'opacity 900ms ease',
+          background:
+            'linear-gradient(180deg, rgba(6, 12, 30, 0.24) 0%, rgba(8, 15, 36, 0.34) 55%, rgba(5, 10, 24, 0.72) 100%)',
+          pointerEvents: 'none',
+        }}
+      />
+
       {/* Subtle December 12 anticipated lunch warmth (purely atmospheric on Chapter 1) */}
-      {isDec12 && !isVelvet && (
+      {isDec12 && !isVelvet && !isShoreline && (
         <div
           aria-hidden="true"
           style={{
@@ -332,7 +366,11 @@ export const ParticleBackdrop: React.FC<ParticleBackdropProps> = ({
               animationDelay: `${i * 2.5}s`,
               width: `${12 + (i % 3) * 4}px`,
               height: `${16 + (i % 3) * 5}px`,
-              background: isVelvet
+              background: isShoreline
+                ? i % 2 === 0
+                  ? '#bae6fd'
+                  : '#fde68a'
+                : isVelvet
                 ? i % 2 === 0
                   ? '#fda4af'
                   : '#fde68a'
@@ -341,7 +379,9 @@ export const ParticleBackdrop: React.FC<ParticleBackdropProps> = ({
                 : '#fda4af',
               borderRadius: '50% 0 50% 50%',
               transform: 'rotate(-45deg)',
-              boxShadow: isVelvet
+              boxShadow: isShoreline
+                ? '0 0 12px rgba(125, 211, 252, 0.38)'
+                : isVelvet
                 ? '0 0 12px rgba(251, 191, 36, 0.35)'
                 : '0 0 10px rgba(244, 114, 182, 0.4)',
             }}

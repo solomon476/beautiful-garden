@@ -67,6 +67,12 @@ import {
   mergeChapterHeroRecords,
   resolveChapterHeroBackdrop,
 } from '../src/utils/chapterHelpers.ts';
+import {
+  CHAPTER_2_RECAP_PROMPTS,
+  mergeChapter2RecapEntries,
+  mergeChapter2BottleNotes,
+  mergeChapter2PassClaims,
+} from '../src/utils/chapter2Helpers.ts';
 
 test('dateParser parses flexible hangout date strings and arrival phases', () => {
   const ref = new Date(2026, 10, 27, 15, 0, 0); // Nov 27 2026 15:00
@@ -766,4 +772,89 @@ test('isChapterActivated gates scheduled chapters and AmbientSoundEngine support
     ),
     scheduledDec12Backdrop.backdrop
   );
+});
+
+test('chapter2Helpers merges two-sided recaps, bottle notes, and cloud pass claims cleanly', () => {
+  assert.equal(CHAPTER_2_RECAP_PROMPTS.length, 3);
+
+  const recaps = mergeChapter2RecapEntries([
+    {
+      promptId: 'highlight',
+      userId: 'user-solomon-uuid',
+      userName: 'Solomon',
+      answer: 'Old draft',
+      updatedAt: '2026-12-12T18:00:00.000Z',
+    },
+    {
+      promptId: 'highlight',
+      userId: 'user-solomon-uuid',
+      userName: 'Solomon',
+      answer: 'Laughing by the coffee spot',
+      updatedAt: '2026-12-12T18:10:00.000Z',
+    },
+    {
+      promptId: 'highlight',
+      userId: 'user-noella-uuid',
+      userName: 'Noella',
+      answer: 'Golden hour photo walk',
+      updatedAt: '2026-12-12T18:05:00.000Z',
+    },
+  ]);
+  assert.equal(recaps.length, 2);
+  assert.equal(
+    recaps.find((r) => r.userId === 'user-solomon-uuid')?.answer,
+    'Laughing by the coffee spot'
+  );
+
+  const bottles = mergeChapter2BottleNotes([
+    {
+      id: 'b-1',
+      authorId: 'user-solomon-uuid',
+      authorName: 'Solomon',
+      message: 'Earlier bottle note',
+      createdAt: '2026-12-12T17:00:00.000Z',
+    },
+    {
+      id: 'b-2',
+      authorId: 'user-noella-uuid',
+      authorName: 'Noella',
+      message: 'Newest note',
+      createdAt: '2026-12-12T19:00:00.000Z',
+    },
+    {
+      id: 'b-1',
+      authorId: 'user-solomon-uuid',
+      authorName: 'Solomon',
+      message: 'Earlier bottle note',
+      createdAt: '2026-12-12T17:00:00.000Z',
+    },
+  ]);
+  assert.deepEqual(
+    bottles.map((b) => b.id),
+    ['b-2', 'b-1']
+  );
+
+  const passes = mergeChapter2PassClaims([
+    {
+      passId: 'ch2-perk-1',
+      perkTitle: 'Full Aux Control',
+      perkDescription: 'Music pass',
+      status: 'claimed',
+      claimedBy: 'user-noella-uuid',
+      claimedByName: 'Noella',
+      claimedAt: '2026-12-12T19:00:00.000Z',
+      updatedAt: '2026-12-12T19:00:00.000Z',
+    },
+    {
+      passId: 'ch2-perk-1',
+      perkTitle: 'Full Aux Control',
+      perkDescription: 'Music pass',
+      status: 'fulfilled',
+      claimedBy: 'user-noella-uuid',
+      claimedByName: 'Noella',
+      claimedAt: '2026-12-12T19:00:00.000Z',
+      updatedAt: '2026-12-12T21:00:00.000Z',
+    },
+  ]);
+  assert.equal(passes['ch2-perk-1'].status, 'fulfilled');
 });

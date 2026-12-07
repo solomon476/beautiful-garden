@@ -9,6 +9,7 @@ import { HiddenSurpriseSection } from './components/HiddenSurpriseSection';
 import { FinalLetterSection } from './components/FinalLetterSection';
 import { MobileBottomNav } from './components/garden/MobileBottomNav';
 import { LiveNotificationToast } from './components/garden/LiveNotificationToast';
+import { ShorelineBottleAndAudio } from './components/moonlit/ShorelineBottleAndAudio';
 import { lazyNamedWithRetry } from './utils/lazyRecovery';
 import { OurGardenModal } from './components/garden/OurGardenModal';
 
@@ -308,8 +309,13 @@ export const App: React.FC = () => {
         {/* Step 1: The Welcome Portal */}
         <WelcomeScreen
           onEnter={() => scrollToSection('timing')}
+          onScrollToSection={scrollToSection}
           onOpenOurGarden={() => {
             setGardenInitialTab('garden');
+            setIsOurGardenOpen(true);
+          }}
+          onOpenArchive={() => {
+            setGardenInitialTab('archive');
             setIsOurGardenOpen(true);
           }}
           onOpenTime={() => {
@@ -353,6 +359,16 @@ export const App: React.FC = () => {
             setIsOurGardenOpen(true);
           }}
         />
+
+        {/* Chapter 2 Exclusive: Message-in-a-Bottle & Nighttide Audio / Voice Echoes */}
+        {activeChapter.accentTheme === 'moonlit-shoreline' && (
+          <ShorelineBottleAndAudio
+            onOpenSoundGarden={() => {
+              setGardenInitialTab('sound');
+              setIsOurGardenOpen(true);
+            }}
+          />
+        )}
 
         {/* Step 4: Interactive Flower Notes */}
         <FlowerNotesSection key={activeChapter.id} chapter={activeChapter} />
