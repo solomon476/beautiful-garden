@@ -86,6 +86,13 @@ export const chapterUnlockService = {
       .map((r) => r.chapterId);
   },
 
+  getLockedChapterIds(): string[] {
+    const map = readLocalUnlockMap();
+    return Object.values(map)
+      .filter((r) => r.unlocked === false)
+      .map((r) => r.chapterId);
+  },
+
   isUnlocked(chapterId: string): boolean {
     const map = readLocalUnlockMap();
     return Boolean(map[chapterId]?.unlocked);
@@ -155,15 +162,17 @@ export const chapterUnlockService = {
 
   async setChapterUnlocked(chapterId: string, unlocked: boolean): Promise<ChapterUnlockRecord> {
     const user = authService.getAuthenticatedUser();
-    if (!user || user.username !== 'solomon') {
-      throw new Error('Only Solomon can update chapter activation state.');
+    const isPartnerMember = user && (user.username === 'solomon' || user.username === 'noella');
+    if (!isPartnerMember) {
+      throw new Error('Please sign in as Solomon or Noella to update chapter activation state.');
     }
+    const defaultName = user.username === 'noella' ? 'Noella' : 'Solomon';
     const record: ChapterUnlockRecord = {
       chapterId,
       unlocked,
       updatedAt: new Date().toISOString(),
       updatedBy: user.id,
-      updatedByName: user.displayName || 'Solomon',
+      updatedByName: user.displayName || defaultName,
     };
 
     const nextMap = {

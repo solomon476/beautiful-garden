@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Sparkles, Lock, Unlock, ArrowRight } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { getVisibleChapters } from '../../data/chapters';
 import { chapterUnlockService, type ChapterUnlockRecord } from '../../services/chapterUnlockService';
 import { authService } from '../../services/gardenService';
 import { soundEngine } from '../../utils/audio';
+import { canUserControlChapterUnlock } from '../../utils/chapterHelpers';
 import styles from './ChapterUnlockControl.module.css';
 
 const TARGET_CHAPTER_ID = 'december-linkup-2026';
@@ -20,10 +22,10 @@ export const ChapterUnlockControl: React.FC<ChapterUnlockControlProps> = ({
   const [unlockMap, setUnlockMap] = useState<Record<string, ChapterUnlockRecord>>(() =>
     chapterUnlockService.getUnlockMap()
   );
-  const [isSolomonOwner, setIsSolomonOwner] = useState<boolean>(() => {
-    const authed = authService.getAuthenticatedUser();
-    return Boolean(authed && authed.username === 'solomon');
-  });
+  const [authedUsername, setAuthedUsername] = useState<string>(() =>
+    (authService.getAuthenticatedUser()?.username || '').toLowerCase()
+  );
+  const [referenceDate, setReferenceDate] = useState<Date>(() => new Date());
   const [isConfirmingActivate, setIsConfirmingActivate] = useState<boolean>(false);
   const [isBusy, setIsBusy] = useState<boolean>(false);
 
@@ -31,23 +33,34 @@ export const ChapterUnlockControl: React.FC<ChapterUnlockControlProps> = ({
     const refresh = () => setUnlockMap(chapterUnlockService.getUnlockMap());
     const unsub = chapterUnlockService.subscribe(refresh);
     const unsubAuth = authService.subscribeUser(() => {
-      const authed = authService.getAuthenticatedUser();
-      setIsSolomonOwner(Boolean(authed && authed.username === 'solomon'));
+      setAuthedUsername((authService.getAuthenticatedUser()?.username || '').toLowerCase());
     });
+    const timer = window.setInterval(() => setReferenceDate(new Date()), 30_000);
     void chapterUnlockService.syncFromCloud();
     return () => {
       unsub();
       unsubAuth();
+      window.clearInterval(timer);
     };
   }, []);
 
-  // Only Solomon sees unreleased Chapter 2 controls; Noella only sees Chapter 2 once live.
-  if (!isSolomonOwner) {
+  // Hidden from Noella prior to Dec 12 so the chapter remains a surprise until event day;
+  // starting Dec 12 both Solomon and Noella can toggle it (with 6:00 PM auto-open fallback).
+  if (!canUserControlChapterUnlock(authedUsername, referenceDate)) {
     return null;
   }
 
   const record = unlockMap[TARGET_CHAPTER_ID];
-  const isChapter2Live = Boolean(record?.unlocked);
+  const unlockedIds = Object.values(unlockMap)
+    .filter((r) => Boolean(r.unlocked))
+    .map((r) => r.chapterId);
+  const lockedIds = Object.values(unlockMap)
+    .filter((r) => r.unlocked === false)
+    .map((r) => r.chapterId);
+  const isChapter2Live = getVisibleChapters(referenceDate, unlockedIds, lockedIds).some(
+    (c) => c.id === TARGET_CHAPTER_ID
+  );
+  const isAutoLive = isChapter2Live && record?.unlocked !== true;
 
   const handleToggleChapter2 = async () => {
     if (isBusy) return;
@@ -93,19 +106,27 @@ export const ChapterUnlockControl: React.FC<ChapterUnlockControlProps> = ({
           <div className="min-w-0">
             <div className={styles.titleRow}>
               <h4 className={styles.title}>
-                {isChapter2Live ? 'Chapter 2 is Live' : 'Chapter 2 · Private Solomon Control'}
+                {isChapter2Live
+                  ? 'Chapter 2 is Live'
+                  : authedUsername === 'solomon'
+                    ? 'Chapter 2 · Shared Switch (Auto 6 PM)'
+                    : 'Chapter 2 · Moonlit Shoreline'}
               </h4>
               <span className={`${styles.statusPill} ${isChapter2Live ? styles.statusPillLive : ''}`}>
-                {isChapter2Live ? 'Active' : 'Hidden'}
+                {isChapter2Live ? 'Active' : 'Dec 12 · 6 PM'}
               </span>
             </div>
 
             <p className={styles.desc}>
               {isChapter2Live
-                ? `Activated${record?.updatedByName ? ` by ${record.updatedByName}` : ''} — Chapter 2 story, 5 notes & photo pictorial are open for both of you while Chapter 1 stays saved.`
+                ? isAutoLive
+                  ? 'Auto-opened at 6:00 PM for Dec 12 evening — Chapter 2 is live for both of you while Chapter 1 stays saved.'
+                  : `Activated${record?.updatedByName ? ` by ${record.updatedByName}` : ''} — Chapter 2 story, gallery & passes are open for both of you while Chapter 1 stays saved.`
                 : isConfirmingActivate
-                ? 'Ready to bloom? Only reveal Chapter 2 once a real shared moment has happened.'
-                : 'Completely hidden from Noella until you choose to activate it here after you link up.'}
+                  ? 'Ready to bloom? Chapter 2 will open right now for both of you.'
+                  : authedUsername === 'solomon'
+                    ? 'Stays hidden until Dec 12 · 6:00 PM (auto-opens then if untouched). On Dec 12 both you and Noella can also toggle it early.'
+                    : 'Opens automatically at 6:00 PM tonight — or tap Activate whenever you & Solomon are ready ✨'}
             </p>
           </div>
         </div>

@@ -281,6 +281,24 @@ export interface ChapterUnlockRecord {
  * so prior test unlocks stay inactive on both phones until freshly revealed after linking up.
  */
 export const CHAPTER_2_RESET_EPOCH_ISO = '2026-12-07T04:32:00.000Z';
+export const CHAPTER_2_PARTNER_CONTROL_FROM_ISO = '2026-12-12T00:00:00+03:00';
+export const CHAPTER_2_AUTO_UNLOCK_ISO = '2026-12-12T18:00:00+03:00';
+
+/**
+ * Allows Solomon to control chapter activation anytime, while opening the manual
+ * toggle to Noella starting on December 12 so either partner can reveal it on the day.
+ */
+export function canUserControlChapterUnlock(
+  username?: string | null,
+  referenceDate: Date = new Date()
+): boolean {
+  const normalized = (username || '').trim().toLowerCase();
+  if (normalized === 'solomon') return true;
+  if (normalized === 'noella') {
+    return isChapterActivated(CHAPTER_2_PARTNER_CONTROL_FROM_ISO, referenceDate);
+  }
+  return false;
+}
 
 export function isStalePreResetUnlock(rec: Partial<ChapterUnlockRecord>): boolean {
   if (rec.chapterId !== 'december-linkup-2026') return false;
@@ -314,21 +332,39 @@ export function mergeChapterUnlockRecords(
 
 /**
  * Filters a list of chapters down to those whose `activateAt` schedule has arrived
- * and, when `requiresManualUnlock` is true, whose ID is present in `unlockedManualIds`.
+ * and, when `requiresManualUnlock` is true, whose state is unlocked via explicit
+ * manual activation or an un-suppressed `autoUnlockAt` timestamp fallback.
  */
 export function filterUnlockedChapters<
-  T extends { id: string; activateAt?: string; requiresManualUnlock?: boolean }
+  T extends {
+    id: string;
+    activateAt?: string;
+    requiresManualUnlock?: boolean;
+    autoUnlockAt?: string;
+  }
 >(
   chapters: T[],
   referenceDate: Date = new Date(),
-  unlockedManualIds: string[] = []
+  unlockedManualIds: string[] = [],
+  lockedManualIds: string[] = []
 ): T[] {
   const unlockedSet = new Set(unlockedManualIds);
-  const visible = chapters.filter(
-    (c) =>
-      isChapterActivated(c.activateAt, referenceDate) &&
-      (!c.requiresManualUnlock || unlockedSet.has(c.id))
-  );
+  const lockedSet = new Set(lockedManualIds);
+  const visible = chapters.filter((c) => {
+    if (!isChapterActivated(c.activateAt, referenceDate)) {
+      return false;
+    }
+    if (!c.requiresManualUnlock) {
+      return true;
+    }
+    if (unlockedSet.has(c.id)) {
+      return true;
+    }
+    if (lockedSet.has(c.id)) {
+      return false;
+    }
+    return Boolean(c.autoUnlockAt && isChapterActivated(c.autoUnlockAt, referenceDate));
+  });
   return visible.length > 0 ? visible : chapters.slice(0, 1);
 }
 

@@ -5,7 +5,10 @@ import {
   type PerkOption,
 } from './giftContent';
 import type { ChapterSpotlightConfig } from '../utils/chapterHelpers';
-import { filterUnlockedChapters } from '../utils/chapterHelpers';
+import {
+  CHAPTER_2_AUTO_UNLOCK_ISO,
+  filterUnlockedChapters,
+} from '../utils/chapterHelpers';
 import type { AmbientTrackId, ChapterMusicConfig } from '../utils/audio';
 
 export interface ChapterWelcomeContent {
@@ -92,6 +95,7 @@ export interface GardenChapter {
   accentTheme?: ChapterAccentTheme;
   activateAt?: string; // Optional YYYY-MM-DD or ISO timestamp gating visibility until event morning
   requiresManualUnlock?: boolean; // Stays locked behind in-app Solomon/Noella cloud switch until activated
+  autoUnlockAt?: string; // Optional ISO timestamp fallback to auto-open if not explicitly hidden
   newChapterBanner?: string;
   welcome: ChapterWelcomeContent;
   timing: ChapterTimingContent;
@@ -175,6 +179,7 @@ export const CHAPTERS: GardenChapter[] = [
     eventDateLabel: 'Chapter 2',
     accentTheme: 'moonlit-shoreline',
     requiresManualUnlock: true,
+    autoUnlockAt: CHAPTER_2_AUTO_UNLOCK_ISO,
     newChapterBanner:
       '🌙 Moonlit Shoreline is open — leave notes in a bottle, drop today’s shots, and share both sides of our day.',
     welcome: {
@@ -415,16 +420,18 @@ export const CHAPTERS: GardenChapter[] = [
 
 export function getVisibleChapters(
   referenceDate: Date = new Date(),
-  unlockedManualIds: string[] = []
+  unlockedManualIds: string[] = [],
+  lockedManualIds: string[] = []
 ): GardenChapter[] {
-  return filterUnlockedChapters(CHAPTERS, referenceDate, unlockedManualIds);
+  return filterUnlockedChapters(CHAPTERS, referenceDate, unlockedManualIds, lockedManualIds);
 }
 
 export function getActiveChapter(
   referenceDate: Date = new Date(),
-  unlockedManualIds: string[] = []
+  unlockedManualIds: string[] = [],
+  lockedManualIds: string[] = []
 ): GardenChapter {
-  const visible = getVisibleChapters(referenceDate, unlockedManualIds);
+  const visible = getVisibleChapters(referenceDate, unlockedManualIds, lockedManualIds);
   const latestManualUnlocked = [...visible]
     .filter((c) => Boolean(c.requiresManualUnlock))
     .sort((a, b) => b.chapterNumber - a.chapterNumber)[0];
@@ -444,21 +451,23 @@ export function getActiveChapter(
 export function getChapterById(
   chapterId?: string,
   referenceDate: Date = new Date(),
-  unlockedManualIds: string[] = []
+  unlockedManualIds: string[] = [],
+  lockedManualIds: string[] = []
 ): GardenChapter {
-  const visible = getVisibleChapters(referenceDate, unlockedManualIds);
+  const visible = getVisibleChapters(referenceDate, unlockedManualIds, lockedManualIds);
   if (chapterId) {
     const found = visible.find((c) => c.id === chapterId);
     if (found) return found;
   }
-  return getActiveChapter(referenceDate, unlockedManualIds);
+  return getActiveChapter(referenceDate, unlockedManualIds, lockedManualIds);
 }
 
 export function getChaptersNewestFirst(
   referenceDate: Date = new Date(),
-  unlockedManualIds: string[] = []
+  unlockedManualIds: string[] = [],
+  lockedManualIds: string[] = []
 ): GardenChapter[] {
-  return [...getVisibleChapters(referenceDate, unlockedManualIds)].sort(
+  return [...getVisibleChapters(referenceDate, unlockedManualIds, lockedManualIds)].sort(
     (a, b) => b.chapterNumber - a.chapterNumber
   );
 }

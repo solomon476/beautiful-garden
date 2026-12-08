@@ -57,25 +57,50 @@ function getDevPreviewChapterId(): string | null {
   }
 }
 
+function getEffectiveUnlockLists(
+  baseUnlocked: string[],
+  baseLocked: string[],
+  devPreviewId: string | null
+): { unlockedIds: string[]; lockedIds: string[] } {
+  if (!devPreviewId) {
+    return { unlockedIds: baseUnlocked, lockedIds: baseLocked };
+  }
+  return {
+    unlockedIds: baseUnlocked.includes(devPreviewId)
+      ? baseUnlocked
+      : [...baseUnlocked, devPreviewId],
+    lockedIds: baseLocked.filter((id) => id !== devPreviewId),
+  };
+}
+
+function getResetPathPreservingPreview(devPreviewId: string | null): string {
+  if (typeof window === 'undefined') return '/';
+  if (import.meta.env.DEV && devPreviewId) {
+    return `${window.location.pathname}?previewChapter=${encodeURIComponent(devPreviewId)}`;
+  }
+  return window.location.pathname;
+}
+
 function getInitialUrlState(devPreviewId: string | null): {
   chapterId: string;
   openGarden: boolean;
   initialTab: string;
 } {
-  const baseUnlocked = chapterUnlockService.getUnlockedChapterIds();
-  const unlockedIds =
-    devPreviewId && !baseUnlocked.includes(devPreviewId)
-      ? [...baseUnlocked, devPreviewId]
-      : baseUnlocked;
+  const { unlockedIds, lockedIds } = getEffectiveUnlockLists(
+    chapterUnlockService.getUnlockedChapterIds(),
+    chapterUnlockService.getLockedChapterIds(),
+    devPreviewId
+  );
   if (typeof window !== 'undefined') {
     try {
       const params = new URLSearchParams(window.location.search);
       const chapterParam = devPreviewId || params.get('chapter');
       const tabParam = params.get('tab');
       const validChapter =
-        chapterParam && getVisibleChapters(new Date(), unlockedIds).some((c) => c.id === chapterParam)
+        chapterParam &&
+        getVisibleChapters(new Date(), unlockedIds, lockedIds).some((c) => c.id === chapterParam)
           ? chapterParam
-          : getActiveChapter(new Date(), unlockedIds).id;
+          : getActiveChapter(new Date(), unlockedIds, lockedIds).id;
       return {
         chapterId: validChapter,
         openGarden: Boolean(tabParam),
@@ -86,7 +111,7 @@ function getInitialUrlState(devPreviewId: string | null): {
     }
   }
   return {
-    chapterId: getActiveChapter(new Date(), unlockedIds).id,
+    chapterId: getActiveChapter(new Date(), unlockedIds, lockedIds).id,
     openGarden: false,
     initialTab: 'garden',
   };
@@ -100,7 +125,22 @@ export const App: React.FC = () => {
   const [unlockedManualIds, setUnlockedManualIds] = useState<string[]>(() =>
     chapterUnlockService.getUnlockedChapterIds()
   );
+  const [lockedManualIds, setLockedManualIds] = useState<string[]>(() =>
+    chapterUnlockService.getLockedChapterIds()
+  );
   const unlockedManualIdsRef = useRef<string[]>(unlockedManualIds);
+  const lockedManualIdsRef = useRef<string[]>(lockedManualIds);
+  const referenceDateRef = useRef<Date>(referenceDate);
+  const prevVisibleIdsRef = useRef<string[]>(
+    (() => {
+      const { unlockedIds, lockedIds } = getEffectiveUnlockLists(
+        unlockedManualIds,
+        lockedManualIds,
+        devPreviewChapterId
+      );
+      return getVisibleChapters(referenceDate, unlockedIds, lockedIds).map((c) => c.id);
+    })()
+  );
   const [heroOverrides, setHeroOverrides] = useState<Record<string, ChapterHeroRecord>>(() =>
     chapterHeroService.getHeroMap()
   );
@@ -126,24 +166,33 @@ export const App: React.FC = () => {
 
     const unsubChapters = chapterUnlockService.subscribe(() => {
       const nextUnlocked = chapterUnlockService.getUnlockedChapterIds();
+      const nextLocked = chapterUnlockService.getLockedChapterIds();
       const prevUnlocked = unlockedManualIdsRef.current;
       unlockedManualIdsRef.current = nextUnlocked;
+      lockedManualIdsRef.current = nextLocked;
       setUnlockedManualIds(nextUnlocked);
+      setLockedManualIds(nextLocked);
+
+      const { unlockedIds, lockedIds } = getEffectiveUnlockLists(
+        nextUnlocked,
+        nextLocked,
+        devPreviewChapterId
+      );
+      const now = new Date();
+      const visible = getVisibleChapters(now, unlockedIds, lockedIds);
+      const visibleIds = visible.map((c) => c.id);
+      const newlyVisible = visibleIds.find((id) => !prevVisibleIdsRef.current.includes(id));
+      prevVisibleIdsRef.current = visibleIds;
 
       const newlyAdded = nextUnlocked.find((id) => !prevUnlocked.includes(id));
-      if (newlyAdded) {
-        setSelectedChapterId(newlyAdded);
+      if (newlyAdded || newlyVisible) {
+        setSelectedChapterId(newlyAdded || newlyVisible!);
       } else {
-        setSelectedChapterId((currentSelected) => {
-          const effective =
-            devPreviewChapterId && !nextUnlocked.includes(devPreviewChapterId)
-              ? [...nextUnlocked, devPreviewChapterId]
-              : nextUnlocked;
-          const visible = getVisibleChapters(new Date(), effective);
-          return visible.some((c) => c.id === currentSelected)
+        setSelectedChapterId((currentSelected) =>
+          visible.some((c) => c.id === currentSelected)
             ? currentSelected
-            : getActiveChapter(new Date(), effective).id;
-        });
+            : getActiveChapter(now, unlockedIds, lockedIds).id
+        );
       }
     });
 
@@ -162,18 +211,32 @@ export const App: React.FC = () => {
         void chapterHeroService.syncFromCloud();
       }
     });
-    const checkDateBoundary = () => {
+    const checkScheduleBoundary = () => {
       const next = new Date();
-      setReferenceDate((prev) =>
-        prev.getFullYear() === next.getFullYear() &&
-        prev.getMonth() === next.getMonth() &&
-        prev.getDate() === next.getDate()
-          ? prev
-          : next
+      const prev = referenceDateRef.current;
+      const { unlockedIds, lockedIds } = getEffectiveUnlockLists(
+        unlockedManualIdsRef.current,
+        lockedManualIdsRef.current,
+        devPreviewChapterId
       );
+      const nextVisible = getVisibleChapters(next, unlockedIds, lockedIds).map((c) => c.id);
+      const newlyScheduled = nextVisible.find((id) => !prevVisibleIdsRef.current.includes(id));
+      const dayChanged =
+        prev.getFullYear() !== next.getFullYear() ||
+        prev.getMonth() !== next.getMonth() ||
+        prev.getDate() !== next.getDate();
+
+      if (dayChanged || newlyScheduled) {
+        referenceDateRef.current = next;
+        setReferenceDate(next);
+        prevVisibleIdsRef.current = nextVisible;
+        if (newlyScheduled) {
+          setSelectedChapterId(newlyScheduled);
+        }
+      }
     };
-    const dateTimer = window.setInterval(checkDateBoundary, 60_000);
-    document.addEventListener('visibilitychange', checkDateBoundary);
+    const dateTimer = window.setInterval(checkScheduleBoundary, 30_000);
+    document.addEventListener('visibilitychange', checkScheduleBoundary);
     return () => {
       unsub();
       unsubChapters();
@@ -182,7 +245,7 @@ export const App: React.FC = () => {
       cleanupHeroRealtime();
       cleanupAutoAlerts();
       window.clearInterval(dateTimer);
-      document.removeEventListener('visibilitychange', checkDateBoundary);
+      document.removeEventListener('visibilitychange', checkScheduleBoundary);
     };
   }, [devPreviewChapterId]);
 
@@ -249,13 +312,20 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  const effectiveUnlockedIds =
-    devPreviewChapterId && !unlockedManualIds.includes(devPreviewChapterId)
-      ? [...unlockedManualIds, devPreviewChapterId]
-      : unlockedManualIds;
+  const { unlockedIds: effectiveUnlockedIds, lockedIds: effectiveLockedIds } =
+    getEffectiveUnlockLists(unlockedManualIds, lockedManualIds, devPreviewChapterId);
 
-  const chaptersList = getChaptersNewestFirst(referenceDate, effectiveUnlockedIds);
-  const rawActiveChapter = getChapterById(selectedChapterId, referenceDate, effectiveUnlockedIds);
+  const chaptersList = getChaptersNewestFirst(
+    referenceDate,
+    effectiveUnlockedIds,
+    effectiveLockedIds
+  );
+  const rawActiveChapter = getChapterById(
+    selectedChapterId,
+    referenceDate,
+    effectiveUnlockedIds,
+    effectiveLockedIds
+  );
   const resolvedBackdrop = resolveChapterHeroBackdrop(
     rawActiveChapter.welcome.backdropPhoto,
     heroOverrides[rawActiveChapter.id],
@@ -278,7 +348,12 @@ export const App: React.FC = () => {
   // allow immediate track switching, while useEffect below handles initial mount & cloud sync.
   const handleSelectChapter = (chapterId: string) => {
     setSelectedChapterId(chapterId);
-    const nextChapter = getChapterById(chapterId, referenceDate, effectiveUnlockedIds);
+    const nextChapter = getChapterById(
+      chapterId,
+      referenceDate,
+      effectiveUnlockedIds,
+      effectiveLockedIds
+    );
     syncChapterSoundtrack(nextChapter);
   };
 
@@ -331,7 +406,11 @@ export const App: React.FC = () => {
               setIsOurGardenOpen(false);
               if (typeof window !== 'undefined') {
                 try {
-                  window.history.replaceState(null, '', window.location.pathname);
+                  window.history.replaceState(
+                    null,
+                    '',
+                    getResetPathPreservingPreview(devPreviewChapterId)
+                  );
                 } catch {
                   // ignore
                 }
@@ -467,7 +546,11 @@ export const App: React.FC = () => {
             if (target === 'home') {
               if (typeof window !== 'undefined') {
                 try {
-                  window.history.replaceState(null, '', window.location.pathname);
+                  window.history.replaceState(
+                    null,
+                    '',
+                    getResetPathPreservingPreview(devPreviewChapterId)
+                  );
                 } catch {
                   // ignore
                 }

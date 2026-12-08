@@ -60,6 +60,8 @@ import {
   prioritizeChapterMemories,
   resolveChapterGalleryView,
   resolveMemoryDate,
+  CHAPTER_2_AUTO_UNLOCK_ISO,
+  canUserControlChapterUnlock,
   isChapterActivated,
   isDecember12Date,
   isStalePreResetUnlock,
@@ -706,6 +708,44 @@ test('isChapterActivated gates scheduled chapters and AmbientSoundEngine support
     ),
     ['birthday-2026', 'december-linkup-2026']
   );
+
+  // Hybrid Chapter 2 schedule: locked before Dec 12 6:00 PM EAT, auto-opens at 6:00 PM EAT
+  // if untouched, and stays hidden even after 6:00 PM if explicitly suppressed (lockedIds).
+  const autoChapters = [
+    { id: 'birthday-2026' },
+    {
+      id: 'december-linkup-2026',
+      requiresManualUnlock: true,
+      autoUnlockAt: CHAPTER_2_AUTO_UNLOCK_ISO,
+    },
+  ];
+  assert.deepEqual(
+    filterUnlockedChapters(autoChapters, new Date('2026-12-12T17:59:59+03:00'), [], []).map(
+      (c) => c.id
+    ),
+    ['birthday-2026']
+  );
+  assert.deepEqual(
+    filterUnlockedChapters(autoChapters, new Date('2026-12-12T18:00:00+03:00'), [], []).map(
+      (c) => c.id
+    ),
+    ['birthday-2026', 'december-linkup-2026']
+  );
+  assert.deepEqual(
+    filterUnlockedChapters(
+      autoChapters,
+      new Date('2026-12-12T19:00:00+03:00'),
+      [],
+      ['december-linkup-2026']
+    ).map((c) => c.id),
+    ['birthday-2026']
+  );
+
+  // Control visibility: Solomon always has control; Noella unlocks partner toggle on Dec 12+
+  assert.equal(canUserControlChapterUnlock('solomon', new Date('2026-12-09T09:00:00+03:00')), true);
+  assert.equal(canUserControlChapterUnlock('noella', new Date('2026-12-11T23:59:59+03:00')), false);
+  assert.equal(canUserControlChapterUnlock('noella', new Date('2026-12-12T00:00:00+03:00')), true);
+  assert.equal(canUserControlChapterUnlock('', new Date('2026-12-12T12:00:00+03:00')), false);
 
   // Dec 7+ window catches photos from whichever day Chapter 2 is activated (Dec 7, Dec 10, Dec 12...)
   const ch2Spotlight = prioritizeChapterMemories(
