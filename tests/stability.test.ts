@@ -76,6 +76,11 @@ import {
   mergeChapter2BottleNotes,
   mergeChapter2PassClaims,
 } from '../src/utils/chapter2Helpers.ts';
+import {
+  normalizeGardenUsername,
+  mergeProfileAvatarRecords,
+  resolvePendingLocalAvatarToPush,
+} from '../src/utils/profileAvatarHelpers.ts';
 
 test('dateParser parses flexible hangout date strings and arrival phases', () => {
   const ref = new Date(2026, 10, 27, 15, 0, 0); // Nov 27 2026 15:00
@@ -980,4 +985,55 @@ test('chapter2Helpers merges two-sided recaps, bottle notes, and cloud pass clai
   ]);
   assert.equal(passes['ch2-perk-1'].status, 'fulfilled');
   assert.equal(passes['ch2-perk-2'], undefined);
+});
+
+test('profileAvatarHelpers merges newest avatars and backfills unsynced local custom avatars', () => {
+  assert.equal(normalizeGardenUsername('ella'), 'noella');
+  assert.equal(normalizeGardenUsername('Solomon'), 'solomon');
+  assert.equal(normalizeGardenUsername('stranger'), null);
+
+  const merged = mergeProfileAvatarRecords([
+    {
+      username: 'noella',
+      avatarUrl: '/assets/memories/photo-balcony-peace.jpg',
+      updatedAt: '2026-12-13T10:00:00.000Z',
+      updatedBy: 'user-noella-uuid',
+    },
+    {
+      username: 'noella',
+      avatarUrl: 'data:image/jpeg;base64,/9j/newerCustomAvatar',
+      updatedAt: '2026-12-14T15:30:00.000Z',
+      updatedBy: 'user-noella-uuid',
+    },
+  ]);
+  assert.equal(merged.noella?.avatarUrl, 'data:image/jpeg;base64,/9j/newerCustomAvatar');
+
+  // If Noella picked a custom local photo before cloud sync rolled out, backfill when cloud has none
+  const pendingBackfill = resolvePendingLocalAvatarToPush(
+    { noella: 'data:image/jpeg;base64,/9j/localPhonePhoto' },
+    {},
+    'noella'
+  );
+  assert.deepEqual(pendingBackfill, {
+    username: 'noella',
+    avatarUrl: 'data:image/jpeg;base64,/9j/localPhonePhoto',
+  });
+
+  // Skip backfill when cloud already holds a record or avatar is still the stock default
+  assert.equal(
+    resolvePendingLocalAvatarToPush(
+      { noella: 'data:image/jpeg;base64,/9j/localPhonePhoto' },
+      merged,
+      'noella'
+    ),
+    null
+  );
+  assert.equal(
+    resolvePendingLocalAvatarToPush(
+      { noella: '/assets/memories/photo-sun-portrait.jpg' },
+      {},
+      'noella'
+    ),
+    null
+  );
 });

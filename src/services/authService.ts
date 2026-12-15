@@ -1,5 +1,12 @@
 import { supabase, isLiveSupabaseConfigured } from './supabaseClient';
 import { AUTH_SESSION_STORAGE_KEY, isStoredSessionRecordValid } from '../utils/appSync';
+import { profileAvatarService } from './profileAvatarService';
+import {
+  normalizeGardenUsername,
+  resolvePendingLocalAvatarToPush,
+  type GardenCanonicalUser,
+  type ProfileAvatarRecord,
+} from '../utils/profileAvatarHelpers';
 import type { UserProfile } from '../types/garden';
 
 export interface AuthSession {
@@ -109,6 +116,9 @@ class AuthService {
 
   constructor() {
     this.restoreLocalSessionSync();
+    profileAvatarService.subscribe((merged, remote) => {
+      this.handleCloudAvatarSync(merged, remote);
+    });
     this.init();
   }
 
@@ -249,30 +259,95 @@ class AuthService {
     return base;
   }
 
-  public async updateAvatar(avatarUrl: string, username?: string): Promise<void> {
-    const targetKey = (username || this.getCurrentUser().username).toLowerCase();
-    setAuthItem(`${STORAGE_KEY_CUSTOM_AVATAR}${targetKey}`, avatarUrl);
-    
-    if (AUTHORIZED_PROFILES[targetKey]) {
-      AUTHORIZED_PROFILES[targetKey] = {
-        ...AUTHORIZED_PROFILES[targetKey],
-        avatarUrl,
-      };
+  private applySyncedAvatar(username: GardenCanonicalUser, avatarUrl: string): boolean {
+    const trimmed = avatarUrl.trim();
+    if (!trimmed) return false;
+    const prevStored = getStoredAvatar(username);
+    if (prevStored === trimmed && AUTHORIZED_PROFILES[username]?.avatarUrl === trimmed) {
+      return false;
     }
-    if (this.activeUser && this.activeUser.username.toLowerCase() === targetKey) {
+
+    setAuthItem(`${STORAGE_KEY_CUSTOM_AVATAR}${username}`, trimmed);
+    if (AUTHORIZED_PROFILES[username]) {
+      AUTHORIZED_PROFILES[username] = {
+        ...AUTHORIZED_PROFILES[username],
+        avatarUrl: trimmed,
+      };
+      if (username === 'noella') {
+        AUTHORIZED_PROFILES.ella = AUTHORIZED_PROFILES.noella;
+      }
+    }
+    if (this.activeUser && normalizeGardenUsername(this.activeUser.username) === username) {
       this.activeUser = {
         ...this.activeUser,
-        avatarUrl,
+        avatarUrl: trimmed,
       };
     }
+    return true;
+  }
+
+  private handleCloudAvatarSync(
+    merged: Partial<Record<GardenCanonicalUser, ProfileAvatarRecord>>,
+    remote: Partial<Record<GardenCanonicalUser, ProfileAvatarRecord>>
+  ): void {
+    let changed = false;
+    for (const canonical of ['solomon', 'noella'] as const) {
+      const rec = merged[canonical];
+      if (rec?.avatarUrl && this.applySyncedAvatar(canonical, rec.avatarUrl)) {
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.notifyListeners();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('garden-profile-updated'));
+      }
+    }
+
+    // Backfill an existing device-local custom avatar if the partner picked one
+    // before cloud avatar sync rolled out and Supabase has no cloud row yet.
+    const authed = this.getAuthenticatedUser();
+    const pending = resolvePendingLocalAvatarToPush(
+      {
+        solomon: getStoredAvatar('solomon'),
+        noella: getStoredAvatar('noella'),
+      },
+      remote,
+      authed?.username
+    );
+    if (pending) {
+      void profileAvatarService.saveAvatar(pending.username, pending.avatarUrl, authed?.id);
+    }
+  }
+
+  public async syncAvatarsFromCloud(): Promise<void> {
+    await profileAvatarService.syncFromCloud();
+  }
+
+  public initAvatarRealtime(): () => void {
+    return profileAvatarService.initRealtime();
+  }
+
+  public async updateAvatar(avatarUrl: string, username?: string): Promise<void> {
+    const targetKey = normalizeGardenUsername(username || this.getCurrentUser().username) || 'solomon';
+    const trimmed = avatarUrl.trim();
+    if (!trimmed) return;
+
+    this.applySyncedAvatar(targetKey, trimmed);
     this.notifyListeners();
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
         new CustomEvent('garden-profile-updated', {
-          detail: { username: targetKey, avatarUrl },
+          detail: { username: targetKey, avatarUrl: trimmed },
         })
       );
     }
+
+    await profileAvatarService.saveAvatar(
+      targetKey,
+      trimmed,
+      this.activeUser?.id || AUTHORIZED_PROFILES[targetKey].id
+    );
   }
 
   public subscribeUser(

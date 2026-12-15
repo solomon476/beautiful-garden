@@ -157,8 +157,10 @@ export const App: React.FC = () => {
     const cleanupAutoAlerts = notificationService.enableAutoNotifications();
     void chapterUnlockService.syncFromCloud();
     void chapterHeroService.syncFromCloud();
+    void authService.syncAvatarsFromCloud();
     const cleanupChapterRealtime = chapterUnlockService.initRealtime();
     const cleanupHeroRealtime = chapterHeroService.initRealtime();
+    const cleanupAvatarRealtime = authService.initAvatarRealtime();
 
     const unsubHero = chapterHeroService.subscribe(() => {
       setHeroOverrides(chapterHeroService.getHeroMap());
@@ -209,6 +211,7 @@ export const App: React.FC = () => {
         void ensurePushSubscription(true);
         void chapterUnlockService.syncFromCloud();
         void chapterHeroService.syncFromCloud();
+        void authService.syncAvatarsFromCloud();
       }
     });
     const checkScheduleBoundary = () => {
@@ -243,6 +246,7 @@ export const App: React.FC = () => {
       unsubHero();
       cleanupChapterRealtime();
       cleanupHeroRealtime();
+      cleanupAvatarRealtime();
       cleanupAutoAlerts();
       window.clearInterval(dateTimer);
       document.removeEventListener('visibilitychange', checkScheduleBoundary);
