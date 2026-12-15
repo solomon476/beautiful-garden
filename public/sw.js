@@ -1,4 +1,4 @@
-const CACHE_NAME = 'perfect-time-v90';
+const CACHE_NAME = 'perfect-time-v91';
 
 // Core shell assets for instant load (DO NOT precache HTML so navigation is always fresh)
 const STATIC_ASSETS = [
@@ -44,9 +44,10 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
-  // Do not intercept Vite dev server traffic, non-GET, API, Supabase, version.json, service worker script, or external streams
+  // Do not intercept Vite dev server traffic, non-GET, byte-range media requests, API, Supabase, version.json, service worker script, or external streams
   if (
     event.request.method !== 'GET' ||
+    event.request.headers.has('range') ||
     url.port === '5173' ||
     url.hostname.includes('supabase.co') ||
     url.hostname.includes('spotify.com') ||

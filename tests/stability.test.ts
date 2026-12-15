@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   parseHangoutDate,
   getHangoutTimingState,
@@ -1105,4 +1107,40 @@ test('secretSantaHelpers merges gifts/wishlists and respects anytime vs Christma
   ]);
   assert.equal(wishes.length, 1);
   assert.deepEqual(wishes[0].hints, ['A song recommendation', 'Honest note']);
+});
+
+test('Chapter 2 uses dedicated soundtrack asset and switches cleanly with Chapter 1', () => {
+  const chaptersSource = fs.readFileSync(
+    path.resolve(process.cwd(), 'src', 'data', 'chapters.ts'),
+    'utf8'
+  );
+  assert.ok(chaptersSource.includes("recommendedTrackId: 'chapter'"));
+  assert.ok(chaptersSource.includes("audioUrl: '/assets/chapter-2-song.mp3'"));
+  assert.ok(chaptersSource.includes("label: 'Golden Afternoon Groove'"));
+
+  const assetPath = path.resolve(process.cwd(), 'public', 'assets', 'chapter-2-song.mp3');
+  assert.ok(fs.existsSync(assetPath), `Missing audio asset at ${assetPath}`);
+  assert.ok(fs.statSync(assetPath).size > 100_000, 'Chapter 2 audio asset should be non-trivial MP3');
+
+  const engine = new AmbientSoundEngine();
+  engine.setChapterMusic(null, 'piano', true);
+  assert.equal(engine.getCurrentTrack(), 'piano');
+
+  engine.setChapterMusic(
+    {
+      audioUrl: '/assets/chapter-2-song.mp3',
+      label: 'Golden Afternoon Groove',
+      shortLabel: 'Golden Groove',
+      artist: 'Open Lo-Fi',
+      icon: '🌙',
+    },
+    'chapter',
+    true
+  );
+  assert.equal(engine.getCurrentTrack(), 'chapter');
+  assert.equal(engine.getCurrentTrackMeta().label, 'Golden Afternoon Groove');
+  assert.equal(engine.getCurrentTrackMeta().artist, 'Open Lo-Fi');
+
+  engine.setChapterMusic(null, 'piano', true);
+  assert.equal(engine.getCurrentTrack(), 'piano');
 });
