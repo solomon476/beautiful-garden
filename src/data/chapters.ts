@@ -191,17 +191,10 @@ export const CHAPTERS: GardenChapter[] = [
       chips: ['🌯 Shawarma Street', '🖼️ Dec 12 Gallery', '🎅 Secret Santa', '🌙 Elevation'],
       enterButtonText: 'Step Onto the Shoreline ✨',
       soundPromptText: 'Tap anywhere to begin with sound',
-      recommendedTrackId: 'chapter',
-      customMusic: {
-        audioUrl: '/assets/chapter-2-song.mp3',
-        label: 'Golden Afternoon Groove',
-        shortLabel: 'Golden Groove',
-        artist: 'Open Lo-Fi',
-        icon: '🌙',
-      },
+      recommendedTrackId: 'piano',
       featuredSongHint: {
-        title: 'Golden Afternoon Groove',
-        note: 'Warm R&B slow-jam for Dec 12 ✨',
+        title: 'Until I Found You • Those Eyes',
+        note: 'Play inside Nighttide Audio on Chapter 2 ✨',
       },
       backdropPhoto: {
         url: '/assets/memories/photo-holding-hands.jpg',

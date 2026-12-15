@@ -215,6 +215,18 @@ export const MoonlitShorelineStage: React.FC<MoonlitShorelineStageProps> = ({
                 >
                   Switch track
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playSparkle();
+                    document
+                      .getElementById('shoreline-audio')
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                  className={styles.soundMiniLink}
+                >
+                  Dec 12 Songs ▶
+                </button>
                 {onOpenSound && (
                   <button
                     type="button"

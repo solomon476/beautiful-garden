@@ -1,10 +1,17 @@
-import React, { useState, useEffect } from 'react';
-import { Mic, Music2, Pause, Play, Send, Trash2 } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { ExternalLink, Mic, Music2, Pause, Play, Send, Trash2, VolumeX } from 'lucide-react';
 import { chapter2ActivityService } from '../../services/chapter2ActivityService';
 import type { Chapter2BottleNote } from '../../utils/chapter2Helpers';
 import { authService } from '../../services/authService';
 import { soundGardenService } from '../../services/gardenService';
 import { soundEngine, type AmbientTrackId } from '../../utils/audio';
+import {
+  CHAPTER_2_DEDICATION_SONGS,
+  getDedicationEmbedUrl,
+  getDedicationExternalUrl,
+  type Chapter2DedicationId,
+  type DedicationSourceMode,
+} from '../../utils/chapter2Dedications';
 import { VoiceNoteRecorder } from '../garden/VoiceNoteRecorder';
 import styles from './ShorelineInteractive.module.css';
 
@@ -27,6 +34,11 @@ export const ShorelineBottleAndAudio: React.FC<ShorelineBottleAndAudioProps> = (
   const [track, setTrack] = useState<AmbientTrackId>(soundEngine.getCurrentTrack());
   const [showVoiceRecorder, setShowVoiceRecorder] = useState(false);
   const [voiceSavedMsg, setVoiceSavedMsg] = useState<string | null>(null);
+  const [selectedDedicationId, setSelectedDedicationId] =
+    useState<Chapter2DedicationId>('until-i-found-you');
+  const [dedicationSource, setDedicationSource] = useState<DedicationSourceMode>('youtube');
+  const [ambientYielded, setAmbientYielded] = useState(false);
+  const dedicationIframeRef = useRef<HTMLIFrameElement | null>(null);
 
   useEffect(() => {
     const refresh = () => setNotes(chapter2ActivityService.getCachedBottleNotes());
@@ -38,7 +50,20 @@ export const ShorelineBottleAndAudio: React.FC<ShorelineBottleAndAudioProps> = (
     const unsubTrack = soundEngine.subscribeTrack(setTrack);
     const stopRealtime = chapter2ActivityService.initRealtime();
     void chapter2ActivityService.syncFromCloud();
+
+    const handleWindowBlur = () => {
+      window.setTimeout(() => {
+        if (document.activeElement && document.activeElement === dedicationIframeRef.current) {
+          soundEngine.pauseForForeground('shoreline-dedication');
+          setAmbientYielded(true);
+        }
+      }, 0);
+    };
+    window.addEventListener('blur', handleWindowBlur);
+
     return () => {
+      window.removeEventListener('blur', handleWindowBlur);
+      soundEngine.resumeFromForeground('shoreline-dedication');
       unsub();
       unsubAuth();
       unsubPlay();
@@ -93,6 +118,24 @@ export const ShorelineBottleAndAudio: React.FC<ShorelineBottleAndAudioProps> = (
   };
 
   const trackMeta = soundEngine.getTrackMeta(track);
+  const activeDedication =
+    CHAPTER_2_DEDICATION_SONGS.find((item) => item.id === selectedDedicationId) ||
+    CHAPTER_2_DEDICATION_SONGS[0];
+  const dedicationEmbedUrl = getDedicationEmbedUrl(activeDedication, dedicationSource);
+  const dedicationExternalUrl = getDedicationExternalUrl(activeDedication, dedicationSource);
+
+  const yieldAmbientForDedication = () => {
+    soundEngine.pauseForForeground('shoreline-dedication');
+    setAmbientYielded(true);
+  };
+
+  const restoreAmbientFromDedication = () => {
+    soundEngine.resumeFromForeground('shoreline-dedication');
+    setAmbientYielded(false);
+    if (!soundEngine.getIsPlaying()) {
+      void soundEngine.start();
+    }
+  };
 
   return (
     <section className={styles.wrap} aria-label="Shoreline Bottle & Audio">
@@ -195,10 +238,116 @@ export const ShorelineBottleAndAudio: React.FC<ShorelineBottleAndAudioProps> = (
           </div>
 
           <div className={styles.panelBody}>
+            {/* Dedicated Chapter 2 Song Player: Until I Found You & Those Eyes */}
+            <div className="p-3.5 rounded-xl bg-slate-950/70 border border-amber-300/30 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-[11px] font-mono uppercase tracking-wider text-amber-200">
+                    Dec 12 Dedication • Plays Right Here 🎶
+                  </div>
+                  <div className="text-sm font-semibold text-white">
+                    {activeDedication.artist} — {activeDedication.title}
+                  </div>
+                </div>
+                <div className="inline-flex rounded-full bg-slate-900/90 border border-sky-300/25 p-0.5 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      yieldAmbientForDedication();
+                      setDedicationSource('youtube');
+                    }}
+                    className={`px-2.5 py-1 rounded-full font-semibold transition cursor-pointer ${
+                      dedicationSource === 'youtube'
+                        ? 'bg-amber-400 text-stone-950'
+                        : 'text-sky-100/80 hover:text-white'
+                    }`}
+                  >
+                    YouTube
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      yieldAmbientForDedication();
+                      setDedicationSource('spotify');
+                    }}
+                    className={`px-2.5 py-1 rounded-full font-semibold transition cursor-pointer ${
+                      dedicationSource === 'spotify'
+                        ? 'bg-emerald-400 text-stone-950'
+                        : 'text-sky-100/80 hover:text-white'
+                    }`}
+                  >
+                    Spotify
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {CHAPTER_2_DEDICATION_SONGS.map((song) => {
+                  const selected = song.id === activeDedication.id;
+                  return (
+                    <button
+                      key={song.id}
+                      type="button"
+                      onClick={() => {
+                        yieldAmbientForDedication();
+                        setSelectedDedicationId(song.id);
+                      }}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer ${
+                        selected
+                          ? 'bg-amber-400/20 border-amber-300/65 text-amber-100 shadow-sm'
+                          : 'bg-slate-900/65 border-sky-300/25 text-slate-200/85 hover:border-sky-300/50'
+                      }`}
+                    >
+                      {song.title} — {song.artist}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <p className="text-xs text-sky-100/85 italic">{activeDedication.tagline}</p>
+
+              <div className="rounded-xl overflow-hidden border border-sky-300/20 bg-slate-950/90">
+                <iframe
+                  ref={dedicationIframeRef}
+                  key={`${activeDedication.id}-${dedicationSource}`}
+                  src={dedicationEmbedUrl}
+                  title={`${activeDedication.artist} - ${activeDedication.title}`}
+                  className={dedicationSource === 'spotify' ? 'w-full h-[152px] border-0' : 'w-full aspect-video border-0'}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                  allowFullScreen
+                  loading="lazy"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <button
+                  type="button"
+                  onClick={ambientYielded ? restoreAmbientFromDedication : yieldAmbientForDedication}
+                  className="inline-flex items-center gap-1.5 text-amber-200/90 hover:text-amber-100 cursor-pointer"
+                >
+                  <VolumeX className="w-3.5 h-3.5" />
+                  <span>
+                    {ambientYielded
+                      ? 'Ambient paused for song • Resume backdrop'
+                      : 'Mute background piano while listening'}
+                  </span>
+                </button>
+                <a
+                  href={dedicationExternalUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-sky-200/85 hover:text-white underline underline-offset-2"
+                >
+                  <span>Open in {dedicationSource === 'spotify' ? 'Spotify' : 'YouTube'}</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+            </div>
+
             <div className="p-3.5 rounded-xl bg-slate-950/60 border border-sky-300/20 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <div className="text-[11px] font-mono uppercase tracking-wider text-amber-200">
-                  Now Playing
+                  Ambient Backdrop
                 </div>
                 <div className="text-sm font-semibold text-white truncate">
                   {trackMeta.artist} — {trackMeta.label} {trackMeta.icon}
@@ -206,7 +355,11 @@ export const ShorelineBottleAndAudio: React.FC<ShorelineBottleAndAudioProps> = (
               </div>
               <button
                 type="button"
-                onClick={() => soundEngine.toggle()}
+                onClick={() => {
+                  soundEngine.resumeFromForeground('shoreline-dedication');
+                  setAmbientYielded(false);
+                  soundEngine.toggle();
+                }}
                 className={styles.primaryAmberBtn}
               >
                 {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}

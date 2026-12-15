@@ -89,6 +89,11 @@ import {
   mergeSecretSantaWishlists,
   isSecretSantaGiftOpenable,
 } from '../src/utils/secretSantaHelpers.ts';
+import {
+  CHAPTER_2_DEDICATION_SONGS,
+  getDedicationEmbedUrl,
+  getDedicationExternalUrl,
+} from '../src/utils/chapter2Dedications.ts';
 
 test('dateParser parses flexible hangout date strings and arrival phases', () => {
   const ref = new Date(2026, 10, 27, 15, 0, 0); // Nov 27 2026 15:00
@@ -1109,38 +1114,42 @@ test('secretSantaHelpers merges gifts/wishlists and respects anytime vs Christma
   assert.deepEqual(wishes[0].hints, ['A song recommendation', 'Honest note']);
 });
 
-test('Chapter 2 uses dedicated soundtrack asset and switches cleanly with Chapter 1', () => {
+test('Chapter 2 dedication songs configure Until I Found You & Those Eyes cleanly without lo-fi groove', () => {
   const chaptersSource = fs.readFileSync(
     path.resolve(process.cwd(), 'src', 'data', 'chapters.ts'),
     'utf8'
   );
-  assert.ok(chaptersSource.includes("recommendedTrackId: 'chapter'"));
-  assert.ok(chaptersSource.includes("audioUrl: '/assets/chapter-2-song.mp3'"));
-  assert.ok(chaptersSource.includes("label: 'Golden Afternoon Groove'"));
+  const ch2Section = chaptersSource.slice(chaptersSource.indexOf("id: 'december-linkup-2026'"));
+  const ch2Config = ch2Section.split('POST-DATE DEPLOYMENT TEMPLATE')[0];
+  assert.equal(chaptersSource.includes('Golden Afternoon Groove'), false);
+  assert.equal(ch2Config.includes('/assets/chapter-2-song.mp3'), false);
+  assert.ok(ch2Config.includes('Until I Found You • Those Eyes'));
 
-  const assetPath = path.resolve(process.cwd(), 'public', 'assets', 'chapter-2-song.mp3');
-  assert.ok(fs.existsSync(assetPath), `Missing audio asset at ${assetPath}`);
-  assert.ok(fs.statSync(assetPath).size > 100_000, 'Chapter 2 audio asset should be non-trivial MP3');
+  const unwantedGroovePath = path.resolve(process.cwd(), 'public', 'assets', 'chapter-2-song.mp3');
+  assert.equal(fs.existsSync(unwantedGroovePath), false);
 
-  const engine = new AmbientSoundEngine();
-  engine.setChapterMusic(null, 'piano', true);
-  assert.equal(engine.getCurrentTrack(), 'piano');
+  assert.equal(CHAPTER_2_DEDICATION_SONGS.length, 2);
+  const untilFound = CHAPTER_2_DEDICATION_SONGS[0];
+  const thoseEyes = CHAPTER_2_DEDICATION_SONGS[1];
+  assert.equal(untilFound.artist, 'Stephen Sanchez');
+  assert.equal(untilFound.title, 'Until I Found You');
+  assert.equal(thoseEyes.artist, 'New West');
+  assert.equal(thoseEyes.title, 'Those Eyes');
 
-  engine.setChapterMusic(
-    {
-      audioUrl: '/assets/chapter-2-song.mp3',
-      label: 'Golden Afternoon Groove',
-      shortLabel: 'Golden Groove',
-      artist: 'Open Lo-Fi',
-      icon: '🌙',
-    },
-    'chapter',
-    true
+  assert.equal(
+    getDedicationEmbedUrl(untilFound, 'youtube'),
+    'https://www.youtube-nocookie.com/embed/GxldQ9eX2wo?rel=0&modestbranding=1&playsinline=1'
   );
-  assert.equal(engine.getCurrentTrack(), 'chapter');
-  assert.equal(engine.getCurrentTrackMeta().label, 'Golden Afternoon Groove');
-  assert.equal(engine.getCurrentTrackMeta().artist, 'Open Lo-Fi');
-
-  engine.setChapterMusic(null, 'piano', true);
-  assert.equal(engine.getCurrentTrack(), 'piano');
+  assert.equal(
+    getDedicationEmbedUrl(thoseEyes, 'spotify'),
+    'https://open.spotify.com/embed/track/50x1Ic8CaXkYNvjmxe3WXy?utm_source=generator&theme=0'
+  );
+  assert.equal(
+    getDedicationExternalUrl(untilFound, 'youtube'),
+    'https://www.youtube.com/watch?v=GxldQ9eX2wo'
+  );
+  assert.equal(
+    getDedicationExternalUrl(thoseEyes, 'spotify'),
+    'https://open.spotify.com/track/50x1Ic8CaXkYNvjmxe3WXy'
+  );
 });
