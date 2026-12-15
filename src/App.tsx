@@ -25,6 +25,7 @@ import { ensurePushSubscription } from './services/pushService';
 import { chapterUnlockService } from './services/chapterUnlockService';
 import { chapterHeroService, type ChapterHeroRecord } from './services/chapterHeroService';
 import { soundEngine } from './utils/audio';
+import { chapter2Audio } from './utils/chapter2Dedications';
 import {
   syncInviteParamFromUrl,
   clearRememberedInviteUser,
@@ -41,6 +42,11 @@ import {
 import { resolveChapterHeroBackdrop, isDecember12Date } from './utils/chapterHelpers';
 
 function syncChapterSoundtrack(chapter: GardenChapter) {
+  if (chapter.accentTheme === 'moonlit-shoreline') {
+    soundEngine.stop();
+    return;
+  }
+  chapter2Audio.stop();
   soundEngine.setChapterMusic(
     chapter.welcome.customMusic ?? null,
     chapter.welcome.recommendedTrackId ?? 'piano',
@@ -367,12 +373,18 @@ export const App: React.FC = () => {
   const activeCustomMusic = rawActiveChapter.welcome.customMusic ?? null;
   const activeCustomMusicUrl = activeCustomMusic?.audioUrl ?? '';
   const activeRecommendedTrack = rawActiveChapter.welcome.recommendedTrackId ?? 'piano';
+  const activeChapterTheme = rawActiveChapter.accentTheme ?? 'rose';
 
   useEffect(() => {
+    if (activeChapterTheme === 'moonlit-shoreline') {
+      soundEngine.stop();
+      return;
+    }
+    chapter2Audio.stop();
     soundEngine.setChapterMusic(activeCustomMusic, activeRecommendedTrack, true);
     // Re-sync only when chapter id or configured soundtrack identity changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeChapterId, activeCustomMusicUrl, activeRecommendedTrack]);
+  }, [activeChapterId, activeChapterTheme, activeCustomMusicUrl, activeRecommendedTrack]);
 
   return (
     <div

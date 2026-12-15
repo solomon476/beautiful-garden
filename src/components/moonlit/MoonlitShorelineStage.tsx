@@ -13,7 +13,12 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import type { GardenChapter } from '../../data/chapters';
-import { soundEngine, type AmbientTrackId } from '../../utils/audio';
+import { soundEngine } from '../../utils/audio';
+import {
+  chapter2Audio,
+  CHAPTER_2_DEDICATION_SONGS,
+  type Chapter2DedicationId,
+} from '../../utils/chapter2Dedications';
 import { isDecember12Date } from '../../utils/chapterHelpers';
 import { PwaInstallPrompt } from '../garden/PwaInstallPrompt';
 import { type InviteUserKey } from '../../utils/pwaSetup';
@@ -50,17 +55,20 @@ export const MoonlitShorelineStage: React.FC<MoonlitShorelineStageProps> = ({
   onUnlockInvitedUser,
   onDismissInvite,
 }) => {
-  const [isPlaying, setIsPlaying] = useState<boolean>(soundEngine.getIsPlaying());
-  const [track, setTrack] = useState<AmbientTrackId>(soundEngine.getCurrentTrack());
+  const [isPlaying, setIsPlaying] = useState<boolean>(chapter2Audio.getIsPlaying());
+  const [songId, setSongId] = useState<Chapter2DedicationId>(chapter2Audio.getActiveSongId());
+  const [needsTapUnlock, setNeedsTapUnlock] = useState<boolean>(chapter2Audio.getNeedsTapUnlock());
   const [bloomVisible, setBloomVisible] = useState<boolean>(false);
   const stageRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const unsubPlay = soundEngine.subscribe(setIsPlaying);
-    const unsubTrack = soundEngine.subscribeTrack(setTrack);
+    const unsubPlay = chapter2Audio.subscribe(setIsPlaying);
+    const unsubSong = chapter2Audio.subscribeSong(setSongId);
+    const unsubHint = chapter2Audio.subscribeUnlockHint(setNeedsTapUnlock);
     return () => {
       unsubPlay();
-      unsubTrack();
+      unsubSong();
+      unsubHint();
     };
   }, []);
 
@@ -124,7 +132,7 @@ export const MoonlitShorelineStage: React.FC<MoonlitShorelineStageProps> = ({
   };
 
   const jump = async (sectionId: string) => {
-    await soundEngine.start();
+    chapter2Audio.start();
     soundEngine.playSparkle();
     if (onScrollToSection) {
       onScrollToSection(sectionId);
@@ -133,7 +141,9 @@ export const MoonlitShorelineStage: React.FC<MoonlitShorelineStageProps> = ({
     }
   };
 
-  const trackMeta = soundEngine.getTrackMeta(track);
+  const activeSong =
+    CHAPTER_2_DEDICATION_SONGS.find((song) => song.id === songId) ||
+    CHAPTER_2_DEDICATION_SONGS[0];
   const heroPhotoUrl =
     chapter.welcome.backdropPhoto?.url || '/assets/memories/photo-holding-hands.jpg';
   const isMonochromeHero =
@@ -195,25 +205,38 @@ export const MoonlitShorelineStage: React.FC<MoonlitShorelineStageProps> = ({
                     Chapter 2 Soundtrack
                   </div>
                   <div className={styles.soundtrackSub}>
-                    {trackMeta.artist} — {trackMeta.label}
+                    {activeSong.artist} — {activeSong.title} {activeSong.icon}
                   </div>
                 </div>
                 <button
                   type="button"
-                  onClick={() => soundEngine.toggle()}
+                  onClick={() => chapter2Audio.toggle()}
                   className={styles.soundPlayBtn}
                   aria-label={isPlaying ? 'Pause soundtrack' : 'Play soundtrack'}
                 >
                   {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 ml-0.5" />}
                 </button>
               </div>
+              {needsTapUnlock && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    document
+                      .getElementById('shoreline-audio')
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                  }
+                  className="text-[11px] text-amber-200 underline underline-offset-2 text-left cursor-pointer"
+                >
+                  Tap ▶ inside Nighttide Audio once on phone to unlock playback
+                </button>
+              )}
               <div className={styles.soundActions}>
                 <button
                   type="button"
-                  onClick={() => soundEngine.cycleTrack()}
+                  onClick={() => chapter2Audio.cycleSong()}
                   className={styles.soundMiniLink}
                 >
-                  Switch track
+                  Switch song
                 </button>
                 <button
                   type="button"
@@ -225,7 +248,7 @@ export const MoonlitShorelineStage: React.FC<MoonlitShorelineStageProps> = ({
                   }}
                   className={styles.soundMiniLink}
                 >
-                  Dec 12 Songs ▶
+                  Nighttide Player ▶
                 </button>
                 {onOpenSound && (
                   <button

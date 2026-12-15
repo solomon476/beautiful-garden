@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ExternalLink, Mic, Music2, Pause, Play, Send, Trash2, VolumeX } from 'lucide-react';
+import { ExternalLink, Mic, Music2, Pause, Play, Send, Trash2 } from 'lucide-react';
 import { chapter2ActivityService } from '../../services/chapter2ActivityService';
 import type { Chapter2BottleNote } from '../../utils/chapter2Helpers';
 import { authService } from '../../services/authService';
 import { soundGardenService } from '../../services/gardenService';
-import { soundEngine, type AmbientTrackId } from '../../utils/audio';
+import { soundEngine } from '../../utils/audio';
 import {
+  chapter2Audio,
   CHAPTER_2_DEDICATION_SONGS,
   getDedicationEmbedUrl,
   getDedicationExternalUrl,
@@ -30,14 +31,17 @@ export const ShorelineBottleAndAudio: React.FC<ShorelineBottleAndAudioProps> = (
   const [bottleError, setBottleError] = useState<string | null>(null);
   const [authedUser, setAuthedUser] = useState(() => authService.getAuthenticatedUser());
 
-  const [isPlaying, setIsPlaying] = useState<boolean>(soundEngine.getIsPlaying());
-  const [track, setTrack] = useState<AmbientTrackId>(soundEngine.getCurrentTrack());
+  const [isPlaying, setIsPlaying] = useState<boolean>(chapter2Audio.getIsPlaying());
   const [showVoiceRecorder, setShowVoiceRecorder] = useState(false);
   const [voiceSavedMsg, setVoiceSavedMsg] = useState<string | null>(null);
-  const [selectedDedicationId, setSelectedDedicationId] =
-    useState<Chapter2DedicationId>('until-i-found-you');
-  const [dedicationSource, setDedicationSource] = useState<DedicationSourceMode>('youtube');
-  const [ambientYielded, setAmbientYielded] = useState(false);
+  const [selectedDedicationId, setSelectedDedicationId] = useState<Chapter2DedicationId>(
+    chapter2Audio.getActiveSongId()
+  );
+  const [dedicationSource, setDedicationSource] = useState<DedicationSourceMode>(
+    chapter2Audio.getSourceMode()
+  );
+  const [needsTapUnlock, setNeedsTapUnlock] = useState<boolean>(chapter2Audio.getNeedsTapUnlock());
+  const [initialYoutubeSong] = useState(() => chapter2Audio.getActiveSong());
   const dedicationIframeRef = useRef<HTMLIFrameElement | null>(null);
 
   useEffect(() => {
@@ -46,16 +50,17 @@ export const ShorelineBottleAndAudio: React.FC<ShorelineBottleAndAudioProps> = (
     const unsubAuth = authService.subscribeUser(() =>
       setAuthedUser(authService.getAuthenticatedUser())
     );
-    const unsubPlay = soundEngine.subscribe(setIsPlaying);
-    const unsubTrack = soundEngine.subscribeTrack(setTrack);
+    const unsubPlay = chapter2Audio.subscribe(setIsPlaying);
+    const unsubSong = chapter2Audio.subscribeSong(setSelectedDedicationId);
+    const unsubSource = chapter2Audio.subscribeSource(setDedicationSource);
+    const unsubHint = chapter2Audio.subscribeUnlockHint(setNeedsTapUnlock);
     const stopRealtime = chapter2ActivityService.initRealtime();
     void chapter2ActivityService.syncFromCloud();
 
     const handleWindowBlur = () => {
       window.setTimeout(() => {
         if (document.activeElement && document.activeElement === dedicationIframeRef.current) {
-          soundEngine.pauseForForeground('shoreline-dedication');
-          setAmbientYielded(true);
+          chapter2Audio.markDirectIframeInteraction();
         }
       }, 0);
     };
@@ -63,11 +68,13 @@ export const ShorelineBottleAndAudio: React.FC<ShorelineBottleAndAudioProps> = (
 
     return () => {
       window.removeEventListener('blur', handleWindowBlur);
-      soundEngine.resumeFromForeground('shoreline-dedication');
+      chapter2Audio.unregisterIframe(null);
       unsub();
       unsubAuth();
       unsubPlay();
-      unsubTrack();
+      unsubSong();
+      unsubSource();
+      unsubHint();
       stopRealtime();
     };
   }, []);
@@ -117,25 +124,14 @@ export const ShorelineBottleAndAudio: React.FC<ShorelineBottleAndAudioProps> = (
     }
   };
 
-  const trackMeta = soundEngine.getTrackMeta(track);
   const activeDedication =
     CHAPTER_2_DEDICATION_SONGS.find((item) => item.id === selectedDedicationId) ||
     CHAPTER_2_DEDICATION_SONGS[0];
-  const dedicationEmbedUrl = getDedicationEmbedUrl(activeDedication, dedicationSource);
+  const dedicationEmbedUrl =
+    dedicationSource === 'youtube'
+      ? getDedicationEmbedUrl(initialYoutubeSong, 'youtube', true)
+      : getDedicationEmbedUrl(activeDedication, 'spotify');
   const dedicationExternalUrl = getDedicationExternalUrl(activeDedication, dedicationSource);
-
-  const yieldAmbientForDedication = () => {
-    soundEngine.pauseForForeground('shoreline-dedication');
-    setAmbientYielded(true);
-  };
-
-  const restoreAmbientFromDedication = () => {
-    soundEngine.resumeFromForeground('shoreline-dedication');
-    setAmbientYielded(false);
-    if (!soundEngine.getIsPlaying()) {
-      void soundEngine.start();
-    }
-  };
 
   return (
     <section className={styles.wrap} aria-label="Shoreline Bottle & Audio">
@@ -238,46 +234,52 @@ export const ShorelineBottleAndAudio: React.FC<ShorelineBottleAndAudioProps> = (
           </div>
 
           <div className={styles.panelBody}>
-            {/* Dedicated Chapter 2 Song Player: Until I Found You & Those Eyes */}
+            {/* Primary Chapter 2 Soundtrack Card: Those Eyes (New West) + Until I Found You */}
             <div className="p-3.5 rounded-xl bg-slate-950/70 border border-amber-300/30 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
+                <div className="min-w-0">
                   <div className="text-[11px] font-mono uppercase tracking-wider text-amber-200">
-                    Dec 12 Dedication • Plays Right Here 🎶
+                    Chapter 2 Soundtrack {activeDedication.icon}
                   </div>
-                  <div className="text-sm font-semibold text-white">
+                  <div className="text-sm font-semibold text-white truncate">
                     {activeDedication.artist} — {activeDedication.title}
                   </div>
                 </div>
-                <div className="inline-flex rounded-full bg-slate-900/90 border border-sky-300/25 p-0.5 text-[11px]">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      yieldAmbientForDedication();
-                      setDedicationSource('youtube');
-                    }}
-                    className={`px-2.5 py-1 rounded-full font-semibold transition cursor-pointer ${
-                      dedicationSource === 'youtube'
-                        ? 'bg-amber-400 text-stone-950'
-                        : 'text-sky-100/80 hover:text-white'
-                    }`}
-                  >
-                    YouTube
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      yieldAmbientForDedication();
-                      setDedicationSource('spotify');
-                    }}
-                    className={`px-2.5 py-1 rounded-full font-semibold transition cursor-pointer ${
-                      dedicationSource === 'spotify'
-                        ? 'bg-emerald-400 text-stone-950'
-                        : 'text-sky-100/80 hover:text-white'
-                    }`}
-                  >
-                    Spotify
-                  </button>
+                <div className="flex items-center gap-2">
+                  {dedicationSource === 'youtube' && (
+                    <button
+                      type="button"
+                      onClick={() => chapter2Audio.toggle()}
+                      className={styles.primaryAmberBtn}
+                    >
+                      {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                      <span>{isPlaying ? 'Pause' : 'Play'}</span>
+                    </button>
+                  )}
+                  <div className="inline-flex rounded-full bg-slate-900/90 border border-sky-300/25 p-0.5 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => chapter2Audio.setSourceMode('youtube')}
+                      className={`px-2.5 py-1 rounded-full font-semibold transition cursor-pointer ${
+                        dedicationSource === 'youtube'
+                          ? 'bg-amber-400 text-stone-950'
+                          : 'text-sky-100/80 hover:text-white'
+                      }`}
+                    >
+                      YouTube
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => chapter2Audio.setSourceMode('spotify')}
+                      className={`px-2.5 py-1 rounded-full font-semibold transition cursor-pointer ${
+                        dedicationSource === 'spotify'
+                          ? 'bg-emerald-400 text-stone-950'
+                          : 'text-sky-100/80 hover:text-white'
+                      }`}
+                    >
+                      Spotify
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -288,10 +290,7 @@ export const ShorelineBottleAndAudio: React.FC<ShorelineBottleAndAudioProps> = (
                     <button
                       key={song.id}
                       type="button"
-                      onClick={() => {
-                        yieldAmbientForDedication();
-                        setSelectedDedicationId(song.id);
-                      }}
+                      onClick={() => chapter2Audio.selectSong(song.id, true)}
                       className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer ${
                         selected
                           ? 'bg-amber-400/20 border-amber-300/65 text-amber-100 shadow-sm'
@@ -306,32 +305,38 @@ export const ShorelineBottleAndAudio: React.FC<ShorelineBottleAndAudioProps> = (
 
               <p className="text-xs text-sky-100/85 italic">{activeDedication.tagline}</p>
 
+              {needsTapUnlock && dedicationSource === 'youtube' && (
+                <p className="text-[11px] text-amber-200 font-medium">
+                  Tap ▶ inside the player below once if your browser paused remote autoplay.
+                </p>
+              )}
+
               <div className="rounded-xl overflow-hidden border border-sky-300/20 bg-slate-950/90">
                 <iframe
                   ref={dedicationIframeRef}
-                  key={`${activeDedication.id}-${dedicationSource}`}
+                  key={dedicationSource === 'spotify' ? `spotify-${activeDedication.id}` : 'youtube-c2-primary'}
                   src={dedicationEmbedUrl}
                   title={`${activeDedication.artist} - ${activeDedication.title}`}
+                  onLoad={() => {
+                    if (dedicationSource === 'youtube') {
+                      chapter2Audio.notifyIframeLoad(
+                        dedicationIframeRef.current,
+                        initialYoutubeSong.youtubeId
+                      );
+                    } else {
+                      chapter2Audio.unregisterIframe(dedicationIframeRef.current);
+                    }
+                  }}
                   className={dedicationSource === 'spotify' ? 'w-full h-[152px] border-0' : 'w-full aspect-video border-0'}
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
                   allowFullScreen
-                  loading="lazy"
                 />
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                <button
-                  type="button"
-                  onClick={ambientYielded ? restoreAmbientFromDedication : yieldAmbientForDedication}
-                  className="inline-flex items-center gap-1.5 text-amber-200/90 hover:text-amber-100 cursor-pointer"
-                >
-                  <VolumeX className="w-3.5 h-3.5" />
-                  <span>
-                    {ambientYielded
-                      ? 'Ambient paused for song • Resume backdrop'
-                      : 'Mute background piano while listening'}
-                  </span>
-                </button>
+                <span className="text-slate-300/85">
+                  Loops gently across Chapter 2 ✨
+                </span>
                 <a
                   href={dedicationExternalUrl}
                   target="_blank"
@@ -344,46 +349,26 @@ export const ShorelineBottleAndAudio: React.FC<ShorelineBottleAndAudioProps> = (
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-950/60 border border-sky-300/20 flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="text-[11px] font-mono uppercase tracking-wider text-amber-200">
-                  Ambient Backdrop
-                </div>
-                <div className="text-sm font-semibold text-white truncate">
-                  {trackMeta.artist} — {trackMeta.label} {trackMeta.icon}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.resumeFromForeground('shoreline-dedication');
-                  setAmbientYielded(false);
-                  soundEngine.toggle();
-                }}
-                className={styles.primaryAmberBtn}
-              >
-                {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                <span>{isPlaying ? 'Pause' : 'Listen'}</span>
-              </button>
-            </div>
-
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => {
                   soundEngine.playSparkle();
-                  soundEngine.cycleTrack();
+                  chapter2Audio.cycleSong();
                 }}
                 className={styles.secondarySkyBtn}
               >
                 <Music2 className="w-3.5 h-3.5" />
-                <span>Switch Track</span>
+                <span>Switch Song</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => {
                   soundEngine.playSparkle();
+                  if (!showVoiceRecorder) {
+                    chapter2Audio.pause();
+                  }
                   setShowVoiceRecorder((prev) => !prev);
                 }}
                 className={styles.secondarySkyBtn}

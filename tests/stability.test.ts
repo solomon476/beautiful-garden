@@ -90,6 +90,7 @@ import {
   isSecretSantaGiftOpenable,
 } from '../src/utils/secretSantaHelpers.ts';
 import {
+  chapter2Audio,
   CHAPTER_2_DEDICATION_SONGS,
   getDedicationEmbedUrl,
   getDedicationExternalUrl,
@@ -1114,7 +1115,7 @@ test('secretSantaHelpers merges gifts/wishlists and respects anytime vs Christma
   assert.deepEqual(wishes[0].hints, ['A song recommendation', 'Honest note']);
 });
 
-test('Chapter 2 dedication songs configure Until I Found You & Those Eyes cleanly without lo-fi groove', () => {
+test('Chapter 2 uses Those Eyes as primary independent soundtrack with zero Tom Odell or lo-fi groove', () => {
   const chaptersSource = fs.readFileSync(
     path.resolve(process.cwd(), 'src', 'data', 'chapters.ts'),
     'utf8'
@@ -1123,33 +1124,39 @@ test('Chapter 2 dedication songs configure Until I Found You & Those Eyes cleanl
   const ch2Config = ch2Section.split('POST-DATE DEPLOYMENT TEMPLATE')[0];
   assert.equal(chaptersSource.includes('Golden Afternoon Groove'), false);
   assert.equal(ch2Config.includes('/assets/chapter-2-song.mp3'), false);
-  assert.ok(ch2Config.includes('Until I Found You • Those Eyes'));
+  assert.equal(ch2Config.includes("recommendedTrackId: 'piano'"), false);
+  assert.ok(ch2Config.includes('New West — Those Eyes'));
 
   const unwantedGroovePath = path.resolve(process.cwd(), 'public', 'assets', 'chapter-2-song.mp3');
   assert.equal(fs.existsSync(unwantedGroovePath), false);
 
   assert.equal(CHAPTER_2_DEDICATION_SONGS.length, 2);
-  const untilFound = CHAPTER_2_DEDICATION_SONGS[0];
-  const thoseEyes = CHAPTER_2_DEDICATION_SONGS[1];
-  assert.equal(untilFound.artist, 'Stephen Sanchez');
-  assert.equal(untilFound.title, 'Until I Found You');
+  const thoseEyes = CHAPTER_2_DEDICATION_SONGS[0];
+  const untilFound = CHAPTER_2_DEDICATION_SONGS[1];
   assert.equal(thoseEyes.artist, 'New West');
   assert.equal(thoseEyes.title, 'Those Eyes');
+  assert.equal(untilFound.artist, 'Stephen Sanchez');
+  assert.equal(untilFound.title, 'Until I Found You');
+
+  assert.equal(chapter2Audio.getActiveSongId(), 'those-eyes');
+  assert.equal(chapter2Audio.getActiveSong().title, 'Those Eyes');
+  assert.equal(chapter2Audio.cycleSong(), 'until-i-found-you');
+  assert.equal(chapter2Audio.cycleSong(), 'those-eyes');
 
   assert.equal(
-    getDedicationEmbedUrl(untilFound, 'youtube'),
-    'https://www.youtube-nocookie.com/embed/GxldQ9eX2wo?rel=0&modestbranding=1&playsinline=1'
+    getDedicationEmbedUrl(thoseEyes, 'youtube'),
+    'https://www.youtube.com/embed/GDND88fqt1o?rel=0&modestbranding=1&playsinline=1&loop=1&playlist=GDND88fqt1o&enablejsapi=1&widgetid=1'
   );
   assert.equal(
     getDedicationEmbedUrl(thoseEyes, 'spotify'),
     'https://open.spotify.com/embed/track/50x1Ic8CaXkYNvjmxe3WXy?utm_source=generator&theme=0'
   );
   assert.equal(
-    getDedicationExternalUrl(untilFound, 'youtube'),
-    'https://www.youtube.com/watch?v=GxldQ9eX2wo'
+    getDedicationExternalUrl(thoseEyes, 'youtube'),
+    'https://www.youtube.com/watch?v=GDND88fqt1o'
   );
   assert.equal(
-    getDedicationExternalUrl(thoseEyes, 'spotify'),
-    'https://open.spotify.com/track/50x1Ic8CaXkYNvjmxe3WXy'
+    getDedicationExternalUrl(untilFound, 'spotify'),
+    'https://open.spotify.com/track/0T5iIrXA4p5GsubkhuBIKV'
   );
 });

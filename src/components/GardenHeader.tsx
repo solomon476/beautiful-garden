@@ -4,6 +4,11 @@ import {
   soundEngine,
   type AmbientTrackId,
 } from '../utils/audio';
+import {
+  chapter2Audio,
+  CHAPTER_2_DEDICATION_SONGS,
+  type Chapter2DedicationId,
+} from '../utils/chapter2Dedications';
 import { notificationService } from '../services/notificationService';
 import { authService } from '../services/gardenService';
 import type { ChapterAccentTheme } from '../data/chapters';
@@ -24,6 +29,8 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({
 }) => {
   const [isPlaying, setIsPlaying] = useState<boolean>(soundEngine.getIsPlaying());
   const [track, setTrack] = useState<AmbientTrackId>(soundEngine.getCurrentTrack());
+  const [ch2Playing, setCh2Playing] = useState<boolean>(chapter2Audio.getIsPlaying());
+  const [ch2SongId, setCh2SongId] = useState<Chapter2DedicationId>(chapter2Audio.getActiveSongId());
   const [unreadCount, setUnreadCount] = useState<number>(0);
 
   useEffect(() => {
@@ -61,18 +68,40 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({
     const unsubTrack = soundEngine.subscribeTrack((next) => {
       setTrack(next);
     });
+    const unsubCh2Play = chapter2Audio.subscribe((playing) => {
+      setCh2Playing(playing);
+    });
+    const unsubCh2Song = chapter2Audio.subscribeSong((songId) => {
+      setCh2SongId(songId);
+    });
     return () => {
       unsubPlay();
       unsubTrack();
+      unsubCh2Play();
+      unsubCh2Song();
     };
   }, []);
 
+  const isMoonlit = accentTheme === 'moonlit-shoreline';
+
   const handleToggleSound = () => {
+    if (isMoonlit) {
+      chapter2Audio.toggle();
+      return;
+    }
     soundEngine.toggle();
   };
 
   const handleCycleTrack = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (isMoonlit) {
+      const nextSongId = chapter2Audio.cycleSong();
+      setCh2SongId(nextSongId);
+      if (!chapter2Audio.getIsPlaying()) {
+        chapter2Audio.start();
+      }
+      return;
+    }
     const nextTrack = soundEngine.cycleTrack();
     setTrack(nextTrack);
     if (!soundEngine.getIsPlaying()) {
@@ -80,9 +109,19 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({
     }
   };
 
-  const trackMeta = soundEngine.getTrackMeta(track);
-
-  const isMoonlit = accentTheme === 'moonlit-shoreline';
+  const activeCh2Song =
+    CHAPTER_2_DEDICATION_SONGS.find((song) => song.id === ch2SongId) ||
+    CHAPTER_2_DEDICATION_SONGS[0];
+  const effectiveIsPlaying = isMoonlit ? ch2Playing : isPlaying;
+  const trackMeta = isMoonlit
+    ? {
+        label: activeCh2Song.title,
+        shortLabel: activeCh2Song.shortLabel,
+        artist: activeCh2Song.artist,
+        description: activeCh2Song.tagline,
+        icon: activeCh2Song.icon,
+      }
+    : soundEngine.getTrackMeta(track);
 
   const navItems = isMoonlit
     ? [
@@ -170,15 +209,15 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({
           <button
             type="button"
             onClick={handleToggleSound}
-            className={`${styles.soundToggleBtn} ${isPlaying ? styles.soundToggleBtnPlaying : ''}`}
+            className={`${styles.soundToggleBtn} ${effectiveIsPlaying ? styles.soundToggleBtnPlaying : ''}`}
             title={
-              isPlaying
+              effectiveIsPlaying
                 ? `Pause ${trackMeta.artist} — ${trackMeta.label}`
                 : `Play ${trackMeta.artist} — ${trackMeta.label}`
             }
-            aria-label={isPlaying ? 'Pause music' : 'Play music'}
+            aria-label={effectiveIsPlaying ? 'Pause music' : 'Play music'}
           >
-            {isPlaying ? (
+            {effectiveIsPlaying ? (
               <>
                 <Volume2 className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                 <span className={styles.soundLabel}>
@@ -204,16 +243,16 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({
             )}
           </button>
 
-          {/* Track Switcher Button: Cycles Piano -> Vocal -> Music Box */}
+          {/* Track Switcher Button */}
           <button
             type="button"
             onClick={handleCycleTrack}
             className={styles.trackBtn}
-            title={`Soundtrack: ${trackMeta.label} (${trackMeta.description}). Tap to switch mode.`}
+            title={`Soundtrack: ${trackMeta.label} (${trackMeta.description}). Tap to switch song.`}
             aria-label="Switch background music mode"
           >
             <Disc3
-              className={`w-3 h-3 text-pink-400 shrink-0 ${isPlaying ? styles.spinDisc : ''}`}
+              className={`w-3 h-3 text-pink-400 shrink-0 ${effectiveIsPlaying ? styles.spinDisc : ''}`}
             />
             <span>{trackMeta.shortLabel}</span>
           </button>

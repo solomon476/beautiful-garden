@@ -191,10 +191,9 @@ export const CHAPTERS: GardenChapter[] = [
       chips: ['🌯 Shawarma Street', '🖼️ Dec 12 Gallery', '🎅 Secret Santa', '🌙 Elevation'],
       enterButtonText: 'Step Onto the Shoreline ✨',
       soundPromptText: 'Tap anywhere to begin with sound',
-      recommendedTrackId: 'piano',
       featuredSongHint: {
-        title: 'Until I Found You • Those Eyes',
-        note: 'Play inside Nighttide Audio on Chapter 2 ✨',
+        title: 'New West — Those Eyes',
+        note: 'Chapter 2 primary soundtrack • plus Until I Found You ✨',
       },
       backdropPhoto: {
         url: '/assets/memories/photo-holding-hands.jpg',
