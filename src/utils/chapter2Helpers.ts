@@ -1,3 +1,5 @@
+import { CHAPTER_2_RESET_EPOCH_ISO } from './chapterHelpers.ts';
+
 export type Chapter2RecapPromptId = 'highlight' | 'vibe' | 'next';
 
 export interface Chapter2RecapEntry {
@@ -35,18 +37,18 @@ export const CHAPTER_2_RECAP_PROMPTS: Array<{
 }> = [
   {
     id: 'highlight',
-    label: 'Best laugh or unexpected highlight?',
-    placeholder: 'That moment when...',
+    label: 'Best story or funny moment from Dec 12?',
+    placeholder: 'Getting lost in town or across the table...',
   },
   {
     id: 'vibe',
-    label: 'Rate the energy / vibe out of 10',
-    placeholder: 'e.g. 10/10 — effortless from the start ✨',
+    label: 'Rate the Dec 12 energy & connection',
+    placeholder: 'e.g. 10/10 — effortless & just the first of many ✨',
   },
   {
     id: 'next',
-    label: 'One thing we have to do next round?',
-    placeholder: 'Sunset walk, ice cream spot, or...',
+    label: 'What should our next chapter outing be?',
+    placeholder: 'Sunset cruise, scenic walk, or...',
   },
 ];
 
@@ -86,15 +88,24 @@ export function mergeChapter2BottleNotes(
   );
 }
 
+export function isStalePreResetPassClaim(
+  claim?: Partial<Chapter2PassClaim> | null
+): boolean {
+  if (!claim) return true;
+  const ts = Date.parse(claim.updatedAt || claim.claimedAt || '');
+  return !Number.isFinite(ts) || ts < Date.parse(CHAPTER_2_RESET_EPOCH_ISO);
+}
+
 /**
- * Merges Chapter 2 Link-Up pass claims per passId using newest update timestamp.
+ * Merges Chapter 2 Link-Up pass claims per passId using newest update timestamp,
+ * ignoring pre-reset test claims so passes appear fresh for real claiming.
  */
 export function mergeChapter2PassClaims(
   claims: Chapter2PassClaim[]
 ): Record<string, Chapter2PassClaim> {
   const byPass: Record<string, Chapter2PassClaim> = {};
   for (const claim of claims) {
-    if (!claim || !claim.passId) continue;
+    if (!claim || !claim.passId || isStalePreResetPassClaim(claim)) continue;
     const prev = byPass[claim.passId];
     if (!prev || (Date.parse(claim.updatedAt) || 0) >= (Date.parse(prev.updatedAt) || 0)) {
       byPass[claim.passId] = claim;

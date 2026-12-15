@@ -948,6 +948,16 @@ test('chapter2Helpers merges two-sided recaps, bottle notes, and cloud pass clai
 
   const passes = mergeChapter2PassClaims([
     {
+      passId: 'ch2-perk-2',
+      perkTitle: 'First Round / Dessert On Me',
+      perkDescription: 'Old pre-reset test claim',
+      status: 'claimed',
+      claimedBy: 'user-solomon-uuid',
+      claimedByName: 'Solomon',
+      claimedAt: '2026-12-07T04:00:31.794Z',
+      updatedAt: '2026-12-07T04:00:31.794Z',
+    },
+    {
       passId: 'ch2-perk-1',
       perkTitle: 'Full Aux Control',
       perkDescription: 'Music pass',
@@ -969,4 +979,5 @@ test('chapter2Helpers merges two-sided recaps, bottle notes, and cloud pass clai
     },
   ]);
   assert.equal(passes['ch2-perk-1'].status, 'fulfilled');
+  assert.equal(passes['ch2-perk-2'], undefined);
 });

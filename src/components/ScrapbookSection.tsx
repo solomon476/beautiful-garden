@@ -140,9 +140,13 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({
   const seenIds = new Set<string>();
   const seenMedia = new Set<string>();
   const dedupedMemories: MemoryItem[] = [];
-  // User-uploaded archive memories come first; fallback to chapter / giftContent memories if none uploaded
+  // Curated chapter memories always appear cleanly alongside user-uploaded archive entries
+  const curatedChapterMemories = chapter.chapterMemories || [];
   const fallbackMemories = chapter.fallbackMemories || giftContent.memories;
-  const sourceList = archiveMemories.length > 0 ? archiveMemories : fallbackMemories;
+  const sourceList =
+    archiveMemories.length > 0
+      ? [...curatedChapterMemories, ...archiveMemories]
+      : [...curatedChapterMemories, ...fallbackMemories];
   for (const m of sourceList) {
     const mediaKey = m.videoMediaId || m.videoUrl || m.photoUrl || m.id;
     if (!seenIds.has(m.id) && !seenMedia.has(mediaKey) && !deletedIds.has(m.id)) {
@@ -400,6 +404,11 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({
                     src={memory.photoUrl || '/assets/memories/photo-holding-hands.jpg'}
                     alt={memory.altText || memory.title}
                     className="archive-card-image"
+                    style={
+                      memory.objectPosition
+                        ? { objectPosition: memory.objectPosition }
+                        : undefined
+                    }
                     loading="lazy"
                     onError={(e) => {
                       (e.target as HTMLImageElement).src = '/assets/dreamy_night_garden.jpg';
@@ -556,6 +565,11 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({
                     src={memory.photoUrl || '/assets/memories/photo-holding-hands.jpg'}
                     alt={memory.title}
                     className="w-full h-full object-cover object-[center_18%] group-hover:scale-105 transition-transform duration-500"
+                    style={
+                      memory.objectPosition
+                        ? { objectPosition: memory.objectPosition }
+                        : undefined
+                    }
                     loading="lazy"
                   />
 

@@ -84,7 +84,8 @@ export const chapter2ActivityService = {
   },
 
   getCachedPassClaims(): Record<string, Chapter2PassClaim> {
-    return readLocalJson<Record<string, Chapter2PassClaim>>(STORAGE_KEY_PASS, {});
+    const cached = readLocalJson<Record<string, Chapter2PassClaim>>(STORAGE_KEY_PASS, {});
+    return mergeChapter2PassClaims(Object.values(cached));
   },
 
   subscribe(listener: () => void): () => void {
