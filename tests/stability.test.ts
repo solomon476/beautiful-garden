@@ -81,6 +81,12 @@ import {
   mergeProfileAvatarRecords,
   resolvePendingLocalAvatarToPush,
 } from '../src/utils/profileAvatarHelpers.ts';
+import {
+  SECRET_SANTA_CATEGORIES,
+  mergeSecretSantaGifts,
+  mergeSecretSantaWishlists,
+  isSecretSantaGiftOpenable,
+} from '../src/utils/secretSantaHelpers.ts';
 
 test('dateParser parses flexible hangout date strings and arrival phases', () => {
   const ref = new Date(2026, 10, 27, 15, 0, 0); // Nov 27 2026 15:00
@@ -1036,4 +1042,67 @@ test('profileAvatarHelpers merges newest avatars and backfills unsynced local cu
     ),
     null
   );
+});
+
+test('secretSantaHelpers merges gifts/wishlists and respects anytime vs Christmas reveal timing', () => {
+  assert.equal(SECRET_SANTA_CATEGORIES.length, 5);
+
+  const gifts = mergeSecretSantaGifts([
+    {
+      id: 'santa-1',
+      senderId: 'user-solomon-uuid',
+      senderName: 'Solomon 🌿',
+      recipientUsername: 'noella',
+      category: 'letter',
+      title: 'Midnight Note',
+      clue: 'For late nights',
+      message: 'Secret gift text',
+      revealMode: 'anytime',
+      createdAt: '2026-12-15T06:00:00.000Z',
+      updatedAt: '2026-12-15T06:00:00.000Z',
+    },
+    {
+      id: 'santa-1',
+      senderId: 'user-solomon-uuid',
+      senderName: 'Solomon 🌿',
+      recipientUsername: 'noella',
+      category: 'letter',
+      title: 'Midnight Note',
+      clue: 'For late nights',
+      message: 'Secret gift text',
+      revealMode: 'anytime',
+      createdAt: '2026-12-15T06:00:00.000Z',
+      updatedAt: '2026-12-15T09:00:00.000Z',
+      unwrappedAt: '2026-12-15T09:00:00.000Z',
+      reactionEmoji: '❤️',
+    },
+  ]);
+  assert.equal(gifts.length, 1);
+  assert.equal(gifts[0].reactionEmoji, '❤️');
+  assert.equal(isSecretSantaGiftOpenable({ revealMode: 'anytime' }), true);
+  assert.equal(
+    isSecretSantaGiftOpenable({ revealMode: 'christmas' }, new Date('2026-12-24T23:59:59+03:00')),
+    false
+  );
+  assert.equal(
+    isSecretSantaGiftOpenable({ revealMode: 'christmas' }, new Date('2026-12-25T00:00:00+03:00')),
+    true
+  );
+
+  const wishes = mergeSecretSantaWishlists([
+    {
+      userId: 'user-noella-uuid',
+      userName: 'Noella ✨',
+      hints: ['Old hint'],
+      updatedAt: '2026-12-15T06:00:00.000Z',
+    },
+    {
+      userId: 'user-noella-uuid',
+      userName: 'Noella ✨',
+      hints: ['A song recommendation', '  ', 'Honest note'],
+      updatedAt: '2026-12-15T07:00:00.000Z',
+    },
+  ]);
+  assert.equal(wishes.length, 1);
+  assert.deepEqual(wishes[0].hints, ['A song recommendation', 'Honest note']);
 });

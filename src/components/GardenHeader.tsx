@@ -88,9 +88,9 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({
     ? [
         { id: 'timing', label: 'Cove' },
         { id: 'memories', label: 'Gallery' },
-        { id: 'shoreline-bottle', label: 'Bottle' },
-        { id: 'notes', label: 'Flip Cards' },
+        { id: 'notes', label: 'Cards' },
         { id: 'surprise', label: 'Passes' },
+        { id: 'secret-santa', label: 'Santa' },
         { id: 'letter', label: 'Letter' },
       ]
     : [

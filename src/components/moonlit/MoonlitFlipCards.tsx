@@ -76,7 +76,7 @@ export const MoonlitFlipCards: React.FC<MoonlitFlipCardsProps> = ({ chapter }) =
                 <div className={`${styles.flipFace} ${styles.flipFront}`}>
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-mono uppercase tracking-wider text-sky-200">
-                      Keepsake 0{idx + 1}
+                      Keepsake {String(idx + 1).padStart(2, '0')}
                     </span>
                     <span className="text-xl">{item.emoji}</span>
                   </div>

@@ -10,6 +10,7 @@ import { FinalLetterSection } from './components/FinalLetterSection';
 import { MobileBottomNav } from './components/garden/MobileBottomNav';
 import { LiveNotificationToast } from './components/garden/LiveNotificationToast';
 import { ShorelineBottleAndAudio } from './components/moonlit/ShorelineBottleAndAudio';
+import { SecretSantaSection } from './components/moonlit/SecretSantaSection';
 import { lazyNamedWithRetry } from './utils/lazyRecovery';
 import { OurGardenModal } from './components/garden/OurGardenModal';
 
@@ -295,6 +296,7 @@ export const App: React.FC = () => {
         'shoreline-audio',
         'notes',
         'surprise',
+        'secret-santa',
         'letter',
       ];
       const scrollPos = window.scrollY + 200;
@@ -500,6 +502,11 @@ export const App: React.FC = () => {
 
         {/* Step 5: Playful VIP Perk Card */}
         <HiddenSurpriseSection key={`surprise-${activeChapter.id}`} chapter={activeChapter} />
+
+        {/* Chapter 2 Exclusive: App-Synced Secret Santa Exchange */}
+        {activeChapter.accentTheme === 'moonlit-shoreline' && (
+          <SecretSantaSection key={`santa-${activeChapter.id}`} />
+        )}
 
         {/* Step 6: The Final Letter */}
         <FinalLetterSection
