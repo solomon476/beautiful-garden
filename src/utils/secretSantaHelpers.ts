@@ -17,12 +17,43 @@ export interface SecretSantaGift {
   clue: string;
   message: string;
   trackLink?: string;
+  voiceDataUrl?: string;
+  voiceDuration?: number;
+  photoDataUrl?: string;
   revealMode: SecretSantaRevealMode;
   createdAt: string;
   updatedAt: string;
   unwrappedAt?: string;
   thankYouNote?: string;
   reactionEmoji?: string;
+}
+
+export interface SecretSantaStarter {
+  id: string;
+  label: string;
+  category: SecretSantaCategory;
+  title: string;
+  clue: string;
+  message: string;
+  trackLink?: string;
+}
+
+export interface SecretSantaCountdown {
+  isChristmasArrived: boolean;
+  days: number;
+  hours: number;
+  minutes: number;
+  seconds: number;
+  label: string;
+}
+
+export interface SecretSantaStats {
+  totalGifts: number;
+  sealedForMe: number;
+  openableForMe: number;
+  heldUntilChristmasForMe: number;
+  wrappedByMe: number;
+  unwrappedTotal: number;
 }
 
 export interface SecretSantaWishlist {
@@ -72,14 +103,58 @@ export const SECRET_SANTA_CATEGORIES: Array<{
   },
 ];
 
+export const SECRET_SANTA_GIFT_STARTERS: readonly SecretSantaStarter[] = [
+  {
+    id: 'dec12-to-christmas',
+    label: 'Dec 12 → Christmas 💌',
+    category: 'letter',
+    title: 'From Dec 12 to Christmas ✨',
+    clue: 'Open when everything is quiet tonight',
+    message:
+      'I still smile thinking about Shawarma Street and getting lost together in town — somehow taking the long turn turned into my favorite part of the day. Everything since Saturday has felt like a real elevation, and I’m looking forward to many more days like that with you ✨',
+  },
+  {
+    id: 'midnight-voice-box',
+    label: 'Midnight Voice Box 🎙️',
+    category: 'wish',
+    title: 'A Voice Box For Your Night 🎙️',
+    clue: 'Put your earphones in before tapping unwrap',
+    message:
+      'Even since we aren’t meeting before Christmas, I wanted you to have a real voice message sealed inside your Secret Santa box tonight 🌙',
+  },
+  {
+    id: 'dec12-song-box',
+    label: 'Song & 5 Details 🎶',
+    category: 'playlist',
+    title: 'Those Eyes • Dec 12 Replay 🎶',
+    clue: 'For sitting across the table and outdoors smiling',
+    message:
+      'Every time Those Eyes plays, I remember sitting across the board laughing with zero awkwardness. Here’s to our next playlist session together ✨',
+    trackLink: 'https://open.spotify.com/track/50x1Ic8CaXkYNvjmxe3WXy',
+  },
+  {
+    id: 'next-outing-iou',
+    label: 'Next Meetup IOU 🎟️',
+    category: 'pass',
+    title: 'Unhurried Link-Up Pass 🎟️',
+    clue: 'Zero rush, full aux, picking up where we left off',
+    message:
+      'Good for one completely unhurried hangout after Christmas — full aux control, story-telling, and picking up right where Dec 12 left off 🌙',
+  },
+];
+
 /**
  * Merges Secret Santa wrapped gifts by ID (newest updatedAt wins so recipients adding
  * unwrappedAt or thankYouNote never get overwritten by older snapshots).
  */
-export function mergeSecretSantaGifts(gifts: SecretSantaGift[]): SecretSantaGift[] {
+export function mergeSecretSantaGifts(
+  gifts: SecretSantaGift[],
+  deletedIds: Iterable<string> = []
+): SecretSantaGift[] {
+  const deletedSet = new Set(deletedIds);
   const byId = new Map<string, SecretSantaGift>();
   for (const gift of gifts) {
-    if (!gift || !gift.id || !gift.message?.trim()) continue;
+    if (!gift || !gift.id || deletedSet.has(gift.id) || !gift.message?.trim()) continue;
     const prev = byId.get(gift.id);
     if (!prev || (Date.parse(gift.updatedAt) || 0) >= (Date.parse(prev.updatedAt) || 0)) {
       byId.set(gift.id, gift);
@@ -119,5 +194,81 @@ export function isSecretSantaGiftOpenable(
 ): boolean {
   if (gift.revealMode !== 'christmas') return true;
   return referenceDate.getTime() >= Date.parse(SECRET_SANTA_CHRISTMAS_ISO);
+}
+
+/**
+ * Computes countdown metrics toward Christmas midnight (EAT +03:00).
+ */
+export function getSecretSantaCountdown(
+  referenceDate: Date = new Date()
+): SecretSantaCountdown {
+  const targetMs = Date.parse(SECRET_SANTA_CHRISTMAS_ISO);
+  const diffMs = Math.max(0, targetMs - referenceDate.getTime());
+  if (diffMs === 0) {
+    return {
+      isChristmasArrived: true,
+      days: 0,
+      hours: 0,
+      minutes: 0,
+      seconds: 0,
+      label: 'Christmas Day is here! 🎄 All Dec 25 boxes unlocked',
+    };
+  }
+  const totalSeconds = Math.floor(diffMs / 1000);
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return {
+    isChristmasArrived: false,
+    days,
+    hours,
+    minutes,
+    seconds,
+    label: `${days}d · ${String(hours).padStart(2, '0')}h · ${String(minutes).padStart(2, '0')}m to Dec 25`,
+  };
+}
+
+/**
+ * Computes recipient and sender box counts for badges and Vault status headers.
+ */
+export function getSecretSantaSummaryStats(
+  gifts: SecretSantaGift[],
+  currentUsername: 'solomon' | 'noella' | null,
+  referenceDate: Date = new Date()
+): SecretSantaStats {
+  let sealedForMe = 0;
+  let openableForMe = 0;
+  let heldUntilChristmasForMe = 0;
+  let wrappedByMe = 0;
+  let unwrappedTotal = 0;
+
+  for (const gift of gifts) {
+    if (gift.unwrappedAt) unwrappedTotal += 1;
+    if (currentUsername && gift.recipientUsername === currentUsername && !gift.unwrappedAt) {
+      sealedForMe += 1;
+      if (isSecretSantaGiftOpenable(gift, referenceDate)) {
+        openableForMe += 1;
+      } else {
+        heldUntilChristmasForMe += 1;
+      }
+    }
+    if (
+      currentUsername &&
+      ((currentUsername === 'solomon' && gift.recipientUsername === 'noella') ||
+        (currentUsername === 'noella' && gift.recipientUsername === 'solomon'))
+    ) {
+      wrappedByMe += 1;
+    }
+  }
+
+  return {
+    totalGifts: gifts.length,
+    sealedForMe,
+    openableForMe,
+    heldUntilChristmasForMe,
+    wrappedByMe,
+    unwrappedTotal,
+  };
 }
 

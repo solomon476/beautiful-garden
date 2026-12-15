@@ -16,6 +16,7 @@ export const SECRET_SANTA_WISH_QID = '__garden_secret_santa_wish__';
 
 const STORAGE_KEY_GIFTS = 'pt_ch2_santa_gifts_v1';
 const STORAGE_KEY_WISHES = 'pt_ch2_santa_wish_v1';
+const STORAGE_KEY_DELETED_GIFTS = 'pt_ch2_santa_deleted_v1';
 
 const listeners = new Set<() => void>();
 
@@ -67,9 +68,41 @@ const acquireSecretSantaRealtime = createRefCountedRealtime(
     )
 );
 
+function readDeletedGiftIds(): string[] {
+  const list = readLocalJson<string[]>(STORAGE_KEY_DELETED_GIFTS, []);
+  return Array.isArray(list) ? list.map(String) : [];
+}
+
+function recordDeletedGiftId(giftId: string): string[] {
+  const merged = Array.from(new Set([...readDeletedGiftIds(), giftId])).slice(-200);
+  writeLocalJson(STORAGE_KEY_DELETED_GIFTS, merged);
+  return merged;
+}
+
+function commitGiftsLocal(gifts: SecretSantaGift[], deletedIds: Iterable<string> = readDeletedGiftIds()): SecretSantaGift[] {
+  const next = mergeSecretSantaGifts(gifts, deletedIds);
+  writeLocalJson(STORAGE_KEY_GIFTS, next);
+  notifyListeners();
+  return next;
+}
+
+async function upsertGiftToCloud(gift: SecretSantaGift, userId: string): Promise<void> {
+  if (!isLiveSupabaseConfigured || !supabase) return;
+  await supabase.from('question_responses').upsert({
+    id: gift.id,
+    question_id: SECRET_SANTA_GIFT_QID,
+    user_id: userId,
+    response: JSON.stringify(gift),
+    is_shared: true,
+  });
+}
+
 export const secretSantaService = {
   getCachedGifts(): SecretSantaGift[] {
-    return mergeSecretSantaGifts(readLocalJson<SecretSantaGift[]>(STORAGE_KEY_GIFTS, []));
+    return mergeSecretSantaGifts(
+      readLocalJson<SecretSantaGift[]>(STORAGE_KEY_GIFTS, []),
+      readDeletedGiftIds()
+    );
   },
 
   getCachedWishlists(): SecretSantaWishlist[] {
@@ -119,6 +152,18 @@ export const secretSantaService = {
               clue: String(payload.clue || ''),
               message: String(payload.message),
               trackLink: payload.trackLink ? String(payload.trackLink) : undefined,
+              voiceDataUrl:
+                typeof payload.voiceDataUrl === 'string' && payload.voiceDataUrl.startsWith('data:audio/')
+                  ? payload.voiceDataUrl
+                  : undefined,
+              voiceDuration:
+                typeof payload.voiceDuration === 'number' && payload.voiceDuration > 0
+                  ? payload.voiceDuration
+                  : undefined,
+              photoDataUrl:
+                typeof payload.photoDataUrl === 'string' && payload.photoDataUrl.startsWith('data:image/')
+                  ? payload.photoDataUrl
+                  : undefined,
               revealMode: payload.revealMode === 'christmas' ? 'christmas' : 'anytime',
               createdAt: String(payload.createdAt || row.created_at || new Date().toISOString()),
               updatedAt: String(payload.updatedAt || row.created_at || new Date().toISOString()),
@@ -139,7 +184,10 @@ export const secretSantaService = {
         }
       }
 
-      writeLocalJson(STORAGE_KEY_GIFTS, mergeSecretSantaGifts([...localGifts, ...remoteGifts]));
+      writeLocalJson(
+        STORAGE_KEY_GIFTS,
+        mergeSecretSantaGifts([...localGifts, ...remoteGifts], readDeletedGiftIds())
+      );
       writeLocalJson(
         STORAGE_KEY_WISHES,
         mergeSecretSantaWishlists([...localWishes, ...remoteWishes])
@@ -184,6 +232,9 @@ export const secretSantaService = {
     clue: string;
     message: string;
     trackLink?: string;
+    voiceDataUrl?: string;
+    voiceDuration?: number;
+    photoDataUrl?: string;
     revealMode: SecretSantaRevealMode;
   }): Promise<SecretSantaGift> {
     const user = authService.getCurrentUser();
@@ -204,24 +255,16 @@ export const secretSantaService = {
       clue: params.clue.trim() || 'Wrapped right from the heart 🎄',
       message: trimmedMessage,
       trackLink: params.trackLink?.trim() || undefined,
+      voiceDataUrl: params.voiceDataUrl || undefined,
+      voiceDuration: params.voiceDuration || undefined,
+      photoDataUrl: params.photoDataUrl || undefined,
       revealMode: params.revealMode,
       createdAt: nowIso,
       updatedAt: nowIso,
     };
 
-    const next = mergeSecretSantaGifts([gift, ...this.getCachedGifts()]);
-    writeLocalJson(STORAGE_KEY_GIFTS, next);
-    notifyListeners();
-
-    if (isLiveSupabaseConfigured && supabase) {
-      await supabase.from('question_responses').upsert({
-        id: gift.id,
-        question_id: SECRET_SANTA_GIFT_QID,
-        user_id: user.id,
-        response: JSON.stringify(gift),
-        is_shared: true,
-      });
-    }
+    commitGiftsLocal([gift, ...this.getCachedGifts()]);
+    await upsertGiftToCloud(gift, user.id);
 
     notificationService.sendNotification({
       type: 'petal',
@@ -238,6 +281,72 @@ export const secretSantaService = {
     return gift;
   },
 
+  async updateGift(
+    giftId: string,
+    updates: {
+      category: SecretSantaCategory;
+      title: string;
+      clue: string;
+      message: string;
+      trackLink?: string;
+      voiceDataUrl?: string;
+      voiceDuration?: number;
+      photoDataUrl?: string;
+      revealMode: SecretSantaRevealMode;
+    }
+  ): Promise<SecretSantaGift | null> {
+    const user = authService.getAuthenticatedUser();
+    if (!user) throw new Error('Sign in inside Our Garden to update this Secret Santa box.');
+    const existing = this.getCachedGifts().find((g) => g.id === giftId);
+    if (!existing || existing.senderId !== user.id || existing.unwrappedAt) return null;
+
+    const trimmedMessage = updates.message.trim();
+    if (!trimmedMessage) {
+      throw new Error('Write your Secret Santa message before saving changes.');
+    }
+
+    const updated: SecretSantaGift = {
+      ...existing,
+      category: updates.category,
+      title: updates.title.trim() || existing.title,
+      clue: updates.clue.trim() || existing.clue,
+      message: trimmedMessage,
+      trackLink: updates.trackLink?.trim() || undefined,
+      voiceDataUrl: updates.voiceDataUrl || undefined,
+      voiceDuration: updates.voiceDuration || undefined,
+      photoDataUrl: updates.photoDataUrl || undefined,
+      revealMode: updates.revealMode,
+      updatedAt: new Date().toISOString(),
+    };
+
+    commitGiftsLocal([...this.getCachedGifts(), updated]);
+    await upsertGiftToCloud(updated, user.id);
+
+    return updated;
+  },
+
+  async deleteGift(giftId: string): Promise<void> {
+    const user = authService.getAuthenticatedUser();
+    if (!user) return;
+    const existing = this.getCachedGifts().find((g) => g.id === giftId);
+    if (!existing || existing.senderId !== user.id) return;
+
+    const deleted = recordDeletedGiftId(giftId);
+    const next = mergeSecretSantaGifts(
+      this.getCachedGifts().filter((g) => g.id !== giftId),
+      deleted
+    );
+    commitGiftsLocal(next, deleted);
+
+    if (isLiveSupabaseConfigured && supabase) {
+      await supabase
+        .from('question_responses')
+        .delete()
+        .eq('id', giftId)
+        .eq('user_id', user.id);
+    }
+  },
+
   async unwrapGift(giftId: string): Promise<SecretSantaGift | null> {
     const user = authService.getCurrentUser();
     const partner = authService.getPartner();
@@ -251,19 +360,8 @@ export const secretSantaService = {
       updatedAt: nowIso,
     };
 
-    const next = mergeSecretSantaGifts([...this.getCachedGifts(), updated]);
-    writeLocalJson(STORAGE_KEY_GIFTS, next);
-    notifyListeners();
-
-    if (isLiveSupabaseConfigured && supabase) {
-      await supabase.from('question_responses').upsert({
-        id: updated.id,
-        question_id: SECRET_SANTA_GIFT_QID,
-        user_id: user.id,
-        response: JSON.stringify(updated),
-        is_shared: true,
-      });
-    }
+    commitGiftsLocal([...this.getCachedGifts(), updated]);
+    await upsertGiftToCloud(updated, user.id);
 
     notificationService.sendNotification({
       type: 'petal',
@@ -298,19 +396,8 @@ export const secretSantaService = {
       updatedAt: nowIso,
     };
 
-    const next = mergeSecretSantaGifts([...this.getCachedGifts(), updated]);
-    writeLocalJson(STORAGE_KEY_GIFTS, next);
-    notifyListeners();
-
-    if (isLiveSupabaseConfigured && supabase) {
-      await supabase.from('question_responses').upsert({
-        id: updated.id,
-        question_id: SECRET_SANTA_GIFT_QID,
-        user_id: user.id,
-        response: JSON.stringify(updated),
-        is_shared: true,
-      });
-    }
+    commitGiftsLocal([...this.getCachedGifts(), updated]);
+    await upsertGiftToCloud(updated, user.id);
 
     return updated;
   },

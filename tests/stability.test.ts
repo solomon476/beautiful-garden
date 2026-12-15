@@ -85,6 +85,9 @@ import {
 } from '../src/utils/profileAvatarHelpers.ts';
 import {
   SECRET_SANTA_CATEGORIES,
+  SECRET_SANTA_GIFT_STARTERS,
+  getSecretSantaCountdown,
+  getSecretSantaSummaryStats,
   mergeSecretSantaGifts,
   mergeSecretSantaWishlists,
   isSecretSantaGiftOpenable,
@@ -1159,4 +1162,87 @@ test('Chapter 2 uses Those Eyes as primary independent soundtrack with zero Tom 
     getDedicationExternalUrl(untilFound, 'spotify'),
     'https://open.spotify.com/track/0T5iIrXA4p5GsubkhuBIKV'
   );
+});
+
+test('Secret Santa Vault countdown, media attachments, deletion tombstones, and summary stats work cleanly', () => {
+  assert.ok(SECRET_SANTA_GIFT_STARTERS.length >= 4);
+
+  const dec15Countdown = getSecretSantaCountdown(new Date('2026-12-15T14:30:00+03:00'));
+  assert.equal(dec15Countdown.isChristmasArrived, false);
+  assert.equal(dec15Countdown.days, 9);
+  assert.ok(dec15Countdown.label.includes('9d'));
+
+  const christmasCountdown = getSecretSantaCountdown(new Date('2026-12-25T00:00:00+03:00'));
+  assert.equal(christmasCountdown.isChristmasArrived, true);
+
+  const gifts = mergeSecretSantaGifts(
+    [
+      {
+        id: 'santa-voice-1',
+        senderId: 'user-solomon-uuid',
+        senderName: 'Solomon 🌿',
+        recipientUsername: 'noella',
+        category: 'wish',
+        title: 'Midnight Voice Box',
+        clue: 'Use earphones',
+        message: 'Voice surprise',
+        voiceDataUrl: 'data:audio/webm;base64,AAA=',
+        voiceDuration: 18,
+        revealMode: 'christmas',
+        createdAt: '2026-12-15T10:00:00Z',
+        updatedAt: '2026-12-15T10:00:00Z',
+      },
+      {
+        id: 'santa-deleted-2',
+        senderId: 'user-solomon-uuid',
+        senderName: 'Solomon 🌿',
+        recipientUsername: 'noella',
+        category: 'letter',
+        title: 'Draft',
+        clue: 'Draft',
+        message: 'Removed draft',
+        revealMode: 'anytime',
+        createdAt: '2026-12-15T10:05:00Z',
+        updatedAt: '2026-12-15T10:05:00Z',
+      },
+      {
+        id: 'santa-photo-3',
+        senderId: 'user-solomon-uuid',
+        senderName: 'Solomon 🌿',
+        recipientUsername: 'noella',
+        category: 'pass',
+        title: 'Secret Shot',
+        clue: 'From Dec 12',
+        message: 'Photo note',
+        photoDataUrl: 'data:image/jpeg;base64,BBB=',
+        revealMode: 'anytime',
+        createdAt: '2026-12-15T10:10:00Z',
+        updatedAt: '2026-12-15T10:10:00Z',
+      },
+    ],
+    ['santa-deleted-2']
+  );
+
+  assert.equal(gifts.length, 2);
+  assert.equal(gifts[0].photoDataUrl, 'data:image/jpeg;base64,BBB=');
+  assert.equal(gifts[1].voiceDuration, 18);
+
+  const noellaStats = getSecretSantaSummaryStats(
+    gifts,
+    'noella',
+    new Date('2026-12-15T14:30:00+03:00')
+  );
+  assert.equal(noellaStats.totalGifts, 2);
+  assert.equal(noellaStats.sealedForMe, 2);
+  assert.equal(noellaStats.openableForMe, 1);
+  assert.equal(noellaStats.heldUntilChristmasForMe, 1);
+  assert.equal(noellaStats.wrappedByMe, 0);
+
+  const solomonStats = getSecretSantaSummaryStats(
+    gifts,
+    'solomon',
+    new Date('2026-12-15T14:30:00+03:00')
+  );
+  assert.equal(solomonStats.wrappedByMe, 2);
+  assert.equal(solomonStats.sealedForMe, 0);
 });

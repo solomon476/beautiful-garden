@@ -1,24 +1,38 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
+  Camera,
+  Check,
+  Clock,
+  Edit3,
   Gift,
   Heart,
   Lock,
+  Mic,
   Music2,
+  Plus,
   Send,
   Sparkles,
-  Check,
-  Plus,
+  Trash2,
+  X,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { secretSantaService } from '../../services/secretSantaService';
 import { authService } from '../../services/authService';
 import { soundEngine } from '../../utils/audio';
+import { chapter2Audio } from '../../utils/chapter2Dedications';
+import { compressImageWithStats } from '../../utils/imageCompressor';
+import { VoiceNoteRecorder } from '../garden/VoiceNoteRecorder';
+import { GardenAudioPlayer } from '../garden/GardenAudioPlayer';
 import {
   SECRET_SANTA_CATEGORIES,
+  SECRET_SANTA_GIFT_STARTERS,
+  getSecretSantaCountdown,
+  getSecretSantaSummaryStats,
   isSecretSantaGiftOpenable,
   type SecretSantaCategory,
   type SecretSantaGift,
   type SecretSantaRevealMode,
+  type SecretSantaStarter,
   type SecretSantaWishlist,
 } from '../../utils/secretSantaHelpers';
 import styles from './SecretSantaSection.module.css';
@@ -53,17 +67,25 @@ export const SecretSantaSection: React.FC = () => {
   const [wishInput, setWishInput] = useState('');
   const [savingWish, setSavingWish] = useState(false);
 
-  // Gift composer state
+  // Gift composer state (create or pre-unwrap edit)
   const [showComposer, setShowComposer] = useState(true);
+  const [editingGiftId, setEditingGiftId] = useState<string | null>(null);
   const [category, setCategory] = useState<SecretSantaCategory>('letter');
   const [title, setTitle] = useState('');
   const [clue, setClue] = useState('');
   const [message, setMessage] = useState('');
   const [trackLink, setTrackLink] = useState('');
+  const [photoDataUrl, setPhotoDataUrl] = useState<string>('');
+  const [voiceDataUrl, setVoiceDataUrl] = useState<string>('');
+  const [voiceDuration, setVoiceDuration] = useState<number>(0);
+  const [showVoiceRecorder, setShowVoiceRecorder] = useState(false);
+  const [isCompressingPhoto, setIsCompressingPhoto] = useState(false);
   const [revealMode, setRevealMode] = useState<SecretSantaRevealMode>('anytime');
   const [isSendingGift, setIsSendingGift] = useState(false);
   const [giftError, setGiftError] = useState<string | null>(null);
-  const [sentToast, setSentToast] = useState(false);
+  const [sentToast, setSentToast] = useState<string | null>(null);
+  const [countdown, setCountdown] = useState(() => getSecretSantaCountdown());
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
 
   // Thank-you reactions per gift ID
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
@@ -80,7 +102,9 @@ export const SecretSantaSection: React.FC = () => {
     );
     const stopRealtime = secretSantaService.initRealtime();
     void secretSantaService.syncFromCloud();
+    const timer = window.setInterval(() => setCountdown(getSecretSantaCountdown()), 60000);
     return () => {
+      window.clearInterval(timer);
       unsubSanta();
       unsubAuth();
       stopRealtime();
@@ -126,37 +150,122 @@ export const SecretSantaSection: React.FC = () => {
     }
   };
 
+  const resetComposer = () => {
+    setEditingGiftId(null);
+    setCategory('letter');
+    setTitle('');
+    setClue('');
+    setMessage('');
+    setTrackLink('');
+    setPhotoDataUrl('');
+    setVoiceDataUrl('');
+    setVoiceDuration(0);
+    setShowVoiceRecorder(false);
+    setRevealMode('anytime');
+    setGiftError(null);
+  };
+
+  const applyStarter = (starter: SecretSantaStarter) => {
+    soundEngine.playSparkle();
+    setEditingGiftId(null);
+    setCategory(starter.category);
+    setTitle(starter.title);
+    setClue(starter.clue);
+    setMessage(starter.message);
+    setTrackLink(starter.trackLink || '');
+    if (starter.category === 'wish') {
+      chapter2Audio.pause();
+      setShowVoiceRecorder(true);
+    }
+  };
+
+  const handlePhotoSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setGiftError(null);
+    setIsCompressingPhoto(true);
+    try {
+      const result = await compressImageWithStats(file, 960, 960, 0.78);
+      if (!result.dataUrl) {
+        setGiftError('Could not read that photo. Please try a PNG or JPEG image.');
+        return;
+      }
+      setPhotoDataUrl(result.dataUrl);
+      soundEngine.playSparkle();
+    } catch {
+      setGiftError('Photo compression failed — try a smaller image.');
+    } finally {
+      setIsCompressingPhoto(false);
+      if (photoInputRef.current) photoInputRef.current.value = '';
+    }
+  };
+
+  const handleStartEditGift = (gift: SecretSantaGift) => {
+    soundEngine.playSparkle();
+    setEditingGiftId(gift.id);
+    setShowComposer(true);
+    setCategory(gift.category);
+    setTitle(gift.title);
+    setClue(gift.clue);
+    setMessage(gift.message);
+    setTrackLink(gift.trackLink || '');
+    setPhotoDataUrl(gift.photoDataUrl || '');
+    setVoiceDataUrl(gift.voiceDataUrl || '');
+    setVoiceDuration(gift.voiceDuration || 0);
+    setRevealMode(gift.revealMode);
+    setShowVoiceRecorder(false);
+    setGiftError(null);
+  };
+
   const handleSendGift = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!authedUser || isSendingGift) return;
     setGiftError(null);
     setIsSendingGift(true);
     try {
-      await secretSantaService.sendGift({
+      const payload = {
         category,
         title,
         clue,
         message,
         trackLink,
+        photoDataUrl: photoDataUrl || undefined,
+        voiceDataUrl: voiceDataUrl || undefined,
+        voiceDuration: voiceDuration || undefined,
         revealMode,
-      });
-      soundEngine.playHarpStrum();
-      confetti({
-        particleCount: 70,
-        spread: 75,
-        origin: { y: 0.7 },
-        colors: ['#e11d48', '#fbbf24', '#34d399', '#ffffff'],
-      });
-      setTitle('');
-      setClue('');
-      setMessage('');
-      setTrackLink('');
-      setSentToast(true);
-      window.setTimeout(() => setSentToast(false), 3200);
+      };
+      if (editingGiftId) {
+        await secretSantaService.updateGift(editingGiftId, payload);
+        soundEngine.playChime(659.25, 0.9, 0.08);
+        setSentToast(`Updated "${payload.title || 'Secret Santa box'}" ✨`);
+      } else {
+        await secretSantaService.sendGift(payload);
+        soundEngine.playHarpStrum();
+        confetti({
+          particleCount: 70,
+          spread: 75,
+          origin: { y: 0.7 },
+          colors: ['#e11d48', '#fbbf24', '#34d399', '#ffffff'],
+        });
+        setSentToast(`Secret Santa box wrapped & synced to ${partnerLabel} ✨`);
+      }
+      resetComposer();
+      window.setTimeout(() => setSentToast(null), 3500);
     } catch (err: any) {
       setGiftError(err?.message || 'Could not wrap Secret Santa gift.');
     } finally {
       setIsSendingGift(false);
+    }
+  };
+
+  const handleDeleteGift = async (giftId: string) => {
+    if (busyGiftId) return;
+    setBusyGiftId(giftId);
+    try {
+      await secretSantaService.deleteGift(giftId);
+      if (editingGiftId === giftId) resetComposer();
+    } finally {
+      setBusyGiftId(null);
     }
   };
 
@@ -194,6 +303,7 @@ export const SecretSantaSection: React.FC = () => {
 
   const myUsername = authedUser?.username === 'solomon' ? 'solomon' : authedUser?.username === 'noella' ? 'noella' : null;
   const partnerLabel = myUsername === 'solomon' ? 'Noella' : 'Solomon';
+  const vaultStats = getSecretSantaSummaryStats(gifts, myUsername);
 
   return (
     <section id="secret-santa" className={styles.santaWrap}>
@@ -205,8 +315,23 @@ export const SecretSantaSection: React.FC = () => {
           </span>
           <h2 className={styles.santaTitle}>Our Secret Santa Vault 🎅✨</h2>
           <p className={styles.santaSub}>
-            Even when we can’t meet in person before Christmas, trade wish-list hints and wrap digital keepsakes right here for each other.
+            Even when we can’t meet in person before Christmas, trade wish-list hints and wrap secret notes, voice gifts, songs &amp; hidden photos right here.
           </p>
+
+          <div className={styles.vaultStatusRow}>
+            <span className={styles.pairPill}>
+              <span>🤝 Solomon 🌿 ↔ Noella ✨ • Mutual Draw</span>
+            </span>
+            <span className={styles.countdownPill}>
+              <Clock className="w-3.5 h-3.5" />
+              <span>{countdown.label}</span>
+            </span>
+            {vaultStats.sealedForMe > 0 && (
+              <span className={styles.waitingAlertPill}>
+                <span>🎁 {vaultStats.sealedForMe} Sealed Box Waiting For You</span>
+              </span>
+            )}
+          </div>
         </div>
 
         {/* 1. Cozy Two-Way Wishlist Hints */}
@@ -321,6 +446,23 @@ export const SecretSantaSection: React.FC = () => {
                       </p>
                     </div>
 
+                    {(gift.voiceDataUrl || gift.photoDataUrl || safeUrl || gift.revealMode === 'christmas') && (
+                      <div className={styles.sealedMediaBadges}>
+                        {gift.voiceDataUrl && (
+                          <span className={styles.sealedMediaChip}>
+                            🎙️ Voice gift inside{gift.voiceDuration ? ` (${gift.voiceDuration}s)` : ''}
+                          </span>
+                        )}
+                        {gift.photoDataUrl && (
+                          <span className={styles.sealedMediaChip}>📸 Hidden photo inside</span>
+                        )}
+                        {safeUrl && <span className={styles.sealedMediaChip}>🎶 Song inside</span>}
+                        {gift.revealMode === 'christmas' && (
+                          <span className={styles.sealedMediaChip}>🎄 Unlocks Dec 25</span>
+                        )}
+                      </div>
+                    )}
+
                     {isRecipient ? (
                       openableNow ? (
                         <button
@@ -362,11 +504,64 @@ export const SecretSantaSection: React.FC = () => {
                   </div>
 
                   <div>
-                    <h3 className="font-serif text-lg font-bold text-white">{gift.title}</h3>
-                    <p className="text-[11px] text-slate-300/80">
-                      From {gift.senderName} → {gift.recipientUsername === 'noella' ? 'Noella ✨' : 'Solomon 🌿'}
-                    </p>
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="font-serif text-lg font-bold text-white">{gift.title}</h3>
+                        <p className="text-[11px] text-slate-300/80">
+                          From {gift.senderName} → {gift.recipientUsername === 'noella' ? 'Noella ✨' : 'Solomon 🌿'}
+                        </p>
+                      </div>
+                      {isCreator && !isUnwrapped && (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleStartEditGift(gift)}
+                            className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-sky-200 cursor-pointer"
+                            title="Edit before unwrapped"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyGiftId === gift.id}
+                            onClick={() => void handleDeleteGift(gift.id)}
+                            className="p-1.5 rounded-full bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 cursor-pointer"
+                            title="Withdraw sealed gift"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    {!isUnwrapped && (
+                      <p className="text-[11px] text-amber-200/85 italic mt-1">
+                        Preview (hidden from {partnerLabel} till unwrap): “{gift.clue}”
+                      </p>
+                    )}
                   </div>
+
+                  {gift.photoDataUrl && (
+                    <div className={styles.giftPhotoFrame}>
+                      <img
+                        src={gift.photoDataUrl}
+                        alt={gift.title}
+                        className={styles.giftPhotoImg}
+                      />
+                    </div>
+                  )}
+
+                  {gift.voiceDataUrl && (
+                    <GardenAudioPlayer
+                      src={gift.voiceDataUrl}
+                      title="Secret Santa Voice Box 🎙️"
+                      subtitle={
+                        gift.voiceDuration
+                          ? `From ${gift.senderName} • ${gift.voiceDuration}s`
+                          : `From ${gift.senderName}`
+                      }
+                      isVoiceNote
+                    />
+                  )}
 
                   <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3 text-sm text-slate-100 leading-relaxed whitespace-pre-line">
                     {gift.message}
@@ -430,14 +625,16 @@ export const SecretSantaSection: React.FC = () => {
         <div className={styles.composerCard}>
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div>
-              <h3 className="font-serif text-lg font-bold text-white flex items-center gap-2">
-                <Heart className="w-4 h-4 text-rose-400" />
-                <span>
-                  {authedUser
-                    ? `Wrap a Secret Santa Box for ${partnerLabel} 🎁`
-                    : 'Wrap a Secret Santa Surprise 🎁'}
-                </span>
-              </h3>
+                <h3 className="font-serif text-lg font-bold text-white flex items-center gap-2">
+                  <Heart className="w-4 h-4 text-rose-400" />
+                  <span>
+                    {editingGiftId
+                      ? `Editing Wrapped Box for ${partnerLabel} ✏️`
+                      : authedUser
+                        ? `Wrap a Secret Santa Box for ${partnerLabel} 🎁`
+                        : 'Wrap a Secret Santa Surprise 🎁'}
+                  </span>
+                </h3>
               <p className="text-xs text-slate-300/80 mt-0.5">
                 Zero cost, synced straight from your laptop or phone — sealed till they unwrap it.
               </p>
@@ -463,6 +660,28 @@ export const SecretSantaSection: React.FC = () => {
           ) : (
             showComposer && (
               <form onSubmit={handleSendGift} className="mt-4 space-y-3">
+                {/* 1-Tap Gift Starter Templates */}
+                {!editingGiftId && (
+                  <div className="space-y-1">
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-amber-200/85">
+                      Quick 1-Tap Starters (edit before sending)
+                    </span>
+                    <div className={styles.chipPicker}>
+                      {SECRET_SANTA_GIFT_STARTERS.map((starter) => (
+                        <button
+                          key={starter.id}
+                          type="button"
+                          onClick={() => applyStarter(starter)}
+                          className={styles.chipBtn}
+                        >
+                          <Sparkles className="w-3 h-3 text-amber-300" />
+                          <span>{starter.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <div className={styles.chipPicker}>
                   {SECRET_SANTA_CATEGORIES.map((cat) => (
                     <button
@@ -507,6 +726,101 @@ export const SecretSantaSection: React.FC = () => {
                   className={styles.field}
                 />
 
+                {/* Optional Secret Photo & Secret Voice Recording */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    ref={photoInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => void handlePhotoSelected(e)}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    disabled={isCompressingPhoto}
+                    onClick={() => photoInputRef.current?.click()}
+                    className={styles.santaBtnSecondary}
+                  >
+                    <Camera className="w-3.5 h-3.5 text-amber-300" />
+                    <span>
+                      {isCompressingPhoto
+                        ? 'Preparing Photo...'
+                        : photoDataUrl
+                          ? 'Change Hidden Photo 📸'
+                          : 'Seal Hidden Photo 📸'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playSparkle();
+                      if (!showVoiceRecorder) chapter2Audio.pause();
+                      setShowVoiceRecorder((prev) => !prev);
+                    }}
+                    className={styles.santaBtnSecondary}
+                  >
+                    <Mic className="w-3.5 h-3.5 text-rose-300" />
+                    <span>
+                      {showVoiceRecorder
+                        ? 'Close Voice Recorder'
+                        : voiceDataUrl
+                          ? `Re-record Voice (${voiceDuration}s) 🎙️`
+                          : 'Record Secret Voice Gift 🎙️'}
+                    </span>
+                  </button>
+                </div>
+
+                {photoDataUrl && (
+                  <div className="relative inline-block rounded-xl overflow-hidden border border-amber-300/40 max-w-xs">
+                    <img src={photoDataUrl} alt="Wrapped preview" className="max-h-40 object-cover block" />
+                    <button
+                      type="button"
+                      onClick={() => setPhotoDataUrl('')}
+                      className="absolute top-1.5 right-1.5 p-1 rounded-full bg-slate-950/80 text-white hover:bg-rose-600 cursor-pointer"
+                      title="Remove attached photo"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+
+                {voiceDataUrl && !showVoiceRecorder && (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs text-emerald-300">
+                      <span>Voice gift ready ({voiceDuration}s) — stays sealed till unwrapped 🎙️</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setVoiceDataUrl('');
+                          setVoiceDuration(0);
+                        }}
+                        className="text-rose-300 hover:underline cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                    <GardenAudioPlayer
+                      src={voiceDataUrl}
+                      title="Preview Your Sealed Voice Gift"
+                      subtitle={`${voiceDuration}s`}
+                      isVoiceNote
+                    />
+                  </div>
+                )}
+
+                {showVoiceRecorder && (
+                  <VoiceNoteRecorder
+                    onRecorded={(dataUrl, dur) => {
+                      setVoiceDataUrl(dataUrl);
+                      setVoiceDuration(dur);
+                      setShowVoiceRecorder(false);
+                      soundEngine.playSparkle();
+                    }}
+                    onCancel={() => setShowVoiceRecorder(false)}
+                  />
+                )}
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
                   <input
                     type="url"
@@ -539,19 +853,34 @@ export const SecretSantaSection: React.FC = () => {
 
                 {giftError && <p className="text-xs text-rose-300">{giftError}</p>}
                 {sentToast && (
-                  <p className="text-xs text-emerald-300 font-semibold">
-                    Secret Santa box wrapped & synced to {partnerLabel} ✨
-                  </p>
+                  <p className="text-xs text-emerald-300 font-semibold">{sentToast}</p>
                 )}
 
-                <button
-                  type="submit"
-                  disabled={isSendingGift || !message.trim()}
-                  className={styles.santaBtnPrimary}
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>{isSendingGift ? 'Wrapping...' : `Wrap & Send to ${partnerLabel} 🎁`}</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="submit"
+                    disabled={isSendingGift || !message.trim()}
+                    className={styles.santaBtnPrimary}
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>
+                      {isSendingGift
+                        ? 'Wrapping...'
+                        : editingGiftId
+                          ? 'Save Gift Update ✨'
+                          : `Wrap & Send to ${partnerLabel} 🎁`}
+                    </span>
+                  </button>
+                  {editingGiftId && (
+                    <button
+                      type="button"
+                      onClick={resetComposer}
+                      className={styles.santaBtnSecondary}
+                    >
+                      Cancel Edit
+                    </button>
+                  )}
+                </div>
               </form>
             )
           )}

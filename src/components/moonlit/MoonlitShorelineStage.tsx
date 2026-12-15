@@ -20,6 +20,8 @@ import {
   type Chapter2DedicationId,
 } from '../../utils/chapter2Dedications';
 import { isDecember12Date } from '../../utils/chapterHelpers';
+import { secretSantaService } from '../../services/secretSantaService';
+import { getSecretSantaSummaryStats } from '../../utils/secretSantaHelpers';
 import { PwaInstallPrompt } from '../garden/PwaInstallPrompt';
 import { type InviteUserKey } from '../../utils/pwaSetup';
 import styles from './MoonlitShorelineStage.module.css';
@@ -58,19 +60,32 @@ export const MoonlitShorelineStage: React.FC<MoonlitShorelineStageProps> = ({
   const [isPlaying, setIsPlaying] = useState<boolean>(chapter2Audio.getIsPlaying());
   const [songId, setSongId] = useState<Chapter2DedicationId>(chapter2Audio.getActiveSongId());
   const [needsTapUnlock, setNeedsTapUnlock] = useState<boolean>(chapter2Audio.getNeedsTapUnlock());
+  const [santaSealedCount, setSantaSealedCount] = useState<number>(() => {
+    const u = currentUsername === 'noella' || currentUsername === 'solomon' ? currentUsername : null;
+    return getSecretSantaSummaryStats(secretSantaService.getCachedGifts(), u).sealedForMe;
+  });
   const [bloomVisible, setBloomVisible] = useState<boolean>(false);
   const stageRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    const refreshSanta = () => {
+      const u = currentUsername === 'noella' || currentUsername === 'solomon' ? currentUsername : null;
+      setSantaSealedCount(
+        getSecretSantaSummaryStats(secretSantaService.getCachedGifts(), u).sealedForMe
+      );
+    };
+    refreshSanta();
     const unsubPlay = chapter2Audio.subscribe(setIsPlaying);
     const unsubSong = chapter2Audio.subscribeSong(setSongId);
     const unsubHint = chapter2Audio.subscribeUnlockHint(setNeedsTapUnlock);
+    const unsubSanta = secretSantaService.subscribe(refreshSanta);
     return () => {
       unsubPlay();
       unsubSong();
       unsubHint();
+      unsubSanta();
     };
-  }, []);
+  }, [currentUsername]);
 
   // One-time celebration curtain the very first time Moonlit Shoreline opens
   useEffect(() => {
@@ -427,6 +442,18 @@ export const MoonlitShorelineStage: React.FC<MoonlitShorelineStageProps> = ({
               </button>
               <button type="button" onClick={() => void jump('surprise')} className={styles.dockBtn}>
                 Passes
+              </button>
+              <button
+                type="button"
+                onClick={() => void jump('secret-santa')}
+                className={styles.dockBtn}
+              >
+                <span>Secret Santa</span>
+                {santaSealedCount > 0 && (
+                  <span className="ml-1 inline-flex items-center px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-bold">
+                    🎁 {santaSealedCount}
+                  </span>
+                )}
               </button>
               <button type="button" onClick={() => void jump('letter')} className={styles.dockBtn}>
                 Letter
