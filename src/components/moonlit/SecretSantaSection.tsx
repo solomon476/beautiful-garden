@@ -39,6 +39,7 @@ import styles from './SecretSantaSection.module.css';
 
 const QUICK_WISH_IDEAS = [
   '2–3 songs that fit our vibe 🎶',
+  '1–2 favorite unseen photos sealed inside a box 📸',
   'An honest note for late nights 💌',
   'A promise for our next outing 🌇',
   'Something funny from Dec 12 😂',

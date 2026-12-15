@@ -234,7 +234,7 @@ export const CHAPTERS: GardenChapter[] = [
     memoriesSpotlight: {
       sectionKicker: 'Dec 12 Shoreline Gallery',
       sectionSubtitle:
-        'Snapshots from Shawarma Street & outdoors on Saturday Dec 12 lead here — Birthday memories stay tucked under View All.',
+        'Snapshots from Shawarma Street & outdoors on Saturday Dec 12 lead here — drop any favorite unseen shots from your camera roll whenever you feel like it ✨',
       spotlightFromDate: '2026-12-07',
       featuredKeywords: ['december', 'link-up', 'linkup', 'shoreline', 'chapter 2', 'dec 12', 'shawarma'],
       spotlightLimit: 8,
