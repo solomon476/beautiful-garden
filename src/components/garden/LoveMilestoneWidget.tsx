@@ -39,6 +39,7 @@ export const LoveMilestoneWidget: React.FC<LoveMilestoneWidgetProps> = ({
   accentTheme = 'rose',
 }) => {
   const isMoonlit = accentTheme === 'moonlit-shoreline';
+  const isFirstLight = accentTheme === 'first-light';
   // Hangout countdown state
   const [hangouts, setHangouts] = useState<HangoutEntry[]>([]);
   const [now, setNow] = useState<Date>(new Date());
@@ -292,7 +293,15 @@ export const LoveMilestoneWidget: React.FC<LoveMilestoneWidgetProps> = ({
   return (
     <div className={styles.widgetContainer}>
       {/* CELEBRATIONS & SPECIAL OCCASIONS COUNTDOWN CARD */}
-      <div className={`${styles.countdownCard} ${isMoonlit ? styles.countdownMoonlit : ''}`}>
+      <div
+        className={`${styles.countdownCard} ${
+          isFirstLight
+            ? styles.countdownFirstLight
+            : isMoonlit
+            ? styles.countdownMoonlit
+            : ''
+        }`}
+      >
         <div className={styles.countdownGlow} />
 
         {/* 1. Card Top Bar with Title, Mode Switcher & Date Badge */}

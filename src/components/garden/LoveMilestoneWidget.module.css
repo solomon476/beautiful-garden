@@ -56,6 +56,35 @@
   box-shadow: 0 4px 16px rgba(56, 189, 248, 0.28);
 }
 
+.countdownFirstLight {
+  background: linear-gradient(155deg, rgba(16, 20, 44, 0.92) 0%, rgba(28, 25, 50, 0.84) 55%, rgba(9, 12, 28, 0.96) 100%);
+  border-color: rgba(253, 230, 138, 0.34);
+  box-shadow: 0 18px 46px rgba(3, 6, 18, 0.6), inset 0 1px 0 rgba(254, 243, 199, 0.14);
+}
+
+.countdownFirstLight:hover {
+  border-color: rgba(253, 230, 138, 0.56);
+  box-shadow: 0 18px 48px rgba(245, 158, 11, 0.16), 0 12px 35px rgba(3, 6, 18, 0.58);
+}
+
+.countdownFirstLight .countdownGlow {
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.22) 0%, transparent 70%);
+}
+
+.countdownFirstLight .digitValue {
+  text-shadow: 0 0 12px rgba(253, 230, 138, 0.52);
+}
+
+.countdownFirstLight .digitLabel {
+  color: #fde68a;
+}
+
+.countdownFirstLight .viewButton {
+  background: linear-gradient(120deg, #d97706 0%, #f59e0b 100%);
+  color: #1c1204;
+  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.3);
+}
+
 @media (min-width: 640px) {
   .milestoneCard,
   .countdownCard {

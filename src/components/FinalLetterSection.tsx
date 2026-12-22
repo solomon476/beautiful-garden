@@ -149,7 +149,13 @@ export const FinalLetterSection: React.FC<FinalLetterSectionProps> = ({
   return (
     <section
       id="letter"
-      className={`${styles.section} ${isMoonlit ? styles.sectionMoonlit : ''}`}
+      className={`${styles.section} ${
+        isFirstLight
+          ? styles.sectionFirstLight
+          : isMoonlit
+          ? styles.sectionMoonlit
+          : ''
+      }`}
     >
       {/* Section Header */}
       <div className={styles.header}>

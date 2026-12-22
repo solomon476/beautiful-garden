@@ -114,6 +114,7 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({
     CHAPTER_2_DEDICATION_SONGS.find((song) => song.id === ch2SongId) ||
     CHAPTER_2_DEDICATION_SONGS[0];
   const effectiveIsPlaying = isMoonlit ? ch2Playing : isPlaying;
+  const baseTrackMeta = soundEngine.getTrackMeta(track);
   const trackMeta = isMoonlit
     ? {
         label: activeCh2Song.title,
@@ -122,7 +123,16 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({
         description: activeCh2Song.tagline,
         icon: activeCh2Song.icon,
       }
-    : soundEngine.getTrackMeta(track);
+    : isFirstLight && track === 'musicbox'
+    ? {
+        ...baseTrackMeta,
+        label: 'Midnight Chimes',
+        shortLabel: 'Chimes',
+        artist: 'New Year Celesta',
+        description: 'Soft golden midnight chimes for 2027',
+        icon: '✨',
+      }
+    : baseTrackMeta;
 
   const navItems = isFirstLight
     ? [

@@ -664,3 +664,110 @@
   box-shadow: 0 10px 26px rgba(56, 189, 248, 0.28);
 }
 
+/* Chapter 3 First Light (2027) Midnight Gold Sealed Letter Palette */
+.sectionFirstLight .topBadge {
+  background: rgba(251, 191, 36, 0.16);
+  border-color: rgba(253, 230, 138, 0.44);
+  color: #fde68a;
+}
+
+.sectionFirstLight .envelopeStage {
+  background: linear-gradient(160deg, rgba(16, 20, 44, 0.86) 0%, rgba(9, 12, 28, 0.95) 100%);
+  border-color: rgba(253, 230, 138, 0.34);
+  box-shadow:
+    0 28px 65px rgba(3, 6, 18, 0.72),
+    0 0 42px rgba(245, 158, 11, 0.14);
+}
+
+.sectionFirstLight .envelopeBody {
+  background: linear-gradient(155deg, #1b2042 0%, #11152e 58%, #090c1e 100%);
+  border-color: rgba(253, 230, 138, 0.42);
+}
+
+.sectionFirstLight .envelopeTopFlap {
+  background: linear-gradient(180deg, rgba(217, 119, 6, 0.34) 0%, rgba(16, 20, 44, 0.35) 100%);
+}
+
+.sectionFirstLight .candleHalo {
+  background: radial-gradient(
+    circle,
+    rgba(251, 191, 36, 0.28) 0%,
+    rgba(217, 119, 6, 0.14) 48%,
+    transparent 74%
+  );
+}
+
+.sectionFirstLight .parchmentCard {
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 31px,
+      rgba(253, 230, 138, 0.06) 31px,
+      rgba(253, 230, 138, 0.06) 32px
+    ),
+    linear-gradient(172deg, #141936 0%, #0e1229 55%, #090c1c 100%);
+  color: #f8fafc;
+  border-color: rgba(253, 230, 138, 0.44);
+  box-shadow:
+    0 24px 60px rgba(3, 6, 18, 0.8),
+    inset 0 0 50px rgba(251, 191, 36, 0.09);
+}
+
+.sectionFirstLight .parchmentCard::before {
+  border-color: rgba(253, 230, 138, 0.32);
+}
+
+.sectionFirstLight .parchmentCard::after {
+  border-color: rgba(251, 191, 36, 0.18);
+}
+
+.sectionFirstLight .letterTopCrest {
+  border-bottom-color: rgba(253, 230, 138, 0.24);
+}
+
+.sectionFirstLight .letterCrestKicker {
+  color: #fde68a;
+}
+
+.sectionFirstLight .letterSalutation {
+  color: #fffbeb;
+}
+
+.sectionFirstLight .letterBody {
+  color: #f1f5f9;
+}
+
+.sectionFirstLight .letterParaFirst::first-letter {
+  color: #fbbf24;
+}
+
+.sectionFirstLight .signatureFooter {
+  border-top-color: rgba(253, 230, 138, 0.25);
+}
+
+.sectionFirstLight .closingLine {
+  color: #cbd5e1;
+}
+
+.sectionFirstLight .signatureLine {
+  color: #fde68a;
+}
+
+.sectionFirstLight .keepsakeSealBadge {
+  border-color: rgba(253, 230, 138, 0.58);
+  color: #fde68a;
+  background: radial-gradient(circle, rgba(245, 158, 11, 0.26), rgba(146, 64, 14, 0.14));
+}
+
+.sectionFirstLight .postScript {
+  color: #fef3c7;
+  border-top-color: rgba(253, 230, 138, 0.28);
+}
+
+.sectionFirstLight .primaryActionBtn {
+  background: linear-gradient(120deg, #d97706 0%, #f59e0b 55%, #fbbf24 100%);
+  color: #1c1204;
+  box-shadow: 0 10px 26px rgba(245, 158, 11, 0.3);
+}
+

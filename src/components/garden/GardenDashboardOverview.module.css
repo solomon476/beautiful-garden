@@ -1059,3 +1059,72 @@
 .moonlitMode .footerQuoteText {
   color: rgba(186, 230, 253, 0.92);
 }
+
+/* Chapter 3 First Light (2027) Midnight Gold Hub */
+.heroBannerFirstLight {
+  border-color: rgba(253, 230, 138, 0.38);
+  background:
+    linear-gradient(120deg, rgba(11, 15, 34, 0.88) 0%, rgba(24, 26, 56, 0.72) 55%, rgba(9, 12, 26, 0.9) 100%),
+    url('/assets/firstlight/dawn_horizon_backdrop.jpg') center / cover no-repeat;
+  box-shadow: 0 18px 48px rgba(3, 6, 18, 0.68);
+}
+
+.heroBannerFirstLight .heroAmbientGlow {
+  background:
+    radial-gradient(circle at 18% 45%, rgba(251, 191, 36, 0.22) 0%, transparent 55%),
+    radial-gradient(circle at 82% 50%, rgba(217, 119, 6, 0.16) 0%, transparent 60%);
+}
+
+.heroBannerFirstLight .heroTag {
+  background: rgba(251, 191, 36, 0.16);
+  border-color: rgba(253, 230, 138, 0.44);
+  color: #fde68a;
+}
+
+.heroBannerFirstLight .heroTitleHeart {
+  color: #fde68a;
+  filter: drop-shadow(0 0 12px rgba(251, 191, 36, 0.78));
+}
+
+.heroBannerFirstLight .quoteMark,
+.heroBannerFirstLight .quoteHeart {
+  color: #fde68a;
+}
+
+.mobileHeroFirstLight {
+  border-color: rgba(253, 230, 138, 0.38);
+  background-image: url('/assets/firstlight/dawn_horizon_backdrop.jpg');
+  box-shadow:
+    0 16px 38px rgba(3, 6, 18, 0.7),
+    0 0 28px rgba(245, 158, 11, 0.18);
+}
+
+.firstLightMode .mobileArtCard,
+.firstLightMode .mobileFeaturedBanner,
+.firstLightMode .mobileTrioCard,
+.firstLightMode .moodCard {
+  background: rgba(12, 16, 36, 0.92);
+  border-color: rgba(253, 230, 138, 0.26);
+}
+
+.firstLightMode .mobileCardScrim,
+.firstLightMode .mobileTrioScrim {
+  background: linear-gradient(
+    165deg,
+    rgba(16, 20, 44, 0.52) 0%,
+    rgba(10, 14, 30, 0.85) 52%,
+    rgba(6, 9, 22, 0.96) 100%
+  );
+}
+
+.firstLightMode .footerQuoteLineLeft {
+  background: linear-gradient(90deg, transparent, rgba(253, 230, 138, 0.55));
+}
+
+.firstLightMode .footerQuoteLineRight {
+  background: linear-gradient(90deg, rgba(253, 230, 138, 0.55), transparent);
+}
+
+.firstLightMode .footerQuoteText {
+  color: rgba(254, 243, 199, 0.92);
+}

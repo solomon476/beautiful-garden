@@ -30,7 +30,11 @@ export const TimingSection: React.FC<TimingSectionProps> = ({
     <section
       id="timing"
       className={`${styles.section} ${
-        chapter.accentTheme === 'moonlit-shoreline' ? styles.sectionMoonlit : ''
+        chapter.accentTheme === 'first-light'
+          ? styles.sectionFirstLight
+          : chapter.accentTheme === 'moonlit-shoreline'
+          ? styles.sectionMoonlit
+          : ''
       }`}
     >
       {/* Section Header */}

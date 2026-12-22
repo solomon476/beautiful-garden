@@ -36,6 +36,7 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
   accentTheme = 'rose',
 }) => {
   const isMoonlit = accentTheme === 'moonlit-shoreline';
+  const isFirstLight = accentTheme === 'first-light';
   const [selectedMoodMessage, setSelectedMoodMessage] = useState<string | null>(null);
 
   const handleQuickMood = async (moodKey: string, emoji: string, label: string) => {
@@ -245,26 +246,34 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
     <div
       data-chapter-theme={accentTheme}
       className={`space-y-5 sm:space-y-8 animate-fade-in pb-12 w-full max-w-7xl mx-auto ${
-        isMoonlit ? styles.moonlitMode : ''
+        isFirstLight ? styles.firstLightMode : isMoonlit ? styles.moonlitMode : ''
       }`}
     >
       {/* ============================================================== */}
       {/* MOBILE EXPERIENCE (Refined Dark-Glass Sanctuary)               */}
       {/* ============================================================== */}
       <div className={`block sm:hidden ${styles.mobileWrap}`}>
-        {/* 1. Mobile Hero Banner (Rose Garden for Ch.1, Moonlit Cove for Ch.2) */}
+        {/* 1. Mobile Hero Banner (Rose / Moonlit Cove / First Light Dawn) */}
         <div
-          className={`${styles.mobileHeroRose} ${isMoonlit ? styles.mobileHeroMoonlit : ''}`}
+          className={`${styles.mobileHeroRose} ${
+            isFirstLight
+              ? styles.mobileHeroFirstLight
+              : isMoonlit
+              ? styles.mobileHeroMoonlit
+              : ''
+          }`}
         />
 
         {/* 2. Mobile Section Heading */}
         <div className={styles.mobileHeadingRow}>
           <h2 className={styles.mobileHeadingTitle}>
-            <span>{isMoonlit ? '🌙' : '🌸'}</span>
-            <span>{isMoonlit ? 'Moonlit Hub' : 'Our Garden'}</span>
+            <span>{isFirstLight ? '✨' : isMoonlit ? '🌙' : '🌸'}</span>
+            <span>{isFirstLight ? 'First Light Hub' : isMoonlit ? 'Moonlit Hub' : 'Our Garden'}</span>
           </h2>
           <p className={styles.mobileHeadingSub}>
-            {isMoonlit
+            {isFirstLight
+              ? 'Everything we share across our 2027 First Light chapter.'
+              : isMoonlit
               ? 'Everything we share across this moonlit shoreline chapter.'
               : 'A calm corner for everything we love and share.'}
           </p>
@@ -399,23 +408,39 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
         {/* ============================================================== */}
         {/* 1. HERO GARDEN SHOWCASE                                        */}
         {/* ============================================================== */}
-        <section className={`${styles.heroBanner} ${isMoonlit ? styles.heroBannerMoonlit : ''}`}>
+        <section
+          className={`${styles.heroBanner} ${
+            isFirstLight
+              ? styles.heroBannerFirstLight
+              : isMoonlit
+              ? styles.heroBannerMoonlit
+              : ''
+          }`}
+        >
           <div className={styles.heroAmbientGlow} />
 
           {/* Left Column: Title & Subtitle */}
           <div className={styles.heroLeft}>
             <div className={styles.heroTag}>
               <Sparkles className={styles.heroTagIcon} />
-              <span>{isMoonlit ? 'Chapter 2 • Moonlit Shoreline' : 'A Private Garden for Us ♡'}</span>
+              <span>
+                {isFirstLight
+                  ? 'Chapter 3 • First Light 2027'
+                  : isMoonlit
+                  ? 'Chapter 2 • Moonlit Shoreline'
+                  : 'A Private Garden for Us ♡'}
+              </span>
             </div>
 
             <h1 className={styles.heroTitle}>
-              <span>{isMoonlit ? 'Moonlit Hub' : 'Our Garden'}</span>
-              <span className={styles.heroTitleHeart}>{isMoonlit ? '🌙' : '♡'}</span>
+              <span>{isFirstLight ? 'First Light Hub' : isMoonlit ? 'Moonlit Hub' : 'Our Garden'}</span>
+              <span className={styles.heroTitleHeart}>{isFirstLight ? '✨' : isMoonlit ? '🌙' : '♡'}</span>
             </h1>
 
             <p className={styles.heroSubtitle}>
-              {isMoonlit
+              {isFirstLight
+                ? 'Shared 2027 plans, voice notes, photos & letters in one warm dawn corner.'
+                : isMoonlit
                 ? 'Bottle notes, both sides of our day, shared tracks & snapshots in one calm corner.'
                 : 'A little corner for our thoughts, dreams and everything that matters... ♡'}
             </p>
@@ -425,14 +450,16 @@ export const GardenDashboardOverview: React.FC<GardenDashboardOverviewProps> = (
           <div className={styles.heroQuoteCard}>
             <span className={styles.quoteMark}>“</span>
             <p className={styles.quoteText}>
-              {isMoonlit
+              {isFirstLight
+                ? 'Less looking back, more building what comes next together.'
+                : isMoonlit
                 ? 'Some moments are forever... like this moonlit shoreline.'
                 : 'A beautiful moment... shared forever.'}
             </p>
             <div className={styles.quoteFooter}>
-              <span className={styles.quoteHeart}>{isMoonlit ? '🌙' : '♡'}</span>
+              <span className={styles.quoteHeart}>{isFirstLight ? '✨' : isMoonlit ? '🌙' : '♡'}</span>
               <span>Perfect Time</span>
-              <span className={styles.quoteHeart}>{isMoonlit ? '🌙' : '♡'}</span>
+              <span className={styles.quoteHeart}>{isFirstLight ? '✨' : isMoonlit ? '🌙' : '♡'}</span>
             </div>
           </div>
         </section>
