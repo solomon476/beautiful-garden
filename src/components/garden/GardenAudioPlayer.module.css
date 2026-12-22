@@ -1,0 +1,228 @@
+.playerCard {
+  width: 100%;
+  padding: 0.85rem 0.9rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(244, 114, 182, 0.32);
+  background: linear-gradient(
+    135deg,
+    rgba(46, 16, 101, 0.52) 0%,
+    rgba(8, 13, 33, 0.88) 54%,
+    rgba(80, 7, 36, 0.44) 100%
+  );
+  backdrop-filter: blur(12px);
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  box-shadow: 0 12px 28px rgba(2, 6, 20, 0.46);
+  overflow: hidden;
+  transition: border-color 0.2s ease;
+}
+
+.playerCard:hover {
+  border-color: rgba(244, 114, 182, 0.52);
+}
+
+@media (min-width: 640px) {
+  .playerCard {
+    padding: 0.95rem 1.05rem;
+  }
+}
+
+.topRow {
+  display: flex;
+  align-items: center;
+  gap: 0.72rem;
+  min-width: 0;
+}
+
+.playBtn {
+  width: 2.75rem;
+  height: 2.75rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem !important;
+  padding: 0;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  background: linear-gradient(135deg, #ec4899 0%, #f43f5e 52%, #9333ea 100%);
+  box-shadow: 0 8px 20px rgba(147, 51, 234, 0.34);
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.playBtn:hover {
+  transform: scale(1.04);
+}
+
+.playBtn:active {
+  transform: scale(0.94);
+}
+
+.playBtnPlaying {
+  background: linear-gradient(135deg, #f43f5e 0%, #db2777 100%);
+  box-shadow: 0 0 0 2px rgba(244, 114, 182, 0.55), 0 8px 22px rgba(236, 72, 153, 0.42);
+}
+
+.metaBlock {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.16rem;
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 0.36rem;
+  min-width: 0;
+}
+
+.micIcon {
+  width: 0.9rem;
+  height: 0.9rem;
+  color: #f9a8d4;
+  flex-shrink: 0;
+}
+
+.titleText {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 0.88rem;
+  line-height: 1.25;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.listeningBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(244, 114, 182, 0.35);
+  background: rgba(236, 72, 153, 0.22);
+  color: #fbcfe8;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.62rem;
+  flex-shrink: 0;
+}
+
+.subtitleText {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.68rem;
+  color: rgba(251, 207, 232, 0.78);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.errorText {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.68rem;
+  color: #fda4af;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.waveform {
+  position: relative;
+  height: 2.3rem;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  padding: 0.2rem 0.15rem;
+  border-radius: 0.6rem;
+  background: rgba(255, 255, 255, 0.03);
+  cursor: pointer;
+  user-select: none;
+}
+
+.waveBarWrap {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2px;
+}
+
+.waveBar {
+  width: 100%;
+  min-height: 5px;
+  border-radius: 9999px;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.waveBarIdle {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.waveform:hover .waveBarIdle {
+  background: rgba(255, 255, 255, 0.34);
+}
+
+.waveBarPassed {
+  background: linear-gradient(to top, #ec4899, #fb7185);
+  box-shadow: 0 0 6px rgba(236, 72, 153, 0.42);
+}
+
+.waveBarCurrent {
+  background: linear-gradient(to top, #fb7185, #f472b6, #fcd34d);
+  box-shadow: 0 0 10px rgba(244, 63, 94, 0.78);
+  transform: scaleY(1.08);
+}
+
+.footerBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.timeReadout {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.7rem;
+  color: rgba(251, 207, 232, 0.85);
+}
+
+.speedBtn {
+  height: 1.85rem;
+  min-height: 1.85rem !important;
+  min-width: 2.8rem;
+  padding: 0 0.65rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fbcfe8;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.68rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+
+.speedBtn:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.speedBtn:active {
+  transform: scale(0.95);
+}

@@ -350,7 +350,7 @@ export const SecretSantaSection: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleOpenWishEditor}
-                      className="text-[11px] font-semibold text-sky-200 hover:text-white underline cursor-pointer"
+                      className={styles.wishEditBtn}
                     >
                       {editingWish ? 'Close' : col.entry?.hints?.length ? 'Edit Hints' : '+ Add Hints'}
                     </button>
@@ -505,37 +505,39 @@ export const SecretSantaSection: React.FC = () => {
                   </div>
 
                   <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h3 className="font-serif text-lg font-bold text-white">{gift.title}</h3>
-                        <p className="text-[11px] text-slate-300/80">
+                    <div className={styles.giftCardHeader}>
+                      <div className={styles.giftCardTitleCol}>
+                        <h3 className="font-serif text-lg font-bold text-white leading-snug">{gift.title}</h3>
+                        <p className="text-[11px] text-slate-300 mt-0.5">
                           From {gift.senderName} → {gift.recipientUsername === 'noella' ? 'Noella ✨' : 'Solomon 🌿'}
                         </p>
                       </div>
                       {isCreator && !isUnwrapped && (
-                        <div className="flex items-center gap-1.5">
+                        <div className={styles.giftCardActions}>
                           <button
                             type="button"
                             onClick={() => handleStartEditGift(gift)}
-                            className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-sky-200 cursor-pointer"
+                            className={styles.giftIconBtn}
                             title="Edit before unwrapped"
+                            aria-label="Edit sealed gift"
                           >
-                            <Edit3 className="w-3.5 h-3.5" />
+                            <Edit3 className="w-4 h-4" />
                           </button>
                           <button
                             type="button"
                             disabled={busyGiftId === gift.id}
                             onClick={() => void handleDeleteGift(gift.id)}
-                            className="p-1.5 rounded-full bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 cursor-pointer"
+                            className={`${styles.giftIconBtn} ${styles.giftIconBtnDanger}`}
                             title="Withdraw sealed gift"
+                            aria-label="Withdraw sealed gift"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
                       )}
                     </div>
                     {!isUnwrapped && (
-                      <p className="text-[11px] text-amber-200/85 italic mt-1">
+                      <p className={styles.giftCluePreview}>
                         Preview (hidden from {partnerLabel} till unwrap): “{gift.clue}”
                       </p>
                     )}
@@ -560,11 +562,12 @@ export const SecretSantaSection: React.FC = () => {
                           ? `From ${gift.senderName} • ${gift.voiceDuration}s`
                           : `From ${gift.senderName}`
                       }
+                      expectedDuration={gift.voiceDuration}
                       isVoiceNote
                     />
                   )}
 
-                  <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3 text-sm text-slate-100 leading-relaxed whitespace-pre-line">
+                  <div className={styles.giftMessageBox}>
                     {gift.message}
                   </div>
 
@@ -581,7 +584,7 @@ export const SecretSantaSection: React.FC = () => {
                   )}
 
                   {gift.reactionEmoji && (
-                    <div className="rounded-xl bg-rose-500/10 border border-rose-300/25 px-3 py-2 text-xs text-rose-100">
+                    <div className={styles.giftReactionBox}>
                       <span>Reaction: {gift.reactionEmoji}</span>
                       {gift.thankYouNote && (
                         <span className="italic"> — “{gift.thankYouNote}”</span>
@@ -598,7 +601,7 @@ export const SecretSantaSection: React.FC = () => {
                             type="button"
                             disabled={busyGiftId === gift.id}
                             onClick={() => void handleReact(gift.id, emoji)}
-                            className="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-sm cursor-pointer transition-transform active:scale-95"
+                            className={styles.reactionEmojiBtn}
                             title={`React ${emoji}`}
                           >
                             {emoji}
@@ -774,12 +777,13 @@ export const SecretSantaSection: React.FC = () => {
 
                 {photoDataUrl && (
                   <div className="relative inline-block rounded-xl overflow-hidden border border-amber-300/40 max-w-xs">
-                    <img src={photoDataUrl} alt="Wrapped preview" className="max-h-40 object-cover block" />
+                    <img src={photoDataUrl} alt="Wrapped preview" className="w-full max-h-48 object-cover block" />
                     <button
                       type="button"
                       onClick={() => setPhotoDataUrl('')}
-                      className="absolute top-1.5 right-1.5 p-1 rounded-full bg-slate-950/80 text-white hover:bg-rose-600 cursor-pointer"
+                      className={styles.photoRemoveBtn}
                       title="Remove attached photo"
+                      aria-label="Remove attached photo"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -788,7 +792,7 @@ export const SecretSantaSection: React.FC = () => {
 
                 {voiceDataUrl && !showVoiceRecorder && (
                   <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs text-emerald-300">
+                    <div className="flex items-center justify-between text-xs text-emerald-200">
                       <span>Voice gift ready ({voiceDuration}s) — stays sealed till unwrapped 🎙️</span>
                       <button
                         type="button"
@@ -796,7 +800,7 @@ export const SecretSantaSection: React.FC = () => {
                           setVoiceDataUrl('');
                           setVoiceDuration(0);
                         }}
-                        className="text-rose-300 hover:underline cursor-pointer"
+                        className={styles.inlineTextBtn}
                       >
                         Remove
                       </button>
@@ -805,6 +809,7 @@ export const SecretSantaSection: React.FC = () => {
                       src={voiceDataUrl}
                       title="Preview Your Sealed Voice Gift"
                       subtitle={`${voiceDuration}s`}
+                      expectedDuration={voiceDuration}
                       isVoiceNote
                     />
                   </div>

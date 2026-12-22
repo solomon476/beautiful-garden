@@ -191,6 +191,7 @@ export const VoiceNoteRecorder: React.FC<VoiceNoteRecorderProps> = ({ onRecorded
             src={audioUrl}
             title="Voice Note Recorded ✨"
             subtitle={`Duration: ${formatTime(duration)} • Attached & ready to pin`}
+            expectedDuration={duration}
             isVoiceNote={true}
           />
 
