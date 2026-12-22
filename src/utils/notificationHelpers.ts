@@ -53,6 +53,7 @@ export function formatRelativeTime(iso: string): string {
 export const CURATED_NOTIF_WINDOW_MS = 72 * 60 * 60 * 1000;
 // Cutoff marking pre-release testing spam ("Loved Your ..." from testing before Nov 29 04:35Z)
 export const TESTING_NOTIF_CUTOFF_MS = new Date('2026-11-29T04:35:00.000Z').getTime();
+export const CHAPTER_3_NOTIF_UNLOCK_MS = Date.parse('2027-01-01T00:00:00+03:00');
 
 export function isRelevantNotification(
   notif: {
@@ -69,6 +70,11 @@ export function isRelevantNotification(
   const title = (notif.title || '').trim();
   const entityId = notif.entityId || '';
   const createdMs = notif.createdAt ? new Date(notif.createdAt).getTime() : Number.NaN;
+
+  // Never leak Chapter 3 (First Light 2027) activity into the bell before midnight Jan 1 EAT
+  if (id.startsWith('notif-ch3-') && nowMs < CHAPTER_3_NOTIF_UNLOCK_MS) {
+    return false;
+  }
 
   // Drop internal verification & seed artifacts
   if (

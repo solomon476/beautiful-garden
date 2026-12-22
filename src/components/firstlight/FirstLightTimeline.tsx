@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, Shuffle, Sparkles } from 'lucide-react';
+import { ArrowRight, Music2, Shuffle, Sparkles } from 'lucide-react';
 import {
   CHAPTER_3_DEC12_ISO,
   CHAPTER_3_TIMELINE_STOPS,
@@ -157,6 +157,62 @@ export const FirstLightTimeline: React.FC<FirstLightTimelineProps> = ({
             )}
           </div>
         ))}
+      </div>
+
+      {/* Three Real Things Carried From 2026 */}
+      <div className={styles.carryWrap}>
+        <div className={styles.carryHeader}>
+          <span className={styles.timelineDate}>Three things I’ll carry from 2026</span>
+          <h4 className={styles.carryTitle}>Little things that stayed</h4>
+        </div>
+        <div className={styles.carryGrid}>
+          <div className={styles.carryCard}>
+            <span className={styles.carryNum}>01</span>
+            <h5 className={styles.carryLabel}>A conversation I’ll remember</h5>
+            <p className={styles.carryText}>
+              Sitting across the table inside Shawarma Street trading stories over warm fries with no need to force a topic. It’s funny how certain conversations stay long after they’ve ended.
+            </p>
+          </div>
+          <div className={styles.carryCard}>
+            <span className={styles.carryNum}>02</span>
+            <h5 className={styles.carryLabel}>A moment that made me happy</h5>
+            <p className={styles.carryText}>
+              Getting turned around heading into town on Dec 12 — definitely me being the lost one — then stepping outside into the afternoon sun laughing. Ordinary on paper, different in memory.
+            </p>
+          </div>
+          <div className={styles.carryCard}>
+            <span className={styles.carryNum}>03</span>
+            <h5 className={styles.carryLabel}>Something about you</h5>
+            <p className={styles.carryText}>
+              That zero-awkwardness energy, the teasing smile outside town, and how honest you stay even in a short text. Sometimes the smallest things tell you the most about a person.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Song Dedication — Flying (Tom Odell) */}
+      <div className={styles.dedicationCard}>
+        <div className={styles.dedicationIcon}>
+          <Music2 className="w-5 h-5" />
+        </div>
+        <div className={styles.dedicationBody}>
+          <span className={styles.timelineDate}>After Midnight • Song Dedication</span>
+          <h4 className={styles.dedicationTitle}>Flying — Tom Odell</h4>
+          <p className={styles.dedicationText}>
+            Some songs are just songs until a person gives them a different meaning. I think that’s what happened with this one — whenever I hear it, there’s a certain feeling I can’t quite put into words. So, here’s one for you.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.setTrack('piano');
+              void soundEngine.start();
+            }}
+            className={styles.timelineJumpBtn}
+          >
+            <span>Play Flying</span>
+            <ArrowRight className="w-3 h-3" />
+          </button>
+        </div>
       </div>
     </div>
   );

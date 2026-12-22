@@ -1106,14 +1106,16 @@ export const notificationService = {
         }
       }
 
-      // 11. Chapter 3 (First Light 2027) Shared Plans & Voice Exchange
+      // 11. Chapter 3 (First Light 2027) Shared Plans & Voice Exchange (gated until Jan 1 2027 EAT)
       const liveCh3Ids = new Set<string>();
+      const ch3UnlockedNow = Date.now() >= Date.parse('2027-01-01T00:00:00+03:00');
       if (ch3Rows.data) {
         for (const cRow of ch3Rows.data) {
           try {
             const payload = JSON.parse(cRow.response || '{}');
             const entryId = String(payload.id || cRow.id);
             liveCh3Ids.add(entryId);
+            if (!ch3UnlockedNow) continue;
 
             if (cRow.question_id === '__garden_ch3_firsts__' && payload.title) {
               if (payload.authorId !== userId) {

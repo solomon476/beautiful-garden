@@ -140,7 +140,7 @@ export const FirstLightStage: React.FC<FirstLightStageProps> = ({
             <div className={styles.horizonOverlay}>
               <span className={styles.datePill}>
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>Solomon × Noella • {chapter.welcome.badge}</span>
+                <span>Solomon × Bonnie • {chapter.welcome.badge}</span>
               </span>
             </div>
           </div>
@@ -157,9 +157,12 @@ export const FirstLightStage: React.FC<FirstLightStageProps> = ({
         >
           {countdown.isArrived ? (
             <div className={styles.clockArrived}>
-              <span className={styles.clockArrivedTitle}>Welcome to 2027 ✨</span>
+              <span className={styles.clockArrivedTitle}>00:00. A new year. ✨</span>
               <span className={styles.clockArrivedSub}>
-                Happy New Year, Noella — here’s to everything we build from here.
+                Happy New Year, Bonnie. Thank you for being one of the people who made my 2026 a little more meaningful.
+              </span>
+              <span className={styles.clockArrivedSub}>
+                Peace, growth, happiness, and everything you’ve quietly been wishing for — take care of yourself. Always.
               </span>
             </div>
           ) : countdown.isFinalTenSeconds ? (
@@ -206,7 +209,7 @@ export const FirstLightStage: React.FC<FirstLightStageProps> = ({
 
           <button type="button" onClick={handleToggleMusic} className={styles.secondaryGoldBtn}>
             {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-            <span>{isPlaying ? 'Pause Midnight Chimes' : 'Play Midnight Chimes'}</span>
+            <span>{isPlaying ? 'Pause Flying' : 'Play Flying — Tom Odell'}</span>
           </button>
 
           <button type="button" onClick={handleReplayFireworks} className={styles.secondaryGoldBtn}>

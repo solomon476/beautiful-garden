@@ -1142,7 +1142,7 @@ test('Chapter 2 uses Those Eyes as primary independent soundtrack with zero Tom 
     'utf8'
   );
   const ch2Section = chaptersSource.slice(chaptersSource.indexOf("id: 'december-linkup-2026'"));
-  const ch2Config = ch2Section.split('POST-DATE DEPLOYMENT TEMPLATE')[0];
+  const ch2Config = ch2Section.split('id: CHAPTER_3_ID')[0];
   assert.equal(chaptersSource.includes('Golden Afternoon Groove'), false);
   assert.equal(ch2Config.includes('/assets/chapter-2-song.mp3'), false);
   assert.equal(ch2Config.includes("recommendedTrackId: 'piano'"), false);
@@ -1452,4 +1452,20 @@ test('Chapter 3 First Light stays hidden until Jan 1 2027 EAT, supports dev prev
   assert.equal(qAnswers.length, 1);
   assert.equal(qAnswers[0].answer, 'Updated');
   assert.equal(pickRandomMemoryItem([{ id: 'a' }, { id: 'b' }], 'a', () => 0)?.id, 'b');
+
+  // Chapter 3 notifications must stay suppressed before 2027-01-01T00:00:00+03:00
+  assert.equal(
+    isRelevantNotification(
+      { id: 'notif-ch3-plan-1', title: 'Added to 2027 Firsts ✨', createdAt: '2026-12-22T10:00:00Z' },
+      new Date('2026-12-22T12:00:00+03:00').getTime()
+    ),
+    false
+  );
+  assert.equal(
+    isRelevantNotification(
+      { id: 'notif-ch3-plan-1', title: 'Added to 2027 Firsts ✨', createdAt: '2027-01-01T00:05:00+03:00' },
+      new Date('2027-01-01T01:00:00+03:00').getTime()
+    ),
+    true
+  );
 });
