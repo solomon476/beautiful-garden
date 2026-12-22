@@ -526,7 +526,7 @@ export const notificationService = {
         const partnerName = cleanDisplayName(partner.displayName);
 
         // Query lightweight partner activity metadata across all shared tables (never pull image/audio/file blobs here)
-        const [hangouts, notes, petals, songs, ownSongsWithReaction, memories, moods, shelf, capsules, questions, santaRows] = await Promise.all([
+        const [hangouts, notes, petals, songs, ownSongsWithReaction, memories, moods, shelf, capsules, questions, santaRows, ch3Rows] = await Promise.all([
           client
             .from('hangout_suggestions')
             .select('id, created_at, title, date, status, suggested_by')
@@ -600,6 +600,12 @@ export const notificationService = {
             .from('question_responses')
             .select('id, created_at, question_id, response, user_id')
             .in('question_id', ['__garden_secret_santa_gift__', '__garden_secret_santa_wish__'])
+            .order('created_at', { ascending: false })
+            .limit(60),
+          client
+            .from('question_responses')
+            .select('id, created_at, question_id, response, user_id')
+            .in('question_id', ['__garden_ch3_firsts__', '__garden_ch3_voices__'])
             .order('created_at', { ascending: false })
             .limit(60),
         ]);
@@ -1095,6 +1101,87 @@ export const notificationService = {
         }
       }
 
+      // 11. Chapter 3 (First Light 2027) Shared Plans & Voice Exchange
+      const liveCh3Ids = new Set<string>();
+      if (ch3Rows.data) {
+        for (const cRow of ch3Rows.data) {
+          try {
+            const payload = JSON.parse(cRow.response || '{}');
+            const entryId = String(payload.id || cRow.id);
+            liveCh3Ids.add(entryId);
+
+            if (cRow.question_id === '__garden_ch3_firsts__' && payload.title) {
+              if (payload.authorId !== userId) {
+                const notifId = `notif-ch3-plan-${entryId}`;
+                const createdAt = String(payload.createdAt || cRow.created_at);
+                if (shouldInclude(notifId, createdAt, entryId)) {
+                  cloudNotifs.push({
+                    id: notifId,
+                    type: 'date',
+                    title: 'Added to 2027 Firsts ✨',
+                    message: String(payload.title),
+                    targetTab: 'first-light-plans',
+                    senderId: String(payload.authorId || partner.id),
+                    senderName: cleanDisplayName(String(payload.authorName || partnerName)),
+                    recipientId: userId,
+                    isRead: readIds.has(notifId),
+                    createdAt,
+                    isPrivate: false,
+                    entityId: entryId,
+                  });
+                }
+              }
+              if (payload.completed && payload.completedById && payload.completedById !== userId) {
+                const doneAt = String(payload.completedAt || payload.updatedAt || cRow.created_at);
+                const doneNotifId = `notif-ch3-done-${entryId}-${doneAt}`;
+                if (shouldInclude(doneNotifId, doneAt, entryId)) {
+                  cloudNotifs.push({
+                    id: doneNotifId,
+                    type: 'date',
+                    title: '2027 First Completed! ✨',
+                    message: `${cleanDisplayName(String(payload.completedByName || partnerName))} ticked off "${String(payload.title)}"`,
+                    targetTab: 'first-light-plans',
+                    senderId: String(payload.completedById),
+                    senderName: cleanDisplayName(String(payload.completedByName || partnerName)),
+                    recipientId: userId,
+                    isRead: readIds.has(doneNotifId),
+                    createdAt: doneAt,
+                    isPrivate: false,
+                    entityId: entryId,
+                  });
+                }
+              }
+            } else if (
+              cRow.question_id === '__garden_ch3_voices__' &&
+              payload.authorId !== userId
+            ) {
+              const voiceNotifId = `notif-ch3-voice-${entryId}`;
+              const createdAt = String(payload.createdAt || cRow.created_at);
+              if (shouldInclude(voiceNotifId, createdAt, entryId)) {
+                cloudNotifs.push({
+                  id: voiceNotifId,
+                  type: 'song',
+                  title: 'New Year Voice Note 🎙️',
+                  message: `${String(payload.title || '2027 Voice Note')}${
+                    payload.voiceDuration ? ` (${payload.voiceDuration}s)` : ''
+                  }`,
+                  targetTab: 'first-light-voices',
+                  senderId: String(payload.authorId || partner.id),
+                  senderName: cleanDisplayName(String(payload.authorName || partnerName)),
+                  recipientId: userId,
+                  isRead: readIds.has(voiceNotifId),
+                  createdAt,
+                  isPrivate: false,
+                  entityId: entryId,
+                });
+              }
+            }
+          } catch {
+            // ignore malformed Chapter 3 payload
+          }
+        }
+      }
+
       // Prune stale partner letter, song, or memory notifications when those source rows are deleted
       const liveLetterEntityIds = new Set<string>([
         ...(notes.data || []).map((n: any) => n.id),
@@ -1112,6 +1199,7 @@ export const notificationService = {
       const canPruneDeletedSongs = !songs.error && !ownSongsWithReaction.error;
       const canPruneDeletedMemories = !memories.error;
       const canPruneDeletedSanta = !santaRows.error;
+      const canPruneDeletedCh3 = !ch3Rows.error;
 
       // Merge cloud notifications with local ones and deduplicate
       const existing = preExisting.filter((n) => {
@@ -1134,6 +1222,9 @@ export const notificationService = {
             (canPruneDeletedSanta &&
               n.entityId.startsWith('santa-gift-') &&
               !liveSantaGiftIds.has(n.entityId)) ||
+            (canPruneDeletedCh3 &&
+              (n.entityId.startsWith('ch3-plan-') || n.entityId.startsWith('ch3-voice-')) &&
+              !liveCh3Ids.has(n.entityId)) ||
             [
               'song-1795782819402-i73b',
               'mem-1794420983599-qc3y',

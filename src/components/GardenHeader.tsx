@@ -83,6 +83,7 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({
   }, []);
 
   const isMoonlit = accentTheme === 'moonlit-shoreline';
+  const isFirstLight = accentTheme === 'first-light';
 
   const handleToggleSound = () => {
     if (isMoonlit) {
@@ -123,7 +124,15 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({
       }
     : soundEngine.getTrackMeta(track);
 
-  const navItems = isMoonlit
+  const navItems = isFirstLight
+    ? [
+        { id: 'timing', label: 'Timeline' },
+        { id: 'memories', label: '2027' },
+        { id: 'first-light-plans', label: 'Firsts' },
+        { id: 'first-light-voices', label: 'Voices' },
+        { id: 'letter', label: 'Note' },
+      ]
+    : isMoonlit
     ? [
         { id: 'timing', label: 'Cove' },
         { id: 'memories', label: 'Gallery' },
@@ -160,7 +169,7 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({
           <span className={styles.brandTitle}>
             <span className={styles.brandTitleText}>Perfect Time</span>
             <span className={styles.brandTulip} aria-hidden="true">
-              {isMoonlit ? '🌙' : '🌷'}
+              {isFirstLight ? '✨' : isMoonlit ? '🌙' : '🌷'}
             </span>
           </span>
         </button>
@@ -188,7 +197,7 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({
             className={styles.gardenDesktopBtn}
           >
             <Sparkles className={`w-3 h-3 shrink-0 ${isMoonlit ? 'text-amber-200' : 'text-pink-300'}`} />
-            <span>{isMoonlit ? 'Shoreline Hub 🌙' : 'Our Garden 🌿'}</span>
+            <span>{isFirstLight ? 'First Light ✨' : isMoonlit ? 'Shoreline Hub 🌙' : 'Our Garden 🌿'}</span>
             {unreadCount > 0 && <span className={styles.unreadDot} />}
           </button>
         </nav>

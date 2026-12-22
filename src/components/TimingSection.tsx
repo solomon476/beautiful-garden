@@ -3,6 +3,7 @@ import { Clock, Sparkles, BookOpen, Quote } from 'lucide-react';
 import { getActiveChapter, type GardenChapter } from '../data/chapters';
 import { ChapterSelectorStrip } from './ChapterSelectorStrip';
 import { ShorelineRecapBoard } from './moonlit/ShorelineRecapBoard';
+import { FirstLightTimeline } from './firstlight/FirstLightTimeline';
 import { soundEngine } from '../utils/audio';
 import styles from './TimingSection.module.css';
 
@@ -94,6 +95,9 @@ export const TimingSection: React.FC<TimingSectionProps> = ({
       </div>
 
       {chapter.accentTheme === 'moonlit-shoreline' && <ShorelineRecapBoard />}
+      {chapter.accentTheme === 'first-light' && (
+        <FirstLightTimeline onSelectChapter={onSelectChapter} />
+      )}
     </section>
   );
 };

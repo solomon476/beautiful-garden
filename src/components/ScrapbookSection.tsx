@@ -233,6 +233,7 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({
   };
 
   const isMoonlit = chapter.accentTheme === 'moonlit-shoreline';
+  const isFirstLight = chapter.accentTheme === 'first-light';
 
   return (
     <section id="memories" className="relative py-12 px-3 sm:px-4 z-10 max-w-5xl mx-auto">
@@ -250,11 +251,19 @@ export const ScrapbookSection: React.FC<ScrapbookSectionProps> = ({
         </div>
         <div className="min-w-0 text-left">
           <h3 className="font-bold text-base text-white tracking-wide leading-tight flex items-center gap-1.5">
-            <span>{isMoonlit ? 'Add Today’s Link-Up Photo or Video' : 'Pin a Photo or Video to Our Album'}</span>
-            <span className={isMoonlit ? 'text-amber-200' : 'text-pink-300'}>📸 🎬</span>
+            <span>
+              {isFirstLight
+                ? 'Add Our First 2027 Photo or Video'
+                : isMoonlit
+                ? 'Add Today’s Link-Up Photo or Video'
+                : 'Pin a Photo or Video to Our Album'}
+            </span>
+            <span className={isFirstLight ? 'text-amber-200' : isMoonlit ? 'text-amber-200' : 'text-pink-300'}>📸 🎬</span>
           </h3>
-          <p className={`text-xs font-serif italic mt-0.5 leading-tight ${isMoonlit ? 'text-sky-100/90' : 'text-pink-200/90'}`}>
-            {isMoonlit
+          <p className={`text-xs font-serif italic mt-0.5 leading-tight ${isFirstLight ? 'text-amber-100/90' : isMoonlit ? 'text-sky-100/90' : 'text-pink-200/90'}`}>
+            {isFirstLight
+              ? 'Starts our fresh 2027 gallery right above ✨'
+              : isMoonlit
               ? 'Drops straight into your Shoreline Gallery above ✨'
               : 'Capture moments & video clips, share thoughts ♡'}
           </p>

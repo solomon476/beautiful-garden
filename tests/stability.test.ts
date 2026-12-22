@@ -99,6 +99,15 @@ import {
   getDedicationEmbedUrl,
   getDedicationExternalUrl,
 } from '../src/utils/chapter2Dedications.ts';
+import {
+  CHAPTER_3_ACTIVATE_ISO,
+  CHAPTER_3_ID,
+  getChapter3Progress,
+  mergeChapter3Plans,
+  mergeChapter3Voices,
+  reconcileChapter3PlansWithCloud,
+  reconcileChapter3VoicesWithCloud,
+} from '../src/utils/chapter3Helpers.ts';
 
 test('dateParser parses flexible hangout date strings and arrival phases', () => {
   const ref = new Date(2026, 10, 27, 15, 0, 0); // Nov 27 2026 15:00
@@ -1285,4 +1294,119 @@ test('Secret Santa Vault countdown, media attachments, deletion tombstones, and 
     ),
     true
   );
+});
+
+test('Chapter 3 First Light stays hidden until Jan 1 2027 EAT, supports dev preview override, and reconciles shared plans/voices', () => {
+  const sampleChapters = [
+    { id: 'birthday-2026', chapterNumber: 1 },
+    { id: 'december-linkup-2026', chapterNumber: 2, requiresManualUnlock: true },
+    { id: CHAPTER_3_ID, chapterNumber: 3, activateAt: CHAPTER_3_ACTIVATE_ISO },
+  ];
+
+  // Hidden through Dec 31 2026 23:59:59+03:00
+  const eveVisible = filterUnlockedChapters(
+    sampleChapters,
+    new Date('2026-12-31T23:59:59+03:00'),
+    ['december-linkup-2026']
+  );
+  assert.deepEqual(
+    eveVisible.map((c) => c.id),
+    ['birthday-2026', 'december-linkup-2026']
+  );
+
+  // Dev preview override reveals Chapter 3 early without altering schedule gating
+  const previewVisible = filterUnlockedChapters(
+    sampleChapters,
+    new Date('2026-12-22T13:00:00+03:00'),
+    ['december-linkup-2026'],
+    [],
+    [CHAPTER_3_ID]
+  );
+  assert.deepEqual(
+    previewVisible.map((c) => c.id),
+    ['birthday-2026', 'december-linkup-2026', CHAPTER_3_ID]
+  );
+
+  // Auto-unlocks strictly at 2027-01-01T00:00:00+03:00
+  const newYearVisible = filterUnlockedChapters(
+    sampleChapters,
+    new Date('2027-01-01T00:00:00+03:00'),
+    ['december-linkup-2026']
+  );
+  assert.deepEqual(
+    newYearVisible.map((c) => c.id),
+    ['birthday-2026', 'december-linkup-2026', CHAPTER_3_ID]
+  );
+
+  // Shared 2027 Firsts board merge, completion sort, progress, and cloud deletion pruning
+  const p1 = {
+    id: 'ch3-plan-1',
+    title: 'Sunset walk',
+    authorId: 'user-solomon-uuid',
+    authorName: 'Solomon',
+    completed: false,
+    createdAt: '2027-01-01T00:05:00Z',
+    updatedAt: '2027-01-01T00:05:00Z',
+  };
+  const p2 = {
+    id: 'ch3-plan-2',
+    title: 'Fresh photo roll',
+    authorId: 'user-noella-uuid',
+    authorName: 'Noella',
+    completed: true,
+    completedById: 'user-noella-uuid',
+    completedByName: 'Noella',
+    completedAt: '2027-01-02T12:00:00Z',
+    createdAt: '2027-01-01T00:10:00Z',
+    updatedAt: '2027-01-02T12:00:00Z',
+  };
+  const pDeleted = {
+    id: 'ch3-plan-deleted',
+    title: 'Old draft',
+    authorId: 'user-solomon-uuid',
+    authorName: 'Solomon',
+    completed: false,
+    createdAt: '2027-01-01T00:01:00Z',
+    updatedAt: '2027-01-01T00:01:00Z',
+  };
+  const mergedPlans = mergeChapter3Plans([p2, p1]);
+  assert.equal(mergedPlans[0].id, 'ch3-plan-1');
+  assert.equal(mergedPlans[1].id, 'ch3-plan-2');
+  assert.deepEqual(getChapter3Progress(mergedPlans), {
+    total: 2,
+    done: 1,
+    remaining: 1,
+    percent: 50,
+  });
+
+  const planSync = reconcileChapter3PlansWithCloud({
+    localPlans: [p1, p2, pDeleted],
+    remotePlans: [p1, p2],
+    knownCloudIds: ['ch3-plan-1', 'ch3-plan-deleted'],
+  });
+  assert.deepEqual(planSync.prunedIds, ['ch3-plan-deleted']);
+  assert.equal(planSync.mergedPlans.length, 2);
+
+  // Voice exchange rejects non-audio URLs and prunes server-deleted entries
+  const vLive = {
+    id: 'ch3-voice-live',
+    authorId: 'user-noella-uuid',
+    authorName: 'Noella',
+    title: 'Happy 2027',
+    voiceDataUrl: 'data:audio/webm;base64,AAA=',
+    voiceDuration: 12,
+    createdAt: '2027-01-01T00:20:00Z',
+    updatedAt: '2027-01-01T00:20:00Z',
+  };
+  const vBad = { ...vLive, id: 'ch3-voice-bad', voiceDataUrl: 'javascript:alert(1)' };
+  const vGone = { ...vLive, id: 'ch3-voice-gone' };
+  assert.equal(mergeChapter3Voices([vLive, vBad]).length, 1);
+
+  const voiceSync = reconcileChapter3VoicesWithCloud({
+    localVoices: [vLive, vGone],
+    remoteVoices: [vLive],
+    knownCloudIds: ['ch3-voice-live', 'ch3-voice-gone'],
+  });
+  assert.deepEqual(voiceSync.prunedIds, ['ch3-voice-gone']);
+  assert.equal(voiceSync.mergedVoices.length, 1);
 });

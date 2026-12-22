@@ -117,6 +117,7 @@ export const FinalLetterSection: React.FC<FinalLetterSectionProps> = ({
 
   const isOpen = Boolean(openedByChapter[chapter.id]);
   const isMoonlit = chapter.accentTheme === 'moonlit-shoreline';
+  const isFirstLight = chapter.accentTheme === 'first-light';
   const { letter } = chapter;
 
   useEffect(() => {
@@ -129,7 +130,9 @@ export const FinalLetterSection: React.FC<FinalLetterSectionProps> = ({
       particleCount: 55,
       spread: 65,
       origin: { y: 0.7 },
-      colors: isMoonlit
+      colors: isFirstLight
+        ? ['#fde68a', '#f59e0b', '#ffffff', '#fbbf24']
+        : isMoonlit
         ? ['#7dd3fc', '#fde68a', '#ffffff', '#38bdf8']
         : ['#fda4af', '#f472b6', '#ffffff', '#fde047'],
     });

@@ -9,6 +9,10 @@ import {
   CHAPTER_2_AUTO_UNLOCK_ISO,
   filterUnlockedChapters,
 } from '../utils/chapterHelpers';
+import {
+  CHAPTER_3_ACTIVATE_ISO,
+  CHAPTER_3_ID,
+} from '../utils/chapter3Helpers';
 import type { AmbientTrackId, ChapterMusicConfig } from '../utils/audio';
 
 export interface ChapterWelcomeContent {
@@ -84,7 +88,11 @@ export interface ChapterSurpriseOverride {
   couponCode?: string;
 }
 
-export type ChapterAccentTheme = 'rose' | 'velvet-date' | 'moonlit-shoreline';
+export type ChapterAccentTheme =
+  | 'rose'
+  | 'velvet-date'
+  | 'moonlit-shoreline'
+  | 'first-light';
 
 export interface GardenChapter {
   id: string;
@@ -457,6 +465,97 @@ export const CHAPTERS: GardenChapter[] = [
         'P.S. Check our Dec 12 cards above, open the Secret Santa box below 🎅, and claim whichever pass you want for next time.',
     },
   },
+  {
+    id: CHAPTER_3_ID,
+    chapterNumber: 3,
+    shortLabel: '✨ First Light',
+    occasionLabel: 'New Year 2027',
+    eventDateLabel: 'Jan 2027',
+    accentTheme: 'first-light',
+    activateAt: CHAPTER_3_ACTIVATE_ISO,
+    newChapterBanner:
+      '✨ Happy New Year, Noella — First Light 2027 just opened with our shared plans board and midnight voice exchange.',
+    welcome: {
+      badge: 'Chapter 3 • Jan 1, 2027',
+      headline: 'First Light, Noella ✨',
+      subtitle:
+        'Closing 2026 cleanly and stepping into 2027 together — shared firsts to build and real voice notes to trade.',
+      chips: ['🥂 2026 Recap', '🗓️ 2027 Firsts', '🎙️ Voice Exchange', '💌 Midnight Note'],
+      enterButtonText: 'Step Into 2027 ✨',
+      soundPromptText: 'Tap play for soft midnight chimes',
+      recommendedTrackId: 'musicbox',
+      backdropPhoto: {
+        url: '/assets/firstlight/dawn_horizon_backdrop.jpg',
+        objectPosition: '50% 45%',
+        monochrome: false,
+      },
+    },
+    timing: {
+      badge: 'Chapter 3 • 2026 → 2027',
+      headline: 'How Far December Took Us',
+      originalContext: 'A short look back before we build what comes next in 2027',
+      cardTitle: 'Into the New Year',
+      cardTag: '2027 ✨',
+      journalExcerpt: [
+        'We started with a quiet birthday corner, stepped up with Dec 12 and Shawarma Street, and carried it across distance with Secret Santa.',
+        'Rather than repeating another chapter of notes, 2027 is for building together — plans we both add, moments we actually tick off, and voices we can hear anytime.',
+      ],
+      reflection:
+        'No big dramatic speeches — just glad you’re the person I’m stepping into 2027 with.',
+      coreThemes: [
+        {
+          icon: '🥂',
+          label: 'Grateful for 2026',
+          description: 'Simple hangouts, real laughter, and moments that turned out better than planned.',
+        },
+        {
+          icon: '🗓️',
+          label: 'Shared 2027 Firsts',
+          description: 'Both of us add small, real plans below and check them off as the year unfolds.',
+        },
+        {
+          icon: '🎙️',
+          label: 'Two-Way Voices',
+          description: 'Leave a real voice note — talk, laugh, or hum a track — whenever the moment hits.',
+        },
+      ],
+    },
+    memoriesSpotlight: {
+      sectionKicker: '2027 First Snapshots',
+      sectionSubtitle:
+        'Fresh frames from Christmas onward lead Chapter 3 — add the first photo of our 2027 anytime ✨',
+      spotlightFromDate: '2026-12-26',
+      spotlightToDate: '2027-12-31',
+      featuredKeywords: ['2027', 'new year', 'first light', 'chapter 3', 'jan 1'],
+      spotlightLimit: 8,
+      strictSpotlight: true,
+      startFreshWhenEmpty: true,
+    },
+    flowerNotes: {
+      badge: '2027 Chapter',
+      title: 'Shared Moments',
+      subtitle: 'Chapter 3 keeps the spotlight on our 2027 Firsts board and Voice Exchange.',
+      notes: [],
+    },
+    letter: {
+      badge: 'Midnight Note • Jan 1, 2027',
+      title: 'To 2027',
+      subtitle: 'Written for the turn of the year — calm, honest, and looking forward.',
+      stampTop: 'JAN 1',
+      stampBottom: '2027 ✨',
+      parchmentKicker: 'Chapter 3 • Written for Noella',
+      salutation: 'Happy New Year, Noella,',
+      paragraphs: [
+        'Looking back at how fast December moved, I’m genuinely glad you were part of it. From the birthday corner here to getting turned around heading to Shawarma Street and keeping the vibe alive through Christmas — none of it felt forced.',
+        'I didn’t want Chapter 3 to just repeat the same cards all over again. This one is ours to fill together: drop a few simple plans on the 2027 board above, tick them off as they happen, and leave a voice note anytime you feel like talking.',
+        'Wishing us both calm days, real laughs, and plenty more effortless moments in 2027.',
+      ],
+      closing: 'Here’s to what’s ahead,',
+      signature: 'Solomon ✨',
+      postScript:
+        'P.S. Add at least one plan to the 2027 Firsts board above and trade a voice note whenever you have a quiet minute.',
+    },
+  },
 ];
 
 /*
@@ -540,28 +639,33 @@ export const CHAPTERS: GardenChapter[] = [
 export function getVisibleChapters(
   referenceDate: Date = new Date(),
   unlockedManualIds: string[] = [],
-  lockedManualIds: string[] = []
+  lockedManualIds: string[] = [],
+  forceIncludeIds: string[] = []
 ): GardenChapter[] {
-  return filterUnlockedChapters(CHAPTERS, referenceDate, unlockedManualIds, lockedManualIds);
+  return filterUnlockedChapters(
+    CHAPTERS,
+    referenceDate,
+    unlockedManualIds,
+    lockedManualIds,
+    forceIncludeIds
+  );
 }
 
 export function getActiveChapter(
   referenceDate: Date = new Date(),
   unlockedManualIds: string[] = [],
-  lockedManualIds: string[] = []
+  lockedManualIds: string[] = [],
+  forceIncludeIds: string[] = []
 ): GardenChapter {
-  const visible = getVisibleChapters(referenceDate, unlockedManualIds, lockedManualIds);
-  const latestManualUnlocked = [...visible]
-    .filter((c) => Boolean(c.requiresManualUnlock))
-    .sort((a, b) => b.chapterNumber - a.chapterNumber)[0];
-  if (latestManualUnlocked) {
-    return latestManualUnlocked;
-  }
-  const scheduledLatest = [...visible]
-    .filter((c) => Boolean(c.activateAt))
-    .sort((a, b) => b.chapterNumber - a.chapterNumber)[0];
-  if (scheduledLatest) {
-    return scheduledLatest;
+  const visible = getVisibleChapters(
+    referenceDate,
+    unlockedManualIds,
+    lockedManualIds,
+    forceIncludeIds
+  );
+  const newestVisible = [...visible].sort((a, b) => b.chapterNumber - a.chapterNumber)[0];
+  if (newestVisible) {
+    return newestVisible;
   }
   const explicitActive = visible.find((c) => c.id === ACTIVE_CHAPTER_ID);
   return explicitActive || visible[0] || CHAPTERS[0];
@@ -571,23 +675,30 @@ export function getChapterById(
   chapterId?: string,
   referenceDate: Date = new Date(),
   unlockedManualIds: string[] = [],
-  lockedManualIds: string[] = []
+  lockedManualIds: string[] = [],
+  forceIncludeIds: string[] = []
 ): GardenChapter {
-  const visible = getVisibleChapters(referenceDate, unlockedManualIds, lockedManualIds);
+  const visible = getVisibleChapters(
+    referenceDate,
+    unlockedManualIds,
+    lockedManualIds,
+    forceIncludeIds
+  );
   if (chapterId) {
     const found = visible.find((c) => c.id === chapterId);
     if (found) return found;
   }
-  return getActiveChapter(referenceDate, unlockedManualIds, lockedManualIds);
+  return getActiveChapter(referenceDate, unlockedManualIds, lockedManualIds, forceIncludeIds);
 }
 
 export function getChaptersNewestFirst(
   referenceDate: Date = new Date(),
   unlockedManualIds: string[] = [],
-  lockedManualIds: string[] = []
+  lockedManualIds: string[] = [],
+  forceIncludeIds: string[] = []
 ): GardenChapter[] {
-  return [...getVisibleChapters(referenceDate, unlockedManualIds, lockedManualIds)].sort(
-    (a, b) => b.chapterNumber - a.chapterNumber
-  );
+  return [
+    ...getVisibleChapters(referenceDate, unlockedManualIds, lockedManualIds, forceIncludeIds),
+  ].sort((a, b) => b.chapterNumber - a.chapterNumber);
 }
 

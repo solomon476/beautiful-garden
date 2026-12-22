@@ -33,7 +33,7 @@ interface TapRipple {
 }
 
 interface ParticleBackdropProps {
-  theme?: 'rose' | 'velvet-date' | 'moonlit-shoreline';
+  theme?: 'rose' | 'velvet-date' | 'moonlit-shoreline' | 'first-light';
   isDec12?: boolean;
 }
 
@@ -167,6 +167,7 @@ export const ParticleBackdrop: React.FC<ParticleBackdropProps> = ({
       const tSec = now * 0.001;
       const isVelvet = themeRef.current === 'velvet-date';
       const isShoreline = themeRef.current === 'moonlit-shoreline';
+      const isFirstLight = themeRef.current === 'first-light';
 
       if (!prefersReducedMotion) {
         smoothOffsetX += (pointerNormX * 16 - smoothOffsetX) * 0.06;
@@ -181,8 +182,14 @@ export const ParticleBackdrop: React.FC<ParticleBackdropProps> = ({
           : 0.25 + 0.7 * (0.5 + 0.5 * Math.sin(tSec * s.speed + s.phase));
         const sx = s.xFrac * width - smoothOffsetX * 0.32;
         const sy = s.yFrac * height - smoothOffsetY * 0.32;
-        ctx.globalAlpha = twinkle * (isVelvet || isShoreline ? 0.88 : 0.72);
-        ctx.fillStyle = isShoreline ? '#e0f2fe' : isVelvet ? '#fde68a' : '#fef9c3';
+        ctx.globalAlpha = twinkle * (isVelvet || isShoreline || isFirstLight ? 0.9 : 0.72);
+        ctx.fillStyle = isFirstLight
+          ? '#fef3c7'
+          : isShoreline
+          ? '#e0f2fe'
+          : isVelvet
+          ? '#fde68a'
+          : '#fef9c3';
         ctx.beginPath();
         ctx.arc(sx, sy, s.radius, 0, Math.PI * 2);
         ctx.fill();
@@ -206,8 +213,15 @@ export const ParticleBackdrop: React.FC<ParticleBackdropProps> = ({
 
         const px = p.x - smoothOffsetX * p.depth;
         const py = p.y - smoothOffsetY * p.depth;
-        const stamp =
-          p.hue === 46 ? goldStamp : isShoreline ? azureStamp : isVelvet ? crimsonStamp : roseStamp;
+        const stamp = isFirstLight
+          ? goldStamp
+          : p.hue === 46
+          ? goldStamp
+          : isShoreline
+          ? azureStamp
+          : isVelvet
+          ? crimsonStamp
+          : roseStamp;
         const radius = p.size * 3.5;
 
         ctx.globalAlpha = p.alpha;
@@ -232,7 +246,9 @@ export const ParticleBackdrop: React.FC<ParticleBackdropProps> = ({
         const radius = 8 + rp.maxRadius * ease;
         const alpha = (1 - progress) * 0.55;
 
-        ctx.strokeStyle = isShoreline
+        ctx.strokeStyle = isFirstLight
+          ? `rgba(253, 230, 138, ${alpha})`
+          : isShoreline
           ? `rgba(125, 211, 252, ${alpha})`
           : isVelvet
           ? `rgba(251, 191, 36, ${alpha})`
@@ -281,6 +297,7 @@ export const ParticleBackdrop: React.FC<ParticleBackdropProps> = ({
 
   const isVelvet = theme === 'velvet-date';
   const isShoreline = theme === 'moonlit-shoreline';
+  const isFirstLight = theme === 'first-light';
 
   return (
     <div className="garden-backdrop-container">
@@ -302,6 +319,19 @@ export const ParticleBackdrop: React.FC<ParticleBackdropProps> = ({
           opacity: isShoreline ? 1 : 0,
           transition: 'opacity 900ms ease',
           filter: 'brightness(0.84) contrast(1.06)',
+        }}
+        decoding="async"
+      />
+
+      {/* Seamless painted First Light (2027) backdrop cross-fade when Chapter 3 is active */}
+      <img
+        src="/assets/firstlight/dawn_horizon_backdrop.jpg"
+        alt="First Light Dawn Horizon"
+        className="garden-backdrop-image"
+        style={{
+          opacity: isFirstLight ? 1 : 0,
+          transition: 'opacity 900ms ease',
+          filter: 'brightness(0.82) contrast(1.05)',
         }}
         decoding="async"
       />
@@ -337,8 +367,22 @@ export const ParticleBackdrop: React.FC<ParticleBackdropProps> = ({
         }}
       />
 
+      {/* First Light (2027) ambient midnight indigo + champagne dawn vignette */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          opacity: isFirstLight ? 1 : 0,
+          transition: 'opacity 900ms ease',
+          background:
+            'radial-gradient(circle at 50% 24%, rgba(251, 191, 36, 0.14) 0%, rgba(15, 23, 42, 0.36) 56%, rgba(6, 9, 22, 0.78) 100%)',
+          pointerEvents: 'none',
+        }}
+      />
+
       {/* Subtle December 12 anticipated lunch warmth (purely atmospheric on Chapter 1) */}
-      {isDec12 && !isVelvet && !isShoreline && (
+      {isDec12 && !isVelvet && !isShoreline && !isFirstLight && (
         <div
           aria-hidden="true"
           style={{
@@ -366,7 +410,11 @@ export const ParticleBackdrop: React.FC<ParticleBackdropProps> = ({
               animationDelay: `${i * 2.5}s`,
               width: `${12 + (i % 3) * 4}px`,
               height: `${16 + (i % 3) * 5}px`,
-              background: isShoreline
+              background: isFirstLight
+                ? i % 2 === 0
+                  ? '#fde68a'
+                  : '#fef3c7'
+                : isShoreline
                 ? i % 2 === 0
                   ? '#bae6fd'
                   : '#fde68a'
@@ -379,7 +427,9 @@ export const ParticleBackdrop: React.FC<ParticleBackdropProps> = ({
                 : '#fda4af',
               borderRadius: '50% 0 50% 50%',
               transform: 'rotate(-45deg)',
-              boxShadow: isShoreline
+              boxShadow: isFirstLight
+                ? '0 0 12px rgba(251, 191, 36, 0.42)'
+                : isShoreline
                 ? '0 0 12px rgba(125, 211, 252, 0.38)'
                 : isVelvet
                 ? '0 0 12px rgba(251, 191, 36, 0.35)'

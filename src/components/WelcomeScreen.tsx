@@ -17,6 +17,7 @@ import { PwaInstallPrompt } from './garden/PwaInstallPrompt';
 import { ChapterSelectorStrip } from './ChapterSelectorStrip';
 import { isDecember12Date } from '../utils/chapterHelpers';
 import { MoonlitShorelineStage } from './moonlit/MoonlitShorelineStage';
+import { FirstLightStage } from './firstlight/FirstLightStage';
 import { type InviteUserKey } from '../utils/pwaSetup';
 import styles from './WelcomeScreen.module.css';
 
@@ -263,6 +264,24 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   const backdropPhoto = chapter.welcome.backdropPhoto;
   const isVelvetTheme = chapter.accentTheme === 'velvet-date';
   const showDec12Pill = chapter.id === 'birthday-2026' && isDecember12Date();
+
+  if (chapter.accentTheme === 'first-light') {
+    return (
+      <FirstLightStage
+        chapter={chapter}
+        chapters={chapters}
+        selectedChapterId={selectedChapterId}
+        onSelectChapter={onSelectChapter}
+        onEnter={onEnter}
+        onScrollToSection={onScrollToSection}
+        invitedUser={invitedUser}
+        currentUsername={currentUsername}
+        isAuthenticated={isAuthenticated}
+        onUnlockInvitedUser={onUnlockInvitedUser}
+        onDismissInvite={onDismissInvite}
+      />
+    );
+  }
 
   if (chapter.accentTheme === 'moonlit-shoreline') {
     return (

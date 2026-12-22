@@ -346,11 +346,16 @@ export function filterUnlockedChapters<
   chapters: T[],
   referenceDate: Date = new Date(),
   unlockedManualIds: string[] = [],
-  lockedManualIds: string[] = []
+  lockedManualIds: string[] = [],
+  forceIncludeIds: string[] = []
 ): T[] {
   const unlockedSet = new Set(unlockedManualIds);
   const lockedSet = new Set(lockedManualIds);
+  const forceIncludeSet = new Set(forceIncludeIds);
   const visible = chapters.filter((c) => {
+    if (forceIncludeSet.has(c.id)) {
+      return true;
+    }
     if (!isChapterActivated(c.activateAt, referenceDate)) {
       return false;
     }

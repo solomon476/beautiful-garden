@@ -11,6 +11,8 @@ import { MobileBottomNav } from './components/garden/MobileBottomNav';
 import { LiveNotificationToast } from './components/garden/LiveNotificationToast';
 import { ShorelineBottleAndAudio } from './components/moonlit/ShorelineBottleAndAudio';
 import { SecretSantaSection } from './components/moonlit/SecretSantaSection';
+import { FirstLightPlansBoard } from './components/firstlight/FirstLightPlansBoard';
+import { FirstLightVoiceExchange } from './components/firstlight/FirstLightVoiceExchange';
 import { lazyNamedWithRetry } from './utils/lazyRecovery';
 import { OurGardenModal } from './components/garden/OurGardenModal';
 
@@ -68,15 +70,16 @@ function getEffectiveUnlockLists(
   baseUnlocked: string[],
   baseLocked: string[],
   devPreviewId: string | null
-): { unlockedIds: string[]; lockedIds: string[] } {
+): { unlockedIds: string[]; lockedIds: string[]; forceIncludeIds: string[] } {
   if (!devPreviewId) {
-    return { unlockedIds: baseUnlocked, lockedIds: baseLocked };
+    return { unlockedIds: baseUnlocked, lockedIds: baseLocked, forceIncludeIds: [] };
   }
   return {
     unlockedIds: baseUnlocked.includes(devPreviewId)
       ? baseUnlocked
       : [...baseUnlocked, devPreviewId],
     lockedIds: baseLocked.filter((id) => id !== devPreviewId),
+    forceIncludeIds: import.meta.env.DEV ? [devPreviewId] : [],
   };
 }
 
@@ -93,6 +96,19 @@ function mapTargetToChapterSectionId(tab?: string | null): string | null {
   if (tab === 'secret-santa') return 'secret-santa';
   if (tab === 'shoreline-bottle') return 'shoreline-bottle';
   if (tab === 'ch2-passes') return 'surprise';
+  if (tab === 'first-light-plans') return 'first-light-plans';
+  if (tab === 'first-light-voices') return 'first-light-voices';
+  return null;
+}
+
+function mapTargetToChapterId(tab?: string | null): string | null {
+  if (!tab) return null;
+  if (tab === 'secret-santa' || tab === 'shoreline-bottle' || tab === 'ch2-passes') {
+    return 'december-linkup-2026';
+  }
+  if (tab === 'first-light-plans' || tab === 'first-light-voices') {
+    return 'new-year-2027';
+  }
   return null;
 }
 
@@ -102,7 +118,7 @@ function getInitialUrlState(devPreviewId: string | null): {
   initialTab: string;
   initialSectionId: string | null;
 } {
-  const { unlockedIds, lockedIds } = getEffectiveUnlockLists(
+  const { unlockedIds, lockedIds, forceIncludeIds } = getEffectiveUnlockLists(
     chapterUnlockService.getUnlockedChapterIds(),
     chapterUnlockService.getLockedChapterIds(),
     devPreviewId
@@ -113,12 +129,14 @@ function getInitialUrlState(devPreviewId: string | null): {
       const chapterParam = devPreviewId || params.get('chapter');
       const tabParam = params.get('tab');
       const sectionTarget = mapTargetToChapterSectionId(tabParam);
-      const visible = getVisibleChapters(new Date(), unlockedIds, lockedIds);
-      const validChapter = sectionTarget && visible.some((c) => c.id === 'december-linkup-2026')
-        ? 'december-linkup-2026'
-        : chapterParam && visible.some((c) => c.id === chapterParam)
+      const sectionChapterId = mapTargetToChapterId(tabParam);
+      const visible = getVisibleChapters(new Date(), unlockedIds, lockedIds, forceIncludeIds);
+      const validChapter =
+        sectionChapterId && visible.some((c) => c.id === sectionChapterId)
+          ? sectionChapterId
+          : chapterParam && visible.some((c) => c.id === chapterParam)
           ? chapterParam
-          : getActiveChapter(new Date(), unlockedIds, lockedIds).id;
+          : getActiveChapter(new Date(), unlockedIds, lockedIds, forceIncludeIds).id;
       return {
         chapterId: validChapter,
         openGarden: Boolean(tabParam && !sectionTarget),
@@ -130,7 +148,7 @@ function getInitialUrlState(devPreviewId: string | null): {
     }
   }
   return {
-    chapterId: getActiveChapter(new Date(), unlockedIds, lockedIds).id,
+    chapterId: getActiveChapter(new Date(), unlockedIds, lockedIds, forceIncludeIds).id,
     openGarden: false,
     initialTab: 'garden',
     initialSectionId: null,
@@ -153,12 +171,12 @@ export const App: React.FC = () => {
   const referenceDateRef = useRef<Date>(referenceDate);
   const prevVisibleIdsRef = useRef<string[]>(
     (() => {
-      const { unlockedIds, lockedIds } = getEffectiveUnlockLists(
+      const { unlockedIds, lockedIds, forceIncludeIds } = getEffectiveUnlockLists(
         unlockedManualIds,
         lockedManualIds,
         devPreviewChapterId
       );
-      return getVisibleChapters(referenceDate, unlockedIds, lockedIds).map((c) => c.id);
+      return getVisibleChapters(referenceDate, unlockedIds, lockedIds, forceIncludeIds).map((c) => c.id);
     })()
   );
   const [heroOverrides, setHeroOverrides] = useState<Record<string, ChapterHeroRecord>>(() =>
@@ -195,13 +213,13 @@ export const App: React.FC = () => {
       setUnlockedManualIds(nextUnlocked);
       setLockedManualIds(nextLocked);
 
-      const { unlockedIds, lockedIds } = getEffectiveUnlockLists(
+      const { unlockedIds, lockedIds, forceIncludeIds } = getEffectiveUnlockLists(
         nextUnlocked,
         nextLocked,
         devPreviewChapterId
       );
       const now = new Date();
-      const visible = getVisibleChapters(now, unlockedIds, lockedIds);
+      const visible = getVisibleChapters(now, unlockedIds, lockedIds, forceIncludeIds);
       const visibleIds = visible.map((c) => c.id);
       const newlyVisible = visibleIds.find((id) => !prevVisibleIdsRef.current.includes(id));
       prevVisibleIdsRef.current = visibleIds;
@@ -213,7 +231,7 @@ export const App: React.FC = () => {
         setSelectedChapterId((currentSelected) =>
           visible.some((c) => c.id === currentSelected)
             ? currentSelected
-            : getActiveChapter(now, unlockedIds, lockedIds).id
+            : getActiveChapter(now, unlockedIds, lockedIds, forceIncludeIds).id
         );
       }
     });
@@ -237,12 +255,14 @@ export const App: React.FC = () => {
     const checkScheduleBoundary = () => {
       const next = new Date();
       const prev = referenceDateRef.current;
-      const { unlockedIds, lockedIds } = getEffectiveUnlockLists(
+      const { unlockedIds, lockedIds, forceIncludeIds } = getEffectiveUnlockLists(
         unlockedManualIdsRef.current,
         lockedManualIdsRef.current,
         devPreviewChapterId
       );
-      const nextVisible = getVisibleChapters(next, unlockedIds, lockedIds).map((c) => c.id);
+      const nextVisible = getVisibleChapters(next, unlockedIds, lockedIds, forceIncludeIds).map(
+        (c) => c.id
+      );
       const newlyScheduled = nextVisible.find((id) => !prevVisibleIdsRef.current.includes(id));
       const dayChanged =
         prev.getFullYear() !== next.getFullYear() ||
@@ -307,15 +327,22 @@ export const App: React.FC = () => {
 
   const navigateToChapterSection = (target: string) => {
     const sectionId = mapTargetToChapterSectionId(target) || target;
+    const chapterId = mapTargetToChapterId(target) || 'december-linkup-2026';
     setIsOurGardenOpen(false);
-    const ch2 = getVisibleChapters(
-      referenceDate,
+    const { unlockedIds, lockedIds, forceIncludeIds } = getEffectiveUnlockLists(
       unlockedManualIds,
-      lockedManualIds
-    ).find((c) => c.id === 'december-linkup-2026');
-    if (ch2 && selectedChapterId !== ch2.id) {
-      setSelectedChapterId(ch2.id);
-      syncChapterSoundtrack(ch2);
+      lockedManualIds,
+      devPreviewChapterId
+    );
+    const targetChapter = getVisibleChapters(
+      referenceDate,
+      unlockedIds,
+      lockedIds,
+      forceIncludeIds
+    ).find((c) => c.id === chapterId);
+    if (targetChapter && selectedChapterId !== targetChapter.id) {
+      setSelectedChapterId(targetChapter.id);
+      syncChapterSoundtrack(targetChapter);
     }
     window.setTimeout(() => scrollToSection(sectionId), 90);
   };
@@ -337,6 +364,8 @@ export const App: React.FC = () => {
         'memories',
         'shoreline-bottle',
         'shoreline-audio',
+        'first-light-plans',
+        'first-light-voices',
         'notes',
         'surprise',
         'secret-santa',
@@ -361,19 +390,24 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  const { unlockedIds: effectiveUnlockedIds, lockedIds: effectiveLockedIds } =
-    getEffectiveUnlockLists(unlockedManualIds, lockedManualIds, devPreviewChapterId);
+  const {
+    unlockedIds: effectiveUnlockedIds,
+    lockedIds: effectiveLockedIds,
+    forceIncludeIds: effectiveForceIncludeIds,
+  } = getEffectiveUnlockLists(unlockedManualIds, lockedManualIds, devPreviewChapterId);
 
   const chaptersList = getChaptersNewestFirst(
     referenceDate,
     effectiveUnlockedIds,
-    effectiveLockedIds
+    effectiveLockedIds,
+    effectiveForceIncludeIds
   );
   const rawActiveChapter = getChapterById(
     selectedChapterId,
     referenceDate,
     effectiveUnlockedIds,
-    effectiveLockedIds
+    effectiveLockedIds,
+    effectiveForceIncludeIds
   );
   const resolvedBackdrop = resolveChapterHeroBackdrop(
     rawActiveChapter.welcome.backdropPhoto,
@@ -401,7 +435,8 @@ export const App: React.FC = () => {
       chapterId,
       referenceDate,
       effectiveUnlockedIds,
-      effectiveLockedIds
+      effectiveLockedIds,
+      effectiveForceIncludeIds
     );
     syncChapterSoundtrack(nextChapter);
   };
@@ -553,11 +588,21 @@ export const App: React.FC = () => {
           />
         )}
 
-        {/* Step 4: Interactive Flower Notes */}
-        <FlowerNotesSection key={`notes-${activeChapter.id}`} chapter={activeChapter} />
+        {/* Chapter 3 Exclusive: Shared 2027 Firsts Board & Front-and-Center Voice Exchange */}
+        {activeChapter.accentTheme === 'first-light' && (
+          <>
+            <FirstLightPlansBoard key={`ch3-plans-${activeChapter.id}`} />
+            <FirstLightVoiceExchange key={`ch3-voices-${activeChapter.id}`} />
+          </>
+        )}
 
-        {/* Step 5: Playful VIP Perk Card */}
-        <HiddenSurpriseSection key={`surprise-${activeChapter.id}`} chapter={activeChapter} />
+        {/* Step 4 & 5: Interactive Cards & Passes (Chapters 1 & 2) */}
+        {activeChapter.accentTheme !== 'first-light' && (
+          <>
+            <FlowerNotesSection key={`notes-${activeChapter.id}`} chapter={activeChapter} />
+            <HiddenSurpriseSection key={`surprise-${activeChapter.id}`} chapter={activeChapter} />
+          </>
+        )}
 
         {/* Chapter 2 Exclusive: App-Synced Secret Santa Exchange */}
         {activeChapter.accentTheme === 'moonlit-shoreline' && (
@@ -586,7 +631,11 @@ export const App: React.FC = () => {
             <span>Crafted for</span>
             <span
               className={`font-semibold ${
-                activeTheme === 'moonlit-shoreline' ? 'text-sky-200' : 'text-pink-300'
+                activeTheme === 'first-light'
+                  ? 'text-amber-200'
+                  : activeTheme === 'moonlit-shoreline'
+                  ? 'text-sky-200'
+                  : 'text-pink-300'
               }`}
             >
               {giftContent.recipientName}
@@ -596,7 +645,9 @@ export const App: React.FC = () => {
             <span className="text-amber-100 font-medium">{giftContent.senderName}</span>
           </p>
           <p className="text-[11px] text-slate-300 font-mono tracking-wide">
-            {activeTheme === 'moonlit-shoreline'
+            {activeTheme === 'first-light'
+              ? 'Perfect Time ✨ • Chapter 3: First Light 2027'
+              : activeTheme === 'moonlit-shoreline'
               ? 'Perfect Time 🌙 • Chapter 2: Moonlit Shoreline'
               : 'Perfect Time ✨ • A Private Corner'}
           </p>

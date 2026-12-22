@@ -22,6 +22,7 @@
     "src/utils/pushHelpers.ts",
     "src/utils/chapterHelpers.ts",
     "src/utils/chapter2Helpers.ts",
+    "src/utils/chapter3Helpers.ts",
     "api/push.ts"
   ]
 }

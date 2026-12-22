@@ -358,7 +358,13 @@ export const OurGardenModal: React.FC<OurGardenModalProps> = ({
             <GardenNotificationBell
               currentUser={currentUser}
               onSelectTab={(tab) => {
-                if (tab === 'secret-santa' || tab === 'shoreline-bottle' || tab === 'ch2-passes') {
+                if (
+                  tab === 'secret-santa' ||
+                  tab === 'shoreline-bottle' ||
+                  tab === 'ch2-passes' ||
+                  tab === 'first-light-plans' ||
+                  tab === 'first-light-voices'
+                ) {
                   onNavigateSection?.(tab);
                   return;
                 }

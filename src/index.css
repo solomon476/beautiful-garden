@@ -2580,6 +2580,70 @@ input[type="checkbox"].decorated-checkbox:hover {
   box-shadow: 0 0 8px rgba(251, 191, 36, 0.9);
 }
 
+/* ==========================================================================
+   Chapter 3 First Light (2027) — Midnight Gold Theme Overrides
+   ========================================================================== */
+[data-chapter-theme="first-light"] {
+  --archive-surface: rgba(15, 19, 44, 0.88);
+  --archive-surface-light: rgba(251, 191, 36, 0.08);
+  --archive-pink: #fde68a;
+  --archive-pink-light: #fffbeb;
+  --archive-purple: #f59e0b;
+  --archive-lavender: #fef3c7;
+  --archive-text: #fffbeb;
+  --archive-muted: #fde68a;
+  --archive-border: rgba(253, 230, 138, 0.34);
+  --archive-glow: rgba(245, 158, 11, 0.24);
+}
+
+[data-chapter-theme="first-light"] .add-memory-banner {
+  border-color: rgba(253, 230, 138, 0.48);
+  background: linear-gradient(110deg, rgba(180, 83, 9, 0.44), rgba(30, 35, 72, 0.68), rgba(10, 14, 30, 0.78));
+  box-shadow: 0 8px 24px rgba(245, 158, 11, 0.18);
+}
+
+[data-chapter-theme="first-light"] .archive-tab.active {
+  background: linear-gradient(110deg, rgba(217, 119, 6, 0.86), rgba(146, 64, 14, 0.92));
+  border-color: rgba(254, 243, 199, 0.65);
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.28);
+}
+
+[data-chapter-theme="first-light"] .keepsake-album-card {
+  border-color: rgba(253, 230, 138, 0.38);
+  background: linear-gradient(145deg, rgba(15, 19, 44, 0.94), rgba(34, 28, 52, 0.86));
+  box-shadow: 0 10px 28px rgba(3, 6, 18, 0.48), inset 0 0 22px rgba(251, 191, 36, 0.08);
+}
+
+[data-chapter-theme="first-light"] .nav-tab-active {
+  background: rgba(251, 191, 36, 0.18);
+  color: #fffbeb !important;
+  border: 1px solid rgba(253, 230, 138, 0.52);
+  box-shadow: 0 4px 16px -2px rgba(245, 158, 11, 0.26), inset 0 1px 1px rgba(255, 255, 255, 0.14);
+}
+
+.mobile-bottom-nav[data-chapter-theme="first-light"],
+[data-chapter-theme="first-light"] .mobile-bottom-nav {
+  background: linear-gradient(180deg, rgba(14, 18, 40, 0.92) 0%, rgba(6, 9, 22, 0.98) 100%) !important;
+  border-top: 1px solid rgba(253, 230, 138, 0.3) !important;
+  box-shadow: 0 -12px 32px rgba(3, 6, 18, 0.68);
+}
+
+.mobile-bottom-nav[data-chapter-theme="first-light"] .mobile-bottom-nav-item.active,
+[data-chapter-theme="first-light"] .mobile-bottom-nav-item.active {
+  color: #fde68a !important;
+}
+
+.mobile-bottom-nav[data-chapter-theme="first-light"] .mobile-bottom-nav-item.active .mobile-bottom-nav-icon,
+[data-chapter-theme="first-light"] .mobile-bottom-nav-item.active .mobile-bottom-nav-icon {
+  color: #fbbf24;
+}
+
+.mobile-bottom-nav[data-chapter-theme="first-light"] .mobile-bottom-nav-badge,
+[data-chapter-theme="first-light"] .mobile-bottom-nav-badge {
+  background: #fde68a;
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.92);
+}
+
 
 
 
