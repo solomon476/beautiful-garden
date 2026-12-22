@@ -28,6 +28,7 @@ interface WelcomeScreenProps {
   onOpenArchive?: () => void;
   onOpenTime?: () => void;
   onOpenSound?: () => void;
+  onOpenCapsule?: () => void;
   chapter?: GardenChapter;
   chapters?: GardenChapter[];
   selectedChapterId?: string;
@@ -77,6 +78,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   onOpenArchive,
   onOpenTime,
   onOpenSound,
+  onOpenCapsule,
   chapter = getActiveChapter(),
   chapters = [],
   selectedChapterId = chapter.id,
@@ -274,6 +276,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
         onSelectChapter={onSelectChapter}
         onEnter={onEnter}
         onScrollToSection={onScrollToSection}
+        onOpenCapsule={onOpenCapsule}
         invitedUser={invitedUser}
         currentUsername={currentUsername}
         isAuthenticated={isAuthenticated}

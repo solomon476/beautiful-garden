@@ -5,14 +5,21 @@ import { createRefCountedRealtime } from '../utils/realtimeSingleton';
 import {
   mergeChapter3Plans,
   mergeChapter3Voices,
+  mergeChapter3Answers,
+  mergeThisOrThatVotes,
   reconcileChapter3PlansWithCloud,
   reconcileChapter3VoicesWithCloud,
   type Chapter3FirstPlan,
+  type Chapter3PlanCategory,
+  type Chapter3QuestionAnswer,
+  type Chapter3ThisOrThatVote,
   type Chapter3VoiceEntry,
 } from '../utils/chapter3Helpers';
 
 export const CH3_PLANS_QID = '__garden_ch3_firsts__';
 export const CH3_VOICES_QID = '__garden_ch3_voices__';
+export const CH3_THIS_THAT_QID = '__garden_ch3_thisthat__';
+export const CH3_QNA_QID = '__garden_ch3_qna__';
 
 const STORAGE_KEY_PLANS = 'pt_ch3_firsts_v1';
 const STORAGE_KEY_PLANS_DELETED = 'pt_ch3_firsts_deleted_v1';
@@ -20,6 +27,8 @@ const STORAGE_KEY_PLANS_KNOWN = 'pt_ch3_firsts_known_v1';
 const STORAGE_KEY_VOICES = 'pt_ch3_voices_v1';
 const STORAGE_KEY_VOICES_DELETED = 'pt_ch3_voices_deleted_v1';
 const STORAGE_KEY_VOICES_KNOWN = 'pt_ch3_voices_known_v1';
+const STORAGE_KEY_THIS_THAT = 'pt_ch3_thisthat_v1';
+const STORAGE_KEY_QNA = 'pt_ch3_qna_v1';
 
 const listeners = new Set<() => void>();
 
@@ -71,7 +80,12 @@ const acquireChapter3Realtime = createRefCountedRealtime(
       },
       (payload: any) => {
         const qid = payload?.new?.question_id || payload?.old?.question_id;
-        if (qid === CH3_PLANS_QID || qid === CH3_VOICES_QID) {
+        if (
+          qid === CH3_PLANS_QID ||
+          qid === CH3_VOICES_QID ||
+          qid === CH3_THIS_THAT_QID ||
+          qid === CH3_QNA_QID
+        ) {
           void chapter3ActivityService.syncFromCloud();
         }
       }
@@ -93,6 +107,18 @@ export const chapter3ActivityService = {
     );
   },
 
+  getCachedThisOrThatVotes(): Chapter3ThisOrThatVote[] {
+    return mergeThisOrThatVotes(
+      readLocalJson<Chapter3ThisOrThatVote[]>(STORAGE_KEY_THIS_THAT, [])
+    );
+  },
+
+  getCachedQuestionAnswers(): Chapter3QuestionAnswer[] {
+    return mergeChapter3Answers(
+      readLocalJson<Chapter3QuestionAnswer[]>(STORAGE_KEY_QNA, [])
+    );
+  },
+
   subscribe(listener: () => void): () => void {
     listeners.add(listener);
     return () => {
@@ -107,18 +133,22 @@ export const chapter3ActivityService = {
   async syncFromCloud(): Promise<void> {
     const localPlans = this.getCachedPlans();
     const localVoices = this.getCachedVoices();
+    const localVotes = this.getCachedThisOrThatVotes();
+    const localAnswers = this.getCachedQuestionAnswers();
     if (!isLiveSupabaseConfigured || !supabase) return;
 
     try {
       const { data, error } = await supabase
         .from('question_responses')
         .select('id, user_id, question_id, response, created_at')
-        .in('question_id', [CH3_PLANS_QID, CH3_VOICES_QID]);
+        .in('question_id', [CH3_PLANS_QID, CH3_VOICES_QID, CH3_THIS_THAT_QID, CH3_QNA_QID]);
 
       if (error || !data) return;
 
       const remotePlans: Chapter3FirstPlan[] = [];
       const remoteVoices: Chapter3VoiceEntry[] = [];
+      const remoteVotes: Chapter3ThisOrThatVote[] = [];
+      const remoteAnswers: Chapter3QuestionAnswer[] = [];
 
       for (const row of data) {
         try {
@@ -128,6 +158,7 @@ export const chapter3ActivityService = {
               id: String(payload.id || row.id),
               title: String(payload.title),
               note: payload.note ? String(payload.note) : undefined,
+              category: payload.category || undefined,
               authorId: String(payload.authorId || row.user_id),
               authorName: String(payload.authorName || 'Garden'),
               completed: Boolean(payload.completed),
@@ -154,6 +185,30 @@ export const chapter3ActivityService = {
                   ? payload.voiceDuration
                   : undefined,
               createdAt: String(payload.createdAt || row.created_at || new Date().toISOString()),
+              updatedAt: String(payload.updatedAt || row.created_at || new Date().toISOString()),
+            });
+          } else if (
+            row.question_id === CH3_THIS_THAT_QID &&
+            payload.promptId &&
+            (payload.choice === 'A' || payload.choice === 'B')
+          ) {
+            remoteVotes.push({
+              promptId: String(payload.promptId),
+              userId: String(payload.userId || row.user_id),
+              userName: String(payload.userName || 'Garden'),
+              choice: payload.choice,
+              updatedAt: String(payload.updatedAt || row.created_at || new Date().toISOString()),
+            });
+          } else if (
+            row.question_id === CH3_QNA_QID &&
+            payload.questionId &&
+            payload.answer
+          ) {
+            remoteAnswers.push({
+              questionId: String(payload.questionId),
+              userId: String(payload.userId || row.user_id),
+              userName: String(payload.userName || 'Garden'),
+              answer: String(payload.answer),
               updatedAt: String(payload.updatedAt || row.created_at || new Date().toISOString()),
             });
           }
@@ -188,13 +243,26 @@ export const chapter3ActivityService = {
         notificationService.removeNotificationsForEntity(prunedId);
       }
 
+      writeLocalJson(
+        STORAGE_KEY_THIS_THAT,
+        mergeThisOrThatVotes([...localVotes, ...remoteVotes])
+      );
+      writeLocalJson(
+        STORAGE_KEY_QNA,
+        mergeChapter3Answers([...localAnswers, ...remoteAnswers])
+      );
+
       notifyListeners();
     } catch (err) {
       console.warn('Chapter 3 sync warning:', err);
     }
   },
 
-  async addPlan(title: string, note?: string): Promise<Chapter3FirstPlan> {
+  async addPlan(
+    title: string,
+    note?: string,
+    category?: Chapter3PlanCategory
+  ): Promise<Chapter3FirstPlan> {
     const user = authService.getAuthenticatedUser();
     if (!user) throw new Error('Sign in inside Our Garden to add a 2027 plan.');
     const partner = authService.getPartner();
@@ -206,6 +274,7 @@ export const chapter3ActivityService = {
       id: `ch3-plan-${user.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       title: trimmedTitle,
       note: note?.trim() || undefined,
+      category: category || 'experience',
       authorId: user.id,
       authorName: user.displayName || user.username,
       completed: false,
@@ -403,5 +472,100 @@ export const chapter3ActivityService = {
         .eq('id', voiceId)
         .eq('user_id', user.id);
     }
+  },
+
+  async submitThisOrThatVote(
+    promptId: string,
+    choice: 'A' | 'B'
+  ): Promise<Chapter3ThisOrThatVote> {
+    const user = authService.getAuthenticatedUser();
+    if (!user) throw new Error('Sign in inside Our Garden to pick your side.');
+    const partner = authService.getPartner();
+    const entry: Chapter3ThisOrThatVote = {
+      promptId,
+      userId: user.id,
+      userName: user.displayName || user.username,
+      choice,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const next = mergeThisOrThatVotes([...this.getCachedThisOrThatVotes(), entry]);
+    writeLocalJson(STORAGE_KEY_THIS_THAT, next);
+    notifyListeners();
+
+    const rowId = `ch3-tot-${promptId}-${user.id}`;
+    if (isLiveSupabaseConfigured && supabase) {
+      await supabase.from('question_responses').upsert({
+        id: rowId,
+        question_id: CH3_THIS_THAT_QID,
+        user_id: user.id,
+        response: JSON.stringify(entry),
+        is_shared: true,
+      });
+    }
+
+    notificationService.sendNotification({
+      id: `notif-ch3-tot-${promptId}-${user.id}-${entry.updatedAt}`,
+      type: 'petal',
+      title: 'This or That Picked ✨',
+      message: `${user.displayName} locked in a choice — tap to match & reveal!`,
+      targetTab: 'first-light-games',
+      senderId: user.id,
+      senderName: user.displayName,
+      recipientId: partner.id,
+      isPrivate: false,
+      entityId: rowId,
+    });
+
+    return entry;
+  },
+
+  async submitQuestionAnswer(
+    questionId: string,
+    answer: string
+  ): Promise<Chapter3QuestionAnswer> {
+    const user = authService.getAuthenticatedUser();
+    if (!user) throw new Error('Sign in inside Our Garden to answer.');
+    const partner = authService.getPartner();
+    const trimmed = answer.trim();
+    if (!trimmed) throw new Error('Write your answer before sealing it.');
+
+    const entry: Chapter3QuestionAnswer = {
+      questionId,
+      userId: user.id,
+      userName: user.displayName || user.username,
+      answer: trimmed,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const next = mergeChapter3Answers([...this.getCachedQuestionAnswers(), entry]);
+    writeLocalJson(STORAGE_KEY_QNA, next);
+    notifyListeners();
+
+    const rowId = `ch3-qna-${questionId}-${user.id}`;
+    if (isLiveSupabaseConfigured && supabase) {
+      await supabase.from('question_responses').upsert({
+        id: rowId,
+        question_id: CH3_QNA_QID,
+        user_id: user.id,
+        response: JSON.stringify(entry),
+        is_shared: true,
+      });
+    }
+
+    notificationService.sendNotification({
+      id: `notif-ch3-qna-${questionId}-${user.id}-${entry.updatedAt}`,
+      type: 'letter',
+      title: 'Answered a 2027 Question 💬',
+      message: `${user.displayName} sealed an answer — reply to reveal both together!`,
+      targetTab: 'first-light-games',
+      senderId: user.id,
+      senderName: user.displayName,
+      recipientId: partner.id,
+      isPrivate: false,
+      entityId: rowId,
+    });
+
+    return entry;
   },
 };

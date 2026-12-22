@@ -626,3 +626,422 @@
   color: #fda4af;
   margin-top: 0.45rem;
 }
+
+/* ─── Live Midnight Countdown Clock ─── */
+.clockPanel {
+  max-width: 28rem;
+  margin: 0 auto 1rem;
+  padding: 0.9rem 1rem;
+  border-radius: 1.25rem;
+  border: 1px solid rgba(253, 230, 138, 0.34);
+  background: linear-gradient(155deg, rgba(10, 14, 30, 0.85), rgba(20, 24, 52, 0.74));
+  box-shadow: 0 12px 32px rgba(2, 6, 20, 0.52), inset 0 1px 0 rgba(254, 243, 199, 0.14);
+}
+
+.clockPanelFinal {
+  border-color: rgba(251, 191, 36, 0.85);
+  box-shadow: 0 0 36px rgba(251, 191, 36, 0.32);
+}
+
+.clockGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.clockUnit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.45rem 0.25rem;
+  border-radius: 0.85rem;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(253, 230, 138, 0.16);
+}
+
+.clockDigits {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: clamp(1.35rem, 3.8vw, 1.95rem);
+  font-weight: 700;
+  color: #fffbeb;
+  line-height: 1.1;
+  text-shadow: 0 0 16px rgba(251, 191, 36, 0.45);
+}
+
+.clockLabel {
+  margin-top: 0.2rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #fde68a;
+}
+
+.clockArrived {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.35rem 0;
+}
+
+.clockArrivedTitle {
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: #fde68a;
+}
+
+.clockArrivedSub {
+  font-size: 0.8rem;
+  color: #e2e8f0;
+}
+
+.finalTenDigit {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 3rem;
+  font-weight: 800;
+  color: #fde68a;
+  line-height: 1;
+  text-shadow: 0 0 24px rgba(251, 191, 36, 0.72);
+}
+
+/* ─── Active Chip Variant ─── */
+.ideaChipActive {
+  border-color: rgba(253, 230, 138, 0.78);
+  background: rgba(245, 158, 11, 0.24);
+  color: #fffbeb;
+}
+
+/* ─── Milestone Strip & Random Polaroid ─── */
+.milestonePillRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  margin-top: 0.9rem;
+}
+
+.milestoneStatPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.38rem 0.85rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(253, 230, 138, 0.26);
+  background: rgba(12, 16, 36, 0.78);
+  color: #e2e8f0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+}
+
+.randomBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  min-height: 2.15rem !important;
+  padding: 0.36rem 0.9rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(253, 230, 138, 0.52);
+  background: rgba(245, 158, 11, 0.18);
+  color: #fef3c7;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.randomBtn:hover {
+  background: rgba(245, 158, 11, 0.28);
+}
+
+.polaroidWrap {
+  display: flex;
+  justify-content: center;
+  margin: 0.85rem 0 1.25rem;
+}
+
+.polaroidCard {
+  width: 100%;
+  max-width: 19rem;
+  background: #fffbeb;
+  color: #1f1b16;
+  padding: 0.72rem 0.72rem 1rem;
+  border-radius: 0.45rem;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.58);
+  border: 1px solid rgba(253, 230, 138, 0.6);
+}
+
+.polaroidPhotoBox {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 0.2rem;
+  background: #0f172a;
+}
+
+.polaroidImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.polaroidMeta {
+  margin-top: 0.62rem;
+  text-align: center;
+}
+
+.polaroidDate {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.64rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #92400e;
+}
+
+.polaroidTitle {
+  font-family: var(--font-serif);
+  font-size: 1rem;
+  font-weight: 700;
+  color: #1c1917;
+  margin-top: 0.14rem;
+}
+
+.polaroidCaption {
+  font-size: 0.76rem;
+  color: #57534e;
+  margin-top: 0.22rem;
+  line-height: 1.4;
+}
+
+/* ─── Interactive Constellation Map ─── */
+.skyFrame {
+  width: 100%;
+  border-radius: 1.35rem;
+  overflow: hidden;
+  border: 1px solid rgba(253, 230, 138, 0.28);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(30, 41, 82, 0.85), rgba(6, 9, 22, 0.96) 72%);
+  box-shadow: inset 0 0 42px rgba(2, 6, 20, 0.75);
+}
+
+.skySvg {
+  width: 100%;
+  height: auto;
+  display: block;
+  min-height: 11.5rem;
+}
+
+.starQuickRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.42rem;
+  margin: 0.9rem 0 1.05rem;
+}
+
+.starDetailCard {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.95rem;
+  align-items: center;
+  border-radius: 1.25rem;
+  border: 1px solid rgba(253, 230, 138, 0.3);
+  background: rgba(10, 14, 32, 0.82);
+  padding: 0.95rem;
+}
+
+@media (min-width: 640px) {
+  .starDetailCard {
+    grid-template-columns: 13rem 1fr;
+  }
+}
+
+.starDetailMedia {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 0.85rem;
+  overflow: hidden;
+  border: 1px solid rgba(253, 230, 138, 0.32);
+  background: #060917;
+}
+
+.starDetailImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.starDetailBody {
+  text-align: left;
+}
+
+.starDetailTitle {
+  font-family: var(--font-serif);
+  font-size: 1.28rem;
+  font-weight: 700;
+  color: #fffbeb;
+  margin-top: 0.18rem;
+}
+
+.starDetailNote {
+  font-size: 0.86rem;
+  line-height: 1.56;
+  color: rgba(226, 232, 240, 0.88);
+  margin-top: 0.35rem;
+}
+
+/* ─── This or That & Deep Prompts ─── */
+.gameSwitchRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.55rem;
+  margin-top: 1rem;
+}
+
+.totGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.8rem;
+}
+
+@media (min-width: 768px) {
+  .totGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.totCard {
+  border-radius: 1.15rem;
+  border: 1px solid rgba(253, 230, 138, 0.24);
+  background: rgba(11, 15, 34, 0.8);
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.totBtns {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.totOptionBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 2.65rem !important;
+  padding: 0.45rem 0.55rem;
+  border-radius: 0.85rem;
+  border: 1px solid rgba(226, 232, 240, 0.18);
+  background: rgba(255, 255, 255, 0.04);
+  color: #f1f5f9;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.totOptionBtn:hover {
+  border-color: rgba(253, 230, 138, 0.45);
+}
+
+.totOptionActive {
+  border-color: rgba(253, 230, 138, 0.85);
+  background: rgba(245, 158, 11, 0.24);
+  color: #fffbeb;
+}
+
+.totVs {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.68rem;
+  color: rgba(253, 230, 138, 0.65);
+  text-transform: uppercase;
+}
+
+.totRevealBar {
+  font-size: 0.73rem;
+  color: rgba(226, 232, 240, 0.82);
+  text-align: center;
+}
+
+.totMatchText {
+  color: #6ee7b7;
+  font-weight: 700;
+}
+
+.totSealed {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: #fde68a;
+}
+
+.qnaShell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.qnaPromptCard {
+  border-radius: 1.2rem;
+  border: 1px solid rgba(253, 230, 138, 0.34);
+  background: linear-gradient(155deg, rgba(20, 25, 52, 0.88), rgba(10, 14, 30, 0.92));
+  padding: 1.15rem;
+}
+
+.qnaMetaRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.qnaPromptText {
+  font-family: var(--font-serif);
+  font-size: 1.18rem;
+  color: #fffbeb;
+  line-height: 1.45;
+  margin-top: 0.55rem;
+}
+
+.qnaPairGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+
+@media (min-width: 640px) {
+  .qnaPairGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.qnaAnswerBox {
+  border-radius: 1rem;
+  border: 1px solid rgba(253, 230, 138, 0.22);
+  background: rgba(11, 15, 34, 0.78);
+  padding: 0.9rem;
+}
+
+.qnaAnswerText {
+  font-size: 0.86rem;
+  color: #f1f5f9;
+  line-height: 1.5;
+  margin-top: 0.3rem;
+  white-space: pre-line;
+}
+
+.qnaAnswerMuted {
+  font-size: 0.8rem;
+  font-style: italic;
+  color: rgba(203, 213, 225, 0.68);
+  margin-top: 0.3rem;
+}

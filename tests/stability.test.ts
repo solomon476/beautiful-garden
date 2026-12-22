@@ -101,10 +101,18 @@ import {
 } from '../src/utils/chapter2Dedications.ts';
 import {
   CHAPTER_3_ACTIVATE_ISO,
+  CHAPTER_3_CONSTELLATION_STARS,
   CHAPTER_3_ID,
   getChapter3Progress,
+  getDaysSinceMilestone,
+  getMidnightCountdown2027,
+  getThisOrThatPairStatus,
+  mergeChapter3Answers,
   mergeChapter3Plans,
   mergeChapter3Voices,
+  mergeThisOrThatVotes,
+  pickRandomMemoryItem,
+  pickRandomQuestion,
   reconcileChapter3PlansWithCloud,
   reconcileChapter3VoicesWithCloud,
 } from '../src/utils/chapter3Helpers.ts';
@@ -1409,4 +1417,39 @@ test('Chapter 3 First Light stays hidden until Jan 1 2027 EAT, supports dev prev
   });
   assert.deepEqual(voiceSync.prunedIds, ['ch3-voice-gone']);
   assert.equal(voiceSync.mergedVoices.length, 1);
+
+  // Midnight countdown (normal, final 10s, arrived), elapsed counter & constellation stars
+  assert.equal(CHAPTER_3_CONSTELLATION_STARS.length, 7);
+  const tenSec = getMidnightCountdown2027(new Date('2026-12-31T23:59:51+03:00'));
+  assert.equal(tenSec.isArrived, false);
+  assert.equal(tenSec.isFinalTenSeconds, true);
+  assert.equal(tenSec.totalSecondsLeft, 9);
+  const arrived = getMidnightCountdown2027(new Date('2027-01-01T00:00:00+03:00'));
+  assert.equal(arrived.isArrived, true);
+  assert.equal(getDaysSinceMilestone('2026-12-12T12:00:00+03:00', new Date('2026-12-22T12:00:00+03:00')), 10);
+
+  // This or That mutual reveal & match detection
+  const totVotes = mergeThisOrThatVotes([
+    { promptId: 'tot-1', userId: 'user-solomon-uuid', userName: 'Solomon', choice: 'B', updatedAt: '2027-01-01T00:01:00Z' },
+    { promptId: 'tot-1', userId: 'user-noella-uuid', userName: 'Noella', choice: 'B', updatedAt: '2027-01-01T00:02:00Z' },
+  ]);
+  const pairMatched = getThisOrThatPairStatus('tot-1', totVotes, 'user-solomon-uuid');
+  assert.equal(pairMatched.bothAnswered, true);
+  assert.equal(pairMatched.isMatch, true);
+
+  const pairPending = getThisOrThatPairStatus('tot-1', [totVotes[0]], 'user-noella-uuid');
+  assert.equal(pairPending.bothAnswered, false);
+  assert.equal(pairPending.mine, null);
+  assert.equal(Boolean(pairPending.partner), true);
+
+  // Questions randomizer & random memory exclude current item when alternatives exist
+  const q1 = pickRandomQuestion('deep', 'q-d1', () => 0);
+  assert.equal(q1.id, 'q-d2');
+  const qAnswers = mergeChapter3Answers([
+    { questionId: 'q-d2', userId: 'user-solomon-uuid', userName: 'Solomon', answer: 'Calm', updatedAt: '2027-01-01T00:00:00Z' },
+    { questionId: 'q-d2', userId: 'user-solomon-uuid', userName: 'Solomon', answer: 'Updated', updatedAt: '2027-01-01T00:05:00Z' },
+  ]);
+  assert.equal(qAnswers.length, 1);
+  assert.equal(qAnswers[0].answer, 'Updated');
+  assert.equal(pickRandomMemoryItem([{ id: 'a' }, { id: 'b' }], 'a', () => 0)?.id, 'b');
 });

@@ -137,8 +137,9 @@ export const GardenHeader: React.FC<GardenHeaderProps> = ({
   const navItems = isFirstLight
     ? [
         { id: 'timing', label: 'Timeline' },
-        { id: 'memories', label: '2027' },
+        { id: 'first-light-universe', label: 'Universe' },
         { id: 'first-light-plans', label: 'Firsts' },
+        { id: 'first-light-games', label: 'Prompts' },
         { id: 'first-light-voices', label: 'Voices' },
         { id: 'letter', label: 'Note' },
       ]

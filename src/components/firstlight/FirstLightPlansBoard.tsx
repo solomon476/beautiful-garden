@@ -1,23 +1,33 @@
 import React, { useEffect, useState } from 'react';
-import { CalendarCheck2, Check, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { CalendarCheck2, Check, Hourglass, Plus, Sparkles, Trash2 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { chapter3ActivityService } from '../../services/chapter3ActivityService';
 import { authService } from '../../services/authService';
 import { soundEngine } from '../../utils/audio';
 import {
+  CHAPTER_3_PLAN_CATEGORIES,
   CHAPTER_3_QUICK_PLANS,
   getChapter3Progress,
   type Chapter3FirstPlan,
+  type Chapter3PlanCategory,
 } from '../../utils/chapter3Helpers';
 import styles from './FirstLight.module.css';
 
-export const FirstLightPlansBoard: React.FC = () => {
+interface FirstLightPlansBoardProps {
+  onOpenCapsule?: () => void;
+}
+
+export const FirstLightPlansBoard: React.FC<FirstLightPlansBoardProps> = ({
+  onOpenCapsule,
+}) => {
   const [plans, setPlans] = useState<Chapter3FirstPlan[]>(() =>
     chapter3ActivityService.getCachedPlans()
   );
   const [authedUser, setAuthedUser] = useState(() => authService.getAuthenticatedUser());
   const [title, setTitle] = useState('');
   const [note, setNote] = useState('');
+  const [category, setCategory] = useState<Chapter3PlanCategory>('experience');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'done'>('all');
   const [isSaving, setIsSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -39,6 +49,11 @@ export const FirstLightPlansBoard: React.FC = () => {
   }, []);
 
   const progress = getChapter3Progress(plans);
+  const filteredPlans = plans.filter((p) => {
+    if (statusFilter === 'open') return !p.completed;
+    if (statusFilter === 'done') return p.completed;
+    return true;
+  });
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,7 +62,7 @@ export const FirstLightPlansBoard: React.FC = () => {
     setStatusMsg(null);
     setIsSaving(true);
     try {
-      await chapter3ActivityService.addPlan(title, note);
+      await chapter3ActivityService.addPlan(title, note, category);
       soundEngine.playSparkle();
       setTitle('');
       setNote('');
@@ -105,11 +120,11 @@ export const FirstLightPlansBoard: React.FC = () => {
         <div className={styles.sectionHeader}>
           <span className={styles.sectionBadge}>
             <CalendarCheck2 className="w-3.5 h-3.5" />
-            <span>Two-Way Shared List</span>
+            <span>2027 Together</span>
           </span>
           <h2 className={styles.sectionTitle}>Our 2027 Firsts ✨</h2>
           <p className={styles.sectionSub}>
-            Both of us can add 3–5 simple plans, zero-cost hangs, or small promises for 2027 — then tick them off together as they happen.
+            Shared bucket list, places, goals &amp; monthly challenges — both of us add ideas and tick them off together.
           </p>
 
           {progress.total > 0 && (
@@ -128,6 +143,22 @@ export const FirstLightPlansBoard: React.FC = () => {
               </div>
             </div>
           )}
+
+          {onOpenCapsule && (
+            <div style={{ marginTop: '0.95rem' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playSparkle();
+                  onOpenCapsule();
+                }}
+                className={styles.secondaryGoldBtn}
+              >
+                <Hourglass className="w-3.5 h-3.5" />
+                <span>Seal a Letter for Dec 31, 2027 🔒</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Add New Plan Form */}
@@ -138,6 +169,25 @@ export const FirstLightPlansBoard: React.FC = () => {
             </p>
           ) : (
             <form onSubmit={(e) => void handleAdd(e)}>
+              <div className={styles.chipRow}>
+                {CHAPTER_3_PLAN_CATEGORIES.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playSparkle();
+                      setCategory(cat.id);
+                    }}
+                    className={`${styles.ideaChip} ${
+                      category === cat.id ? styles.ideaChipActive : ''
+                    }`}
+                  >
+                    <span>{cat.emoji}</span>
+                    <span>{cat.label}</span>
+                  </button>
+                ))}
+              </div>
+
               <div className={styles.chipRow}>
                 {CHAPTER_3_QUICK_PLANS.map((idea) => (
                   <button
@@ -187,15 +237,42 @@ export const FirstLightPlansBoard: React.FC = () => {
           )}
         </div>
 
+        {/* Status Filter Tabs */}
+        {plans.length > 0 && (
+          <div className={styles.chipRow} style={{ justifyContent: 'center', marginBottom: '0.9rem' }}>
+            {(['all', 'open', 'done'] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setStatusFilter(mode)}
+                className={`${styles.ideaChip} ${
+                  statusFilter === mode ? styles.ideaChipActive : ''
+                }`}
+              >
+                {mode === 'all'
+                  ? `All (${plans.length})`
+                  : mode === 'open'
+                  ? `Open (${progress.remaining})`
+                  : `Done (${progress.done})`}
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* Shared Checklist */}
-        {plans.length === 0 ? (
+        {filteredPlans.length === 0 ? (
           <div className={styles.emptyCard}>
-            No 2027 Firsts on the board yet — drop the first one whenever midnight arrives ✨
+            {plans.length === 0
+              ? 'No 2027 Firsts on the board yet — drop the first one whenever midnight arrives ✨'
+              : 'Nothing in this filter yet.'}
           </div>
         ) : (
           <div className={styles.plansList}>
-            {plans.map((plan) => {
+            {filteredPlans.map((plan) => {
               const canDelete = Boolean(authedUser && plan.authorId === authedUser.id);
+              const catMeta = CHAPTER_3_PLAN_CATEGORIES.find(
+                (c) => c.id === (plan.category || 'experience')
+              );
               return (
                 <div
                   key={plan.id}
@@ -222,6 +299,7 @@ export const FirstLightPlansBoard: React.FC = () => {
                     </div>
                     {plan.note && <div className={styles.planNote}>{plan.note}</div>}
                     <div className={styles.planMeta}>
+                      {catMeta ? `${catMeta.emoji} ${catMeta.label} · ` : ''}
                       Added by {plan.authorName}
                       {plan.completed && plan.completedByName
                         ? ` · Done by ${plan.completedByName} ✓`

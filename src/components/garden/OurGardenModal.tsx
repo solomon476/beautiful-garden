@@ -387,7 +387,9 @@ export const OurGardenModal: React.FC<OurGardenModalProps> = ({
                   tab === 'shoreline-bottle' ||
                   tab === 'ch2-passes' ||
                   tab === 'first-light-plans' ||
-                  tab === 'first-light-voices'
+                  tab === 'first-light-voices' ||
+                  tab === 'first-light-universe' ||
+                  tab === 'first-light-games'
                 ) {
                   onNavigateSection?.(tab);
                   return;

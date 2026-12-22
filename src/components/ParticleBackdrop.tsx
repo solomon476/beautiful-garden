@@ -32,6 +32,16 @@ interface TapRipple {
   }>;
 }
 
+interface ShootingStar {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  length: number;
+  bornAt: number;
+  lifeMs: number;
+}
+
 interface ParticleBackdropProps {
   theme?: 'rose' | 'velvet-date' | 'moonlit-shoreline' | 'first-light';
   isDec12?: boolean;
@@ -130,6 +140,8 @@ export const ParticleBackdrop: React.FC<ParticleBackdropProps> = ({
     }
 
     const ripples: TapRipple[] = [];
+    const shootingStars: ShootingStar[] = [];
+    let nextShootingAt = performance.now() + 2600;
     let pointerNormX = 0;
     let pointerNormY = 0;
     let smoothOffsetX = 0;
@@ -232,6 +244,54 @@ export const ParticleBackdrop: React.FC<ParticleBackdropProps> = ({
         ctx.beginPath();
         ctx.arc(px, py, p.size * 0.62, 0, Math.PI * 2);
         ctx.fill();
+      }
+
+      // 2.5 Delicate diagonal shooting stars exclusively for First Light (2027)
+      if (isFirstLight && !prefersReducedMotion) {
+        if (now >= nextShootingAt) {
+          shootingStars.push({
+            x: width * (0.18 + Math.random() * 0.72),
+            y: height * (0.04 + Math.random() * 0.28),
+            vx: -(240 + Math.random() * 140),
+            vy: 110 + Math.random() * 75,
+            length: 75 + Math.random() * 55,
+            bornAt: now,
+            lifeMs: 950 + Math.random() * 450,
+          });
+          nextShootingAt = now + 3800 + Math.random() * 4200;
+        }
+        for (let i = shootingStars.length - 1; i >= 0; i--) {
+          const st = shootingStars[i];
+          const progress = (now - st.bornAt) / st.lifeMs;
+          if (progress >= 1) {
+            shootingStars.splice(i, 1);
+            continue;
+          }
+          const tSecAge = (now - st.bornAt) * 0.001;
+          const headX = st.x + st.vx * tSecAge;
+          const headY = st.y + st.vy * tSecAge;
+          const speedLen = Math.hypot(st.vx, st.vy) || 1;
+          const tailX = headX - (st.vx / speedLen) * st.length;
+          const tailY = headY - (st.vy / speedLen) * st.length;
+          const alpha = Math.sin(progress * Math.PI) * 0.85;
+          const grad = ctx.createLinearGradient(headX, headY, tailX, tailY);
+          grad.addColorStop(0, `rgba(255, 251, 235, ${alpha})`);
+          grad.addColorStop(0.35, `rgba(253, 230, 138, ${alpha * 0.65})`);
+          grad.addColorStop(1, 'rgba(253, 230, 138, 0)');
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = 1.65;
+          ctx.globalAlpha = 1;
+          ctx.beginPath();
+          ctx.moveTo(headX, headY);
+          ctx.lineTo(tailX, tailY);
+          ctx.stroke();
+
+          ctx.fillStyle = '#fffbeb';
+          ctx.globalAlpha = alpha;
+          ctx.beginPath();
+          ctx.arc(headX, headY, 2.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
 
       // 3. Interactive tap/click golden stardust & tide ripples

@@ -13,6 +13,8 @@ import { ShorelineBottleAndAudio } from './components/moonlit/ShorelineBottleAnd
 import { SecretSantaSection } from './components/moonlit/SecretSantaSection';
 import { FirstLightPlansBoard } from './components/firstlight/FirstLightPlansBoard';
 import { FirstLightVoiceExchange } from './components/firstlight/FirstLightVoiceExchange';
+import { FirstLightConstellation } from './components/firstlight/FirstLightConstellation';
+import { FirstLightGames } from './components/firstlight/FirstLightGames';
 import { lazyNamedWithRetry } from './utils/lazyRecovery';
 import { OurGardenModal } from './components/garden/OurGardenModal';
 
@@ -98,6 +100,8 @@ function mapTargetToChapterSectionId(tab?: string | null): string | null {
   if (tab === 'ch2-passes') return 'surprise';
   if (tab === 'first-light-plans') return 'first-light-plans';
   if (tab === 'first-light-voices') return 'first-light-voices';
+  if (tab === 'first-light-universe') return 'first-light-universe';
+  if (tab === 'first-light-games') return 'first-light-games';
   return null;
 }
 
@@ -106,7 +110,12 @@ function mapTargetToChapterId(tab?: string | null): string | null {
   if (tab === 'secret-santa' || tab === 'shoreline-bottle' || tab === 'ch2-passes') {
     return 'december-linkup-2026';
   }
-  if (tab === 'first-light-plans' || tab === 'first-light-voices') {
+  if (
+    tab === 'first-light-plans' ||
+    tab === 'first-light-voices' ||
+    tab === 'first-light-universe' ||
+    tab === 'first-light-games'
+  ) {
     return 'new-year-2027';
   }
   return null;
@@ -361,10 +370,12 @@ export const App: React.FC = () => {
       const sections = [
         'welcome',
         'timing',
+        'first-light-universe',
         'memories',
         'shoreline-bottle',
         'shoreline-audio',
         'first-light-plans',
+        'first-light-games',
         'first-light-voices',
         'notes',
         'surprise',
@@ -544,6 +555,10 @@ export const App: React.FC = () => {
             setGardenInitialTab('sound');
             setIsOurGardenOpen(true);
           }}
+          onOpenCapsule={() => {
+            setGardenInitialTab('capsule');
+            setIsOurGardenOpen(true);
+          }}
           chapter={activeChapter}
           chapters={chaptersList}
           selectedChapterId={selectedChapterId}
@@ -569,6 +584,11 @@ export const App: React.FC = () => {
           onSelectChapter={handleSelectChapter}
         />
 
+        {/* Chapter 3 Exclusive: Interactive Constellation Map */}
+        {activeChapter.accentTheme === 'first-light' && (
+          <FirstLightConstellation key={`ch3-universe-${activeChapter.id}`} />
+        )}
+
         {/* Step 3: The Memories Scrapbook (Chapter Spotlight + Archive Fallback) */}
         <ScrapbookSection
           chapter={activeChapter}
@@ -588,10 +608,17 @@ export const App: React.FC = () => {
           />
         )}
 
-        {/* Chapter 3 Exclusive: Shared 2027 Firsts Board & Front-and-Center Voice Exchange */}
+        {/* Chapter 3 Exclusive: 2027 Firsts, Mutual-Reveal Prompts & Voice Exchange */}
         {activeChapter.accentTheme === 'first-light' && (
           <>
-            <FirstLightPlansBoard key={`ch3-plans-${activeChapter.id}`} />
+            <FirstLightPlansBoard
+              key={`ch3-plans-${activeChapter.id}`}
+              onOpenCapsule={() => {
+                setGardenInitialTab('capsule');
+                setIsOurGardenOpen(true);
+              }}
+            />
+            <FirstLightGames key={`ch3-games-${activeChapter.id}`} />
             <FirstLightVoiceExchange key={`ch3-voices-${activeChapter.id}`} />
           </>
         )}

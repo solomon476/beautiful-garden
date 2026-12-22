@@ -605,9 +605,14 @@ export const notificationService = {
           client
             .from('question_responses')
             .select('id, created_at, question_id, response, user_id')
-            .in('question_id', ['__garden_ch3_firsts__', '__garden_ch3_voices__'])
+            .in('question_id', [
+              '__garden_ch3_firsts__',
+              '__garden_ch3_voices__',
+              '__garden_ch3_thisthat__',
+              '__garden_ch3_qna__',
+            ])
             .order('created_at', { ascending: false })
-            .limit(60),
+            .limit(80),
         ]);
 
       const cloudNotifs: GardenNotification[] = [];
@@ -1173,6 +1178,52 @@ export const notificationService = {
                   createdAt,
                   isPrivate: false,
                   entityId: entryId,
+                });
+              }
+            } else if (
+              cRow.question_id === '__garden_ch3_thisthat__' &&
+              payload.userId !== userId &&
+              payload.promptId
+            ) {
+              const updatedAt = String(payload.updatedAt || cRow.created_at);
+              const totNotifId = `notif-ch3-tot-${payload.promptId}-${payload.userId}-${updatedAt}`;
+              if (shouldInclude(totNotifId, updatedAt, cRow.id)) {
+                cloudNotifs.push({
+                  id: totNotifId,
+                  type: 'petal',
+                  title: 'This or That Picked ✨',
+                  message: `${cleanDisplayName(String(payload.userName || partnerName))} locked in a choice — tap to match & reveal!`,
+                  targetTab: 'first-light-games',
+                  senderId: String(payload.userId || partner.id),
+                  senderName: cleanDisplayName(String(payload.userName || partnerName)),
+                  recipientId: userId,
+                  isRead: readIds.has(totNotifId),
+                  createdAt: updatedAt,
+                  isPrivate: false,
+                  entityId: cRow.id,
+                });
+              }
+            } else if (
+              cRow.question_id === '__garden_ch3_qna__' &&
+              payload.userId !== userId &&
+              payload.questionId
+            ) {
+              const updatedAt = String(payload.updatedAt || cRow.created_at);
+              const qnaNotifId = `notif-ch3-qna-${payload.questionId}-${payload.userId}-${updatedAt}`;
+              if (shouldInclude(qnaNotifId, updatedAt, cRow.id)) {
+                cloudNotifs.push({
+                  id: qnaNotifId,
+                  type: 'letter',
+                  title: 'Answered a 2027 Question 💬',
+                  message: `${cleanDisplayName(String(payload.userName || partnerName))} sealed an answer — reply to reveal both together!`,
+                  targetTab: 'first-light-games',
+                  senderId: String(payload.userId || partner.id),
+                  senderName: cleanDisplayName(String(payload.userName || partnerName)),
+                  recipientId: userId,
+                  isRead: readIds.has(qnaNotifId),
+                  createdAt: updatedAt,
+                  isPrivate: false,
+                  entityId: cRow.id,
                 });
               }
             }
