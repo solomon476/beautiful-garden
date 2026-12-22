@@ -234,15 +234,25 @@ export const App: React.FC = () => {
       prevVisibleIdsRef.current = visibleIds;
 
       const newlyAdded = nextUnlocked.find((id) => !prevUnlocked.includes(id));
-      if (newlyAdded || newlyVisible) {
-        setSelectedChapterId(newlyAdded || newlyVisible!);
-      } else {
-        setSelectedChapterId((currentSelected) =>
-          visible.some((c) => c.id === currentSelected)
-            ? currentSelected
-            : getActiveChapter(now, unlockedIds, lockedIds, forceIncludeIds).id
-        );
-      }
+      const candidateId = newlyAdded || newlyVisible;
+      setSelectedChapterId((currentSelected) => {
+        if (!visible.some((c) => c.id === currentSelected)) {
+          return getActiveChapter(now, unlockedIds, lockedIds, forceIncludeIds).id;
+        }
+        if (devPreviewChapterId || !candidateId) {
+          return currentSelected;
+        }
+        const currentMeta = visible.find((c) => c.id === currentSelected);
+        const candidateMeta = visible.find((c) => c.id === candidateId);
+        if (
+          currentMeta &&
+          candidateMeta &&
+          candidateMeta.chapterNumber < currentMeta.chapterNumber
+        ) {
+          return currentSelected;
+        }
+        return candidateId;
+      });
     });
 
     if (authService.isAuthenticated()) {
@@ -282,7 +292,7 @@ export const App: React.FC = () => {
         referenceDateRef.current = next;
         setReferenceDate(next);
         prevVisibleIdsRef.current = nextVisible;
-        if (newlyScheduled) {
+        if (newlyScheduled && !devPreviewChapterId) {
           setSelectedChapterId(newlyScheduled);
         }
       }
