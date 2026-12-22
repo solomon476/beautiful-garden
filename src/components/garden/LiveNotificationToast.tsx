@@ -73,7 +73,7 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({ on
         .getNotificationsForUser(currentUser.id)
         .filter((n) => {
           if (n.isRead || n.senderId === currentUser.id || n.senderId === 'garden') return false;
-          if (notificationService.hasBeenAlerted(n.id)) return false;
+          if (notificationService.hasBeenAlerted(n.id, currentUser.id)) return false;
           const ageMs = nowMs - new Date(n.createdAt).getTime();
           return Number.isFinite(ageMs) && ageMs >= -60000 && ageMs < maxWindowMs;
         });

@@ -87,8 +87,8 @@ export function isRelevantNotification(
     return Number.isFinite(createdMs) ? createdMs >= TESTING_NOTIF_CUTOFF_MS : true;
   }
 
-  // Always preserve active special-day & upcoming date reminders
-  if (id.startsWith('rem-') || notif.senderId === 'garden') {
+  // Always preserve active special-day & upcoming date reminders or sealed Secret Santa boxes
+  if (id.startsWith('rem-') || id.startsWith('notif-santa-sealed-') || notif.senderId === 'garden') {
     return true;
   }
 

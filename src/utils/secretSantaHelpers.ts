@@ -166,6 +166,50 @@ export function mergeSecretSantaGifts(
 }
 
 /**
+ * Reconciles cached device gifts against authoritative cloud IDs so boxes deleted
+ * by the sender on another device are cleanly pruned while unsynced local drafts stay safe.
+ */
+export function reconcileSecretSantaGiftsWithCloud(params: {
+  localGifts: SecretSantaGift[];
+  remoteGifts: SecretSantaGift[];
+  knownCloudIds: Iterable<string>;
+  deletedIds?: Iterable<string>;
+}): {
+  mergedGifts: SecretSantaGift[];
+  nextKnownCloudIds: string[];
+  prunedIds: string[];
+  nextDeletedIds: string[];
+} {
+  const knownSet = new Set(params.knownCloudIds);
+  const deletedSet = new Set(params.deletedIds || []);
+  const remoteIds = new Set(params.remoteGifts.map((g) => g.id).filter(Boolean));
+  const prunedIds: string[] = [];
+
+  for (const local of params.localGifts) {
+    if (local?.id && knownSet.has(local.id) && !remoteIds.has(local.id)) {
+      deletedSet.add(local.id);
+      prunedIds.push(local.id);
+    }
+  }
+
+  for (const id of remoteIds) {
+    knownSet.add(id);
+  }
+
+  const mergedGifts = mergeSecretSantaGifts(
+    [...params.remoteGifts, ...params.localGifts],
+    deletedSet
+  );
+
+  return {
+    mergedGifts,
+    nextKnownCloudIds: Array.from(knownSet).slice(-250),
+    prunedIds,
+    nextDeletedIds: Array.from(deletedSet).slice(-200),
+  };
+}
+
+/**
  * Merges Secret Santa wishlists per userId keeping the newest update.
  */
 export function mergeSecretSantaWishlists(

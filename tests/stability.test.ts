@@ -90,6 +90,7 @@ import {
   getSecretSantaSummaryStats,
   mergeSecretSantaGifts,
   mergeSecretSantaWishlists,
+  reconcileSecretSantaGiftsWithCloud,
   isSecretSantaGiftOpenable,
 } from '../src/utils/secretSantaHelpers.ts';
 import {
@@ -1245,4 +1246,43 @@ test('Secret Santa Vault countdown, media attachments, deletion tombstones, and 
   );
   assert.equal(solomonStats.wrappedByMe, 2);
   assert.equal(solomonStats.sealedForMe, 0);
+
+  // Cloud reconciliation prunes previously synced gifts deleted on server while preserving local unsynced drafts
+  const reconciled = reconcileSecretSantaGiftsWithCloud({
+    localGifts: [
+      ...gifts,
+      {
+        id: 'santa-unsynced-draft',
+        senderId: 'user-solomon-uuid',
+        senderName: 'Solomon 🌿',
+        recipientUsername: 'noella',
+        category: 'letter',
+        title: 'Offline Draft',
+        clue: 'Pending',
+        message: 'Still sending',
+        revealMode: 'anytime',
+        createdAt: '2026-12-22T09:00:00Z',
+        updatedAt: '2026-12-22T09:00:00Z',
+      },
+    ],
+    remoteGifts: [gifts[0]], // gifts[1] (`santa-voice-1`) removed from server
+    knownCloudIds: ['santa-photo-3', 'santa-voice-1'],
+  });
+  assert.deepEqual(reconciled.prunedIds, ['santa-voice-1']);
+  assert.equal(reconciled.mergedGifts.some((g) => g.id === 'santa-voice-1'), false);
+  assert.equal(reconciled.mergedGifts.some((g) => g.id === 'santa-unsynced-draft'), true);
+  assert.equal(reconciled.mergedGifts.some((g) => g.id === 'santa-photo-3'), true);
+
+  // Sealed Secret Santa notifications stay relevant even if wrapped >72h before Dec 25
+  assert.equal(
+    isRelevantNotification(
+      {
+        id: 'notif-santa-sealed-santa-voice-1',
+        title: 'Christmas Box Held Till Dec 25 🎄',
+        createdAt: '2026-12-15T10:00:00Z',
+      },
+      new Date('2026-12-22T10:00:00Z').getTime()
+    ),
+    true
+  );
 });

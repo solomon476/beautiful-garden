@@ -43,6 +43,7 @@ import { MoreGardenSection } from './MoreGardenSection';
 interface OurGardenModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onNavigateSection?: (sectionTarget: string) => void;
   initialTab?: TabKey;
   activeChapterId?: string;
   activeChapterLabel?: string;
@@ -83,6 +84,7 @@ const TABS: { id: TabKey; label: string; icon: any; color: string }[] = [
 export const OurGardenModal: React.FC<OurGardenModalProps> = ({
   isOpen,
   onClose,
+  onNavigateSection,
   initialTab = 'garden',
   activeChapterId = 'birthday-2026',
   activeChapterLabel = 'Ch.1',
@@ -355,7 +357,13 @@ export const OurGardenModal: React.FC<OurGardenModalProps> = ({
             {/* Notification Bell Dropdown */}
             <GardenNotificationBell
               currentUser={currentUser}
-              onSelectTab={(tab) => handleSelectTab(tab)}
+              onSelectTab={(tab) => {
+                if (tab === 'secret-santa' || tab === 'shoreline-bottle' || tab === 'ch2-passes') {
+                  onNavigateSection?.(tab);
+                  return;
+                }
+                handleSelectTab(tab);
+              }}
             />
 
             {/* Partner Avatar */}

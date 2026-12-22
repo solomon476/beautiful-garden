@@ -526,7 +526,7 @@ export const notificationService = {
         const partnerName = cleanDisplayName(partner.displayName);
 
         // Query lightweight partner activity metadata across all shared tables (never pull image/audio/file blobs here)
-        const [hangouts, notes, petals, songs, ownSongsWithReaction, memories, moods, shelf, capsules, questions] = await Promise.all([
+        const [hangouts, notes, petals, songs, ownSongsWithReaction, memories, moods, shelf, capsules, questions, santaRows] = await Promise.all([
           client
             .from('hangout_suggestions')
             .select('id, created_at, title, date, status, suggested_by')
@@ -595,7 +595,13 @@ export const notificationService = {
             .neq('user_id', userId)
             .eq('is_shared', true)
             .order('created_at', { ascending: false })
-            .limit(30),
+            .limit(50),
+          client
+            .from('question_responses')
+            .select('id, created_at, question_id, response, user_id')
+            .in('question_id', ['__garden_secret_santa_gift__', '__garden_secret_santa_wish__'])
+            .order('created_at', { ascending: false })
+            .limit(60),
         ]);
 
       const cloudNotifs: GardenNotification[] = [];
@@ -920,7 +926,7 @@ export const notificationService = {
                 type: 'petal',
                 title: 'Message in a Bottle 🍾',
                 message: String(payload.message || '').slice(0, 72),
-                targetTab: 'garden',
+                targetTab: 'shoreline-bottle',
                 senderId: q.user_id,
                 senderName: cleanDisplayName(String(payload.authorName || partnerName)),
                 recipientId: userId,
@@ -950,7 +956,7 @@ export const notificationService = {
                     ? 'Chapter 2 Pass Fulfilled ✓'
                     : 'Chapter 2 Pass Claimed ✨',
                 message: `${String(payload.perkTitle || 'Pass')}${payload.note ? ` · ${payload.note}` : ''}`,
-                targetTab: 'garden',
+                targetTab: 'ch2-passes',
                 senderId: q.user_id,
                 senderName: cleanDisplayName(String(payload.claimedByName || partnerName)),
                 recipientId: userId,
@@ -987,6 +993,108 @@ export const notificationService = {
         }
       }
 
+      // 10. Secret Santa Gifts, Unwraps, Reactions & Wishlists
+      const myUsername = userId === DEFAULT_PROFILES.noella.id ? 'noella' : 'solomon';
+      const liveSantaGiftIds = new Set<string>();
+      const santaChristmasMs = Date.parse('2026-12-25T00:00:00+03:00');
+      if (santaRows.data) {
+        for (const sRow of santaRows.data) {
+          try {
+            const payload = JSON.parse(sRow.response || '{}');
+            if (sRow.question_id === '__garden_secret_santa_gift__' && payload.message) {
+              const giftId = String(payload.id || sRow.id);
+              liveSantaGiftIds.add(giftId);
+
+              // A) Sealed box waiting for current user
+              if (payload.recipientUsername === myUsername && !payload.unwrappedAt) {
+                const sealedId = `notif-santa-sealed-${giftId}`;
+                const createdAt = String(payload.createdAt || sRow.created_at);
+                const isChristmasLocked =
+                  payload.revealMode === 'christmas' && Date.now() < santaChristmasMs;
+                const title = isChristmasLocked
+                  ? 'Christmas Box Held Till Dec 25 🎄'
+                  : 'Secret Santa Box Waiting 🎁';
+                if (shouldInclude(sealedId, createdAt, giftId, title)) {
+                  cloudNotifs.push({
+                    id: sealedId,
+                    type: 'petal',
+                    title,
+                    message: `${String(payload.title || 'Secret Santa Box')} · Hint: "${String(payload.clue || '')}"`,
+                    targetTab: 'secret-santa',
+                    senderId: String(payload.senderId || partner.id),
+                    senderName: 'Secret Santa 🎅',
+                    recipientId: userId,
+                    isRead: readIds.has(sealedId),
+                    createdAt,
+                    isPrivate: false,
+                    entityId: giftId,
+                  });
+                }
+              }
+
+              // B) Partner unwrapped or reacted to YOUR gift
+              if (payload.senderId === userId && payload.unwrappedAt) {
+                const hasReaction = Boolean(payload.reactionEmoji);
+                const reactSlug = hasReaction
+                  ? String(payload.reactionEmoji).codePointAt(0)?.toString(16) || 'react'
+                  : 'open';
+                const notifId = hasReaction
+                  ? `notif-santa-react-${giftId}-${reactSlug}`
+                  : `notif-santa-open-${giftId}`;
+                const title = hasReaction
+                  ? `Secret Santa Reaction ${payload.reactionEmoji}`
+                  : 'Secret Santa Unwrapped! 🎉';
+                const updatedAt = String(payload.updatedAt || payload.unwrappedAt || sRow.created_at);
+                if (shouldInclude(notifId, updatedAt, giftId, title)) {
+                  cloudNotifs.push({
+                    id: notifId,
+                    type: 'petal',
+                    title,
+                    message: `${String(payload.title || 'Secret Santa Surprise')}${
+                      payload.thankYouNote ? ` · “${payload.thankYouNote}”` : ''
+                    }`,
+                    targetTab: 'secret-santa',
+                    senderId: partner.id,
+                    senderName: partnerName,
+                    recipientId: userId,
+                    isRead: readIds.has(notifId),
+                    createdAt: updatedAt,
+                    isPrivate: false,
+                    entityId: giftId,
+                  });
+                }
+              }
+            } else if (
+              sRow.question_id === '__garden_secret_santa_wish__' &&
+              Array.isArray(payload.hints) &&
+              payload.hints.length > 0 &&
+              payload.userId !== userId
+            ) {
+              const updatedAt = String(payload.updatedAt || sRow.created_at);
+              const wishNotifId = `notif-santa-wish-${payload.userId}-${updatedAt}`;
+              if (shouldInclude(wishNotifId, updatedAt, sRow.id)) {
+                cloudNotifs.push({
+                  id: wishNotifId,
+                  type: 'petal',
+                  title: 'Secret Santa Wishlist Updated 🎄',
+                  message: String(payload.hints[0]),
+                  targetTab: 'secret-santa',
+                  senderId: partner.id,
+                  senderName: partnerName,
+                  recipientId: userId,
+                  isRead: readIds.has(wishNotifId),
+                  createdAt: updatedAt,
+                  isPrivate: false,
+                  entityId: sRow.id,
+                });
+              }
+            }
+          } catch {
+            // ignore malformed Secret Santa row
+          }
+        }
+      }
+
       // Prune stale partner letter, song, or memory notifications when those source rows are deleted
       const liveLetterEntityIds = new Set<string>([
         ...(notes.data || []).map((n: any) => n.id),
@@ -1003,6 +1111,7 @@ export const notificationService = {
       const canPruneDeletedLetters = !notes.error && !capsules.error && !questions.error;
       const canPruneDeletedSongs = !songs.error && !ownSongsWithReaction.error;
       const canPruneDeletedMemories = !memories.error;
+      const canPruneDeletedSanta = !santaRows.error;
 
       // Merge cloud notifications with local ones and deduplicate
       const existing = preExisting.filter((n) => {
@@ -1022,6 +1131,9 @@ export const notificationService = {
             (canPruneDeletedMemories &&
               n.id.startsWith('notif-memory-') &&
               !liveMemoryEntityIds.has(n.entityId)) ||
+            (canPruneDeletedSanta &&
+              n.entityId.startsWith('santa-gift-') &&
+              !liveSantaGiftIds.has(n.entityId)) ||
             [
               'song-1795782819402-i73b',
               'mem-1794420983599-qc3y',
@@ -1145,6 +1257,7 @@ export const notificationService = {
   },
 
   sendNotification(params: {
+    id?: string;
     type: 'letter' | 'petal' | 'song' | 'shelf' | 'memory' | 'date' | 'mood';
     title: string;
     message: string;
@@ -1166,7 +1279,9 @@ export const notificationService = {
       params.title.includes('❤️') ||
       params.title.startsWith('Loved') ||
       params.title.startsWith('Reacted');
-    const notifId = isLikeNotif
+    const notifId = params.id
+      ? params.id
+      : isLikeNotif
       ? `notif-like-${params.type}-${params.entityId || 'item'}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
       : params.entityId
       ? `notif-${params.type}-${params.entityId}`

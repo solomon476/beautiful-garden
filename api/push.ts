@@ -1,10 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { createRequire } from 'node:module';
 import type { PushSubscription } from 'web-push';
 import { createClient } from '@supabase/supabase-js';
-
-const require = createRequire(import.meta.url);
-const webpush = require('web-push') as typeof import('web-push');
 
 interface PushRequestBody {
   recipientId?: string;
@@ -123,9 +119,16 @@ export async function handlePushRequest(
     return;
   }
 
-  const setVapid = deps.setVapidDetails || ((s, pub, priv) => webpush.setVapidDetails(s, pub, priv));
-  const sendPush =
-    deps.sendNotification || ((sub, body, opts) => webpush.sendNotification(sub, body, opts));
+  let setVapid = deps.setVapidDetails;
+  let sendPush = deps.sendNotification;
+  if (!setVapid || !sendPush) {
+    const wpMod = (await import('web-push')) as typeof import('web-push') & {
+      default?: typeof import('web-push');
+    };
+    const wp = wpMod.default ?? wpMod;
+    setVapid = setVapid || ((s, pub, priv) => wp.setVapidDetails(s, pub, priv));
+    sendPush = sendPush || ((sub, body, opts) => wp.sendNotification(sub, body, opts));
+  }
 
   try {
     setVapid(config.subject, config.publicKey, config.privateKey);

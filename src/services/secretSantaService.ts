@@ -5,6 +5,7 @@ import { createRefCountedRealtime } from '../utils/realtimeSingleton';
 import {
   mergeSecretSantaGifts,
   mergeSecretSantaWishlists,
+  reconcileSecretSantaGiftsWithCloud,
   type SecretSantaCategory,
   type SecretSantaGift,
   type SecretSantaRevealMode,
@@ -17,6 +18,7 @@ export const SECRET_SANTA_WISH_QID = '__garden_secret_santa_wish__';
 const STORAGE_KEY_GIFTS = 'pt_ch2_santa_gifts_v1';
 const STORAGE_KEY_WISHES = 'pt_ch2_santa_wish_v1';
 const STORAGE_KEY_DELETED_GIFTS = 'pt_ch2_santa_deleted_v1';
+const STORAGE_KEY_KNOWN_GIFTS = 'pt_ch2_santa_known_ids_v1';
 
 const listeners = new Set<() => void>();
 
@@ -77,6 +79,16 @@ function recordDeletedGiftId(giftId: string): string[] {
   const merged = Array.from(new Set([...readDeletedGiftIds(), giftId])).slice(-200);
   writeLocalJson(STORAGE_KEY_DELETED_GIFTS, merged);
   return merged;
+}
+
+function readKnownGiftIds(): string[] {
+  const list = readLocalJson<string[]>(STORAGE_KEY_KNOWN_GIFTS, []);
+  return Array.isArray(list) ? list.map(String) : [];
+}
+
+function recordKnownGiftId(giftId: string): void {
+  const merged = Array.from(new Set([...readKnownGiftIds(), giftId])).slice(-250);
+  writeLocalJson(STORAGE_KEY_KNOWN_GIFTS, merged);
 }
 
 function commitGiftsLocal(gifts: SecretSantaGift[], deletedIds: Iterable<string> = readDeletedGiftIds()): SecretSantaGift[] {
@@ -184,14 +196,23 @@ export const secretSantaService = {
         }
       }
 
-      writeLocalJson(
-        STORAGE_KEY_GIFTS,
-        mergeSecretSantaGifts([...localGifts, ...remoteGifts], readDeletedGiftIds())
-      );
+      const reconciled = reconcileSecretSantaGiftsWithCloud({
+        localGifts,
+        remoteGifts,
+        knownCloudIds: readKnownGiftIds(),
+        deletedIds: readDeletedGiftIds(),
+      });
+
+      writeLocalJson(STORAGE_KEY_GIFTS, reconciled.mergedGifts);
+      writeLocalJson(STORAGE_KEY_KNOWN_GIFTS, reconciled.nextKnownCloudIds);
+      writeLocalJson(STORAGE_KEY_DELETED_GIFTS, reconciled.nextDeletedIds);
       writeLocalJson(
         STORAGE_KEY_WISHES,
         mergeSecretSantaWishlists([...localWishes, ...remoteWishes])
       );
+      for (const prunedId of reconciled.prunedIds) {
+        notificationService.removeNotificationsForEntity(prunedId);
+      }
       notifyListeners();
     } catch (err) {
       console.warn('Secret Santa sync warning:', err);
@@ -200,6 +221,7 @@ export const secretSantaService = {
 
   async saveWishlist(hints: string[]): Promise<SecretSantaWishlist> {
     const user = authService.getCurrentUser();
+    const partner = authService.getPartner();
     const cleaned = hints.map((h) => h.trim()).filter(Boolean).slice(0, 5);
     const entry: SecretSantaWishlist = {
       userId: user.id,
@@ -220,6 +242,21 @@ export const secretSantaService = {
         user_id: user.id,
         response: JSON.stringify(entry),
         is_shared: true,
+      });
+    }
+
+    if (cleaned.length > 0) {
+      notificationService.sendNotification({
+        id: `notif-santa-wish-${user.id}-${entry.updatedAt}`,
+        type: 'petal',
+        title: 'Secret Santa Wishlist Updated 🎄',
+        message: cleaned[0],
+        targetTab: 'secret-santa',
+        senderId: user.id,
+        senderName: 'Secret Santa 🎅',
+        recipientId: partner.id,
+        isPrivate: false,
+        entityId: rowId,
       });
     }
 
@@ -264,13 +301,15 @@ export const secretSantaService = {
     };
 
     commitGiftsLocal([gift, ...this.getCachedGifts()]);
+    recordKnownGiftId(gift.id);
     await upsertGiftToCloud(gift, user.id);
 
     notificationService.sendNotification({
+      id: `notif-santa-sealed-${gift.id}`,
       type: 'petal',
-      title: 'Secret Santa Box Waiting 🎁',
+      title: gift.revealMode === 'christmas' ? 'Christmas Box Held Till Dec 25 🎄' : 'Secret Santa Box Waiting 🎁',
       message: `${gift.title} · Hint: "${gift.clue}"`,
-      targetTab: 'garden',
+      targetTab: 'secret-santa',
       senderId: user.id,
       senderName: 'Secret Santa 🎅',
       recipientId: partner.id,
@@ -337,6 +376,7 @@ export const secretSantaService = {
       deleted
     );
     commitGiftsLocal(next, deleted);
+    notificationService.removeNotificationsForEntity(giftId);
 
     if (isLiveSupabaseConfigured && supabase) {
       await supabase
@@ -364,10 +404,11 @@ export const secretSantaService = {
     await upsertGiftToCloud(updated, user.id);
 
     notificationService.sendNotification({
+      id: `notif-santa-open-${updated.id}`,
       type: 'petal',
       title: 'Secret Santa Unwrapped! 🎉',
       message: `${user.displayName} just opened "${updated.title}" 🎁`,
-      targetTab: 'garden',
+      targetTab: 'secret-santa',
       senderId: user.id,
       senderName: user.displayName,
       recipientId: partner.id,
@@ -384,6 +425,7 @@ export const secretSantaService = {
     thankYouNote?: string
   ): Promise<SecretSantaGift | null> {
     const user = authService.getCurrentUser();
+    const partner = authService.getPartner();
     const existing = this.getCachedGifts().find((g) => g.id === giftId);
     if (!existing) return null;
 
@@ -398,6 +440,20 @@ export const secretSantaService = {
 
     commitGiftsLocal([...this.getCachedGifts(), updated]);
     await upsertGiftToCloud(updated, user.id);
+
+    const reactSlug = reactionEmoji.codePointAt(0)?.toString(16) || 'react';
+    notificationService.sendNotification({
+      id: `notif-santa-react-${updated.id}-${reactSlug}`,
+      type: 'petal',
+      title: `Secret Santa Reaction ${reactionEmoji}`,
+      message: `${updated.title}${updated.thankYouNote ? ` · “${updated.thankYouNote}”` : ''}`,
+      targetTab: 'secret-santa',
+      senderId: user.id,
+      senderName: user.displayName,
+      recipientId: partner.id,
+      isPrivate: false,
+      entityId: updated.id,
+    });
 
     return updated;
   },

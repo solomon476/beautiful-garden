@@ -88,10 +88,19 @@ function getResetPathPreservingPreview(devPreviewId: string | null): string {
   return window.location.pathname;
 }
 
+function mapTargetToChapterSectionId(tab?: string | null): string | null {
+  if (!tab) return null;
+  if (tab === 'secret-santa') return 'secret-santa';
+  if (tab === 'shoreline-bottle') return 'shoreline-bottle';
+  if (tab === 'ch2-passes') return 'surprise';
+  return null;
+}
+
 function getInitialUrlState(devPreviewId: string | null): {
   chapterId: string;
   openGarden: boolean;
   initialTab: string;
+  initialSectionId: string | null;
 } {
   const { unlockedIds, lockedIds } = getEffectiveUnlockLists(
     chapterUnlockService.getUnlockedChapterIds(),
@@ -103,15 +112,18 @@ function getInitialUrlState(devPreviewId: string | null): {
       const params = new URLSearchParams(window.location.search);
       const chapterParam = devPreviewId || params.get('chapter');
       const tabParam = params.get('tab');
-      const validChapter =
-        chapterParam &&
-        getVisibleChapters(new Date(), unlockedIds, lockedIds).some((c) => c.id === chapterParam)
+      const sectionTarget = mapTargetToChapterSectionId(tabParam);
+      const visible = getVisibleChapters(new Date(), unlockedIds, lockedIds);
+      const validChapter = sectionTarget && visible.some((c) => c.id === 'december-linkup-2026')
+        ? 'december-linkup-2026'
+        : chapterParam && visible.some((c) => c.id === chapterParam)
           ? chapterParam
           : getActiveChapter(new Date(), unlockedIds, lockedIds).id;
       return {
         chapterId: validChapter,
-        openGarden: Boolean(tabParam),
+        openGarden: Boolean(tabParam && !sectionTarget),
         initialTab: tabParam || 'garden',
+        initialSectionId: sectionTarget,
       };
     } catch {
       // ignore
@@ -121,6 +133,7 @@ function getInitialUrlState(devPreviewId: string | null): {
     chapterId: getActiveChapter(new Date(), unlockedIds, lockedIds).id,
     openGarden: false,
     initialTab: 'garden',
+    initialSectionId: null,
   };
 }
 
@@ -292,6 +305,30 @@ export const App: React.FC = () => {
     }
   };
 
+  const navigateToChapterSection = (target: string) => {
+    const sectionId = mapTargetToChapterSectionId(target) || target;
+    setIsOurGardenOpen(false);
+    const ch2 = getVisibleChapters(
+      referenceDate,
+      unlockedManualIds,
+      lockedManualIds
+    ).find((c) => c.id === 'december-linkup-2026');
+    if (ch2 && selectedChapterId !== ch2.id) {
+      setSelectedChapterId(ch2.id);
+      syncChapterSoundtrack(ch2);
+    }
+    window.setTimeout(() => scrollToSection(sectionId), 90);
+  };
+
+  useEffect(() => {
+    if (!initialUrlState.initialSectionId) return;
+    const timer = window.setTimeout(() => {
+      scrollToSection(initialUrlState.initialSectionId!);
+    }, 180);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     const handleScroll = () => {
       const sections = [
@@ -411,6 +448,10 @@ export const App: React.FC = () => {
       {/* Floating Live Notification Toast (Pops for new & unread messages) */}
       <LiveNotificationToast
         onOpenTab={(tab) => {
+          if (mapTargetToChapterSectionId(tab)) {
+            navigateToChapterSection(tab);
+            return;
+          }
           setGardenInitialTab(tab);
           setIsOurGardenOpen(true);
         }}
@@ -420,6 +461,9 @@ export const App: React.FC = () => {
       {isOurGardenOpen && (
           <OurGardenModal
             isOpen={isOurGardenOpen}
+            onNavigateSection={(sectionTarget) => {
+              navigateToChapterSection(sectionTarget);
+            }}
             onClose={() => {
               setIsOurGardenOpen(false);
               if (typeof window !== 'undefined') {
