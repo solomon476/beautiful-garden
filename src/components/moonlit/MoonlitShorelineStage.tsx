@@ -346,6 +346,13 @@ export const MoonlitShorelineStage: React.FC<MoonlitShorelineStageProps> = ({
                 onClick={() => void jump('timing')}
                 className={styles.portalStone}
               >
+                <img
+                  src="/assets/shoreline/cove_whispers_scene.jpg"
+                  alt=""
+                  aria-hidden="true"
+                  className={styles.portalArtPreview}
+                  style={{ objectPosition: '50% 60%' }}
+                />
                 <div className={styles.portalIconWrap}>
                   <Waves className="w-4 h-4" />
                 </div>
@@ -361,6 +368,13 @@ export const MoonlitShorelineStage: React.FC<MoonlitShorelineStageProps> = ({
                 onClick={() => void jump('memories')}
                 className={styles.portalStone}
               >
+                <img
+                  src="/assets/shoreline/shoreline_gallery_scene.jpg"
+                  alt=""
+                  aria-hidden="true"
+                  className={styles.portalArtPreview}
+                  style={{ objectPosition: '50% 42%' }}
+                />
                 <div className={styles.portalIconWrap}>
                   <ImageIcon className="w-4 h-4" />
                 </div>

@@ -232,8 +232,8 @@ export const CHAPTER_3_CONSTELLATION_STARS: readonly ConstellationStar[] = [
     x: 90,
     y: 13,
     size: 2.9,
-    photoUrl: '/assets/firstlight/dawn_horizon_backdrop.jpg',
-    objectPosition: '50% 48%',
+    photoUrl: '/assets/firstlight/midnight_rowboat_scene.jpg',
+    objectPosition: '50% 66%',
   },
 ] as const;
 

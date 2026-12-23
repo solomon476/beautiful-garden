@@ -672,8 +672,10 @@
 }
 
 .sectionFirstLight .envelopeStage {
-  background: linear-gradient(160deg, rgba(16, 20, 44, 0.86) 0%, rgba(9, 12, 28, 0.95) 100%);
-  border-color: rgba(253, 230, 138, 0.34);
+  background:
+    linear-gradient(160deg, rgba(11, 14, 32, 0.72) 0%, rgba(7, 9, 22, 0.84) 100%),
+    url('/assets/firstlight/sealed_letter_scene.jpg') center 58% / cover no-repeat;
+  border-color: rgba(253, 230, 138, 0.36);
   box-shadow:
     0 28px 65px rgba(3, 6, 18, 0.72),
     0 0 42px rgba(245, 158, 11, 0.14);
