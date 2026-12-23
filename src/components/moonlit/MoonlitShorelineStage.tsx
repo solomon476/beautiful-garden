@@ -385,7 +385,7 @@ export const MoonlitShorelineStage: React.FC<MoonlitShorelineStageProps> = ({
                 <div className={styles.portalIconWrap}>
                   <Mail className="w-4 h-4" />
                 </div>
-                <div className={styles.portalTitle}>Invites &amp; Open Note</div>
+                <div className={styles.portalTitle}>Invites &amp; Note</div>
                 <div className={styles.portalSub}>Message in a bottle</div>
                 <span className={styles.portalArrow} aria-hidden="true">
                   <ArrowRight className="w-3 h-3" />
@@ -458,6 +458,9 @@ export const MoonlitShorelineStage: React.FC<MoonlitShorelineStageProps> = ({
               <button type="button" onClick={() => void jump('letter')} className={styles.dockBtn}>
                 Letter
               </button>
+            </div>
+
+            <div className={styles.bottomActions}>
               {onOpenOurGarden && (
                 <button
                   type="button"
@@ -465,21 +468,21 @@ export const MoonlitShorelineStage: React.FC<MoonlitShorelineStageProps> = ({
                     soundEngine.playSparkle();
                     onOpenOurGarden();
                   }}
-                  className={`${styles.dockBtn} ${styles.dockGardenBtn}`}
+                  className={styles.actionGardenBtn}
                 >
                   Our Garden 🌿
                 </button>
               )}
-            </div>
 
-            <button
-              type="button"
-              onClick={() => void jump('notes')}
-              className={styles.crystalRoseOrb}
-            >
-              <span>🌹</span>
-              <span>Crystal Keepsakes</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => void jump('notes')}
+                className={styles.crystalRoseOrb}
+              >
+                <span>🌹</span>
+                <span>Crystal Keepsakes</span>
+              </button>
+            </div>
           </div>
         </div>
 

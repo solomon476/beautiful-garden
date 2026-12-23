@@ -387,12 +387,12 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   text-align: center;
-  min-height: 8.6rem;
-  padding: 1rem 0.75rem;
-  border-radius: 1.35rem 1.35rem 1rem 1rem;
-  border: 1px solid rgba(253, 230, 138, 0.34);
+  min-height: 9.2rem;
+  padding: 1rem 0.7rem 0.85rem;
+  border-radius: 1.25rem;
+  border: 1px solid rgba(253, 230, 138, 0.32);
   background: linear-gradient(
     180deg,
     rgba(22, 36, 74, 0.56) 0%,
@@ -463,15 +463,16 @@
   font-size: 0.68rem;
   color: #bae6fd;
   margin-top: 0.25rem;
+  margin-bottom: 0.65rem;
   line-height: 1.3;
 }
 
 .portalArrow {
   position: relative;
   z-index: 2;
-  margin-top: 0.55rem;
-  width: 1.35rem;
-  height: 1.35rem;
+  margin-top: auto;
+  width: 1.4rem;
+  height: 1.4rem;
   border-radius: 9999px;
   background: rgba(255, 255, 255, 0.12);
   color: #fef3c7;
@@ -480,43 +481,65 @@
   justify-content: center;
 }
 
-/* Bottom Quick-Jump Dock + Crystal Rose Orb */
+/* Bottom Quick-Jump Dock + Centered Actions */
 .bottomRow {
   position: relative;
   z-index: 3;
-  margin-top: 1.35rem;
+  margin-top: 1.25rem;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
+  gap: 0.7rem;
 }
 
 .bottomNavDock {
+  width: 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 0.35rem;
-  padding: 0.4rem 0.65rem;
-  border-radius: 9999px;
-  background: rgba(8, 15, 36, 0.78);
-  border: 1px solid rgba(251, 191, 36, 0.34);
+  gap: 0.42rem;
+  padding: 0.6rem;
+  border-radius: 1.15rem;
+  background: rgba(8, 15, 36, 0.76);
+  border: 1px solid rgba(186, 230, 253, 0.2);
   backdrop-filter: blur(14px);
-  box-shadow: 0 10px 28px rgba(3, 8, 22, 0.48);
-  margin: 0 auto;
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 10px 28px rgba(3, 8, 22, 0.45);
+}
+
+@media (min-width: 768px) {
+  .bottomNavDock {
+    width: auto;
+    border-radius: 9999px;
+    padding: 0.4rem 0.6rem;
+    gap: 0.3rem;
+  }
 }
 
 .dockBtn {
-  background: transparent;
-  border: 1px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(186, 230, 253, 0.14);
   color: #e2e8f0;
   font-size: 0.72rem;
   font-weight: 600;
-  padding: 0.35rem 0.68rem;
+  line-height: 1.1;
+  padding: 0.44rem 0.78rem;
   border-radius: 9999px;
   cursor: pointer;
+  white-space: nowrap;
   transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+@media (min-width: 768px) {
+  .dockBtn {
+    background: transparent;
+    border-color: transparent;
+    padding: 0.38rem 0.7rem;
+  }
 }
 
 .dockBtn:hover {
@@ -525,21 +548,48 @@
   color: #fef3c7;
 }
 
-.dockGardenBtn {
-  background: linear-gradient(120deg, rgba(245, 158, 11, 0.26), rgba(56, 189, 248, 0.24));
-  border-color: rgba(253, 230, 138, 0.45);
+.bottomActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  width: 100%;
+}
+
+.actionGardenBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 2.2rem;
+  padding: 0.44rem 0.95rem;
+  border-radius: 9999px;
+  background: linear-gradient(120deg, rgba(245, 158, 11, 0.22), rgba(56, 189, 248, 0.2));
+  border: 1px solid rgba(253, 230, 138, 0.42);
   color: #fef3c7;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.actionGardenBtn:hover {
+  transform: translateY(-2px);
+  border-color: rgba(253, 230, 138, 0.7);
 }
 
 .crystalRoseOrb {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.42rem 0.85rem;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.2rem;
+  padding: 0.44rem 0.95rem;
   border-radius: 9999px;
-  background: radial-gradient(circle at 30% 30%, rgba(254, 243, 199, 0.32), rgba(244, 114, 182, 0.22), rgba(12, 22, 50, 0.85));
-  border: 1px solid rgba(253, 230, 138, 0.5);
-  box-shadow: 0 0 24px rgba(251, 191, 36, 0.28);
+  background: radial-gradient(circle at 30% 30%, rgba(254, 243, 199, 0.26), rgba(244, 114, 182, 0.2), rgba(12, 22, 50, 0.85));
+  border: 1px solid rgba(253, 230, 138, 0.42);
+  box-shadow: 0 0 20px rgba(251, 191, 36, 0.2);
   color: #fef3c7;
   font-size: 0.74rem;
   font-weight: 600;
