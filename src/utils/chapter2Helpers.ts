@@ -43,7 +43,7 @@ export const CHAPTER_2_RECAP_PROMPTS: Array<{
   {
     id: 'vibe',
     label: 'Rate the Dec 12 energy & connection',
-    placeholder: 'e.g. 10/10 — effortless & just the first of many ✨',
+    placeholder: 'e.g. 10/10 — easy energy & good laughs ✨',
   },
   {
     id: 'next',

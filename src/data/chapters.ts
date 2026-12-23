@@ -196,7 +196,7 @@ export const CHAPTERS: GardenChapter[] = [
       headline: 'Our Moonlit Shoreline, Noella ✨',
       subtitle:
         'Explore · Remember · Share · Feel — from Shawarma Street and getting lost together to sunlit laughs outdoors.',
-      chips: ['🌯 Shawarma Street', '🖼️ Dec 12 Gallery', '🎅 Secret Santa', '🌙 Elevation'],
+      chips: ['🌯 Shawarma Street', '🖼️ Dec 12 Gallery', '🎅 Secret Santa', '🌙 Good Vibes'],
       enterButtonText: 'Step Onto the Shoreline ✨',
       soundPromptText: 'Tap anywhere to begin with sound',
       featuredSongHint: {
@@ -212,15 +212,15 @@ export const CHAPTERS: GardenChapter[] = [
     timing: {
       badge: 'Chapter 2 • Dec 12 Story',
       headline: 'Getting Lost Together',
-      originalContext: 'From Shawarma Street in town to laughing outdoors — a real elevation',
+      originalContext: 'From Shawarma Street in town to laughing outdoors on Dec 12',
       cardTitle: 'Notes After Dec 12',
-      cardTag: 'Elevation ✨',
+      cardTag: 'Dec 12 ✨',
       journalExcerpt: [
         'We got turned around through town heading toward Shawarma Street — and we both know I was the one actually lost, not you, even if I wasn’t rushing to find a shortcut.',
-        'Sharing fries and nonstop stories across that table inside Shawarma Street, then stepping out into the sun afterward, just felt easy in a way you don’t come across often.',
+        'Sharing fries and nonstop stories across that table inside Shawarma Street, then stepping out into the sun afterward, just felt easy.',
       ],
       reflection:
-        'You told me you’re looking forward to many more — honestly, so am I. Saturday felt like the right kind of step forward for us.',
+        'You said you’re looking forward to more days like that — honestly, same here. Saturday was a really good one.',
       coreThemes: [
         {
           icon: '🗺️',
@@ -235,7 +235,7 @@ export const CHAPTERS: GardenChapter[] = [
         {
           icon: '☀️',
           label: 'Outdoors Together',
-          description: 'Sunlight outside town afterward, candid selfies, and that unmistakable step closer.',
+          description: 'Sunlight outside town afterward, candid selfies, and an easy afternoon.',
         },
       ],
     },
@@ -308,7 +308,7 @@ export const CHAPTERS: GardenChapter[] = [
         date: 'Dec 12, 2026',
         dateTaken: '2026-12-12',
         caption:
-          'Across the table at Shawarma Street — easy banter, shared laughs, and that feeling of a genuine elevation.',
+          'Across the table at Shawarma Street — easy banter, shared laughs, and a genuinely good afternoon.',
         tag: 'Shawarma Street',
         accentColor: '#c084fc',
         photoUrl: '/assets/memories/dec12-across-board.jpg',
@@ -319,7 +319,7 @@ export const CHAPTERS: GardenChapter[] = [
     flowerNotes: {
       badge: 'Shoreline & Dec 12 Flip Cards',
       title: 'Keepsake Cards',
-      subtitle: 'All the quiet truths from linking up plus moments we shared on Saturday — tap each card to reveal.',
+      subtitle: 'Little highlights from linking up on Saturday — tap each card to reveal.',
       notes: [
         {
           id: 'ch2-flower-1',
@@ -335,7 +335,7 @@ export const CHAPTERS: GardenChapter[] = [
           emoji: '🌷',
           name: 'Pink Tulip',
           title: 'Best Vibes Only',
-          note: 'Simple plans outdoors or across a table always turn into my favorite part of the week when it is with you.',
+          note: 'Simple plans outdoors or across a table always make for a good time with you.',
           color: '#f472b6',
           petalCount: 6,
         },
@@ -353,7 +353,7 @@ export const CHAPTERS: GardenChapter[] = [
           emoji: '🪷',
           name: 'Lotus Bloom',
           title: 'Good Company',
-          note: 'No overthinking or forcing a vibe — just how good it feels having you right beside me.',
+          note: 'No overthinking or forcing a vibe — just easy, good company.',
           color: '#38bdf8',
           petalCount: 7,
         },
@@ -361,8 +361,8 @@ export const CHAPTERS: GardenChapter[] = [
           id: 'ch2-flower-5',
           emoji: '🗺️',
           name: 'Compass Rose',
-          title: 'Lost in Town, Lost in You',
-          note: 'Even getting turned around before Shawarma Street — I was definitely the lost one, and that is the way I’m lost in you.',
+          title: 'Lost Along the Way',
+          note: 'Even getting turned around before Shawarma Street — I was definitely the lost one, and it made for a good laugh.',
           color: '#fb7185',
           petalCount: 5,
         },
@@ -371,7 +371,7 @@ export const CHAPTERS: GardenChapter[] = [
           emoji: '🍟',
           name: 'Shawarma Street',
           title: 'Stories Across the Table',
-          note: 'Hours trading stories and laughs over warm fries and wooden boards — sharing every moment without wanting to leave.',
+          note: 'Hours trading stories and laughs over warm fries and wooden boards.',
           color: '#fbbf24',
           petalCount: 6,
         },
@@ -379,8 +379,8 @@ export const CHAPTERS: GardenChapter[] = [
           id: 'ch2-flower-7',
           emoji: '🌙',
           name: 'Moonlit Tide',
-          title: 'A Real Elevation',
-          note: 'Saturday wasn’t just another hangout — there was real closeness and a genuine elevation I didn’t overlook.',
+          title: 'Easy Energy',
+          note: 'Saturday wasn’t just another hangout — the vibe felt natural and genuinely refreshing.',
           color: '#38bdf8',
           petalCount: 7,
         },
@@ -388,8 +388,8 @@ export const CHAPTERS: GardenChapter[] = [
           id: 'ch2-flower-8',
           emoji: '🪻',
           name: 'Twilight Lavender',
-          title: 'One of Many Coming',
-          note: 'You said you’re looking forward to many more — count on it, Saturday is just one of the many coming our way.',
+          title: 'More Days Like This',
+          note: 'You said you’re looking forward to more days like Saturday — count me in.',
           color: '#c084fc',
           petalCount: 5,
         },
@@ -398,7 +398,7 @@ export const CHAPTERS: GardenChapter[] = [
     surpriseOverride: {
       badge: 'Chapter 2 Outing Passes',
       title: 'Pick Our Next Vibe ✨',
-      headline: 'For the Many More Coming',
+      headline: 'For the Next Hangout',
       subtitle: 'Six zero-cost passes for cruising, hanging out, and enjoying time together — zero expiration.',
       perkOptions: [
         {
@@ -449,20 +449,20 @@ export const CHAPTERS: GardenChapter[] = [
     letter: {
       badge: 'Dec 12 Sealed Note',
       title: 'Just For You',
-      subtitle: 'Sealed after Shawarma Street & our afternoon outdoors.',
+      subtitle: 'A quick note saved after Shawarma Street & our afternoon outdoors.',
       stampTop: 'DEC 12',
       stampBottom: 'NOELLA ✨',
       parchmentKicker: 'Chapter 2 • Written for Noella',
       salutation: 'Hey Noella,',
       paragraphs: [
-        'Saturday still crosses my mind cleanly — even those minutes we got turned around heading into town toward Shawarma Street. We both know I was the one actually lost, not you, even if it pulled both of us along. And the way we were lost there — I think you get what I mean — that is the way I’m lost in you, without even trying.',
-        'Sitting across from you inside Shawarma Street and then stepping outdoors into the afternoon sun made one thing clear: it doesn’t happen often where someone’s company feels that calm and that real at the same time. Between all the stories and teasing, just having you close felt genuinely good.',
-        'When you said you’re looking forward to many more like Saturday, I meant it back just as honestly. You matter to me, Noella — quietly and seriously — and Saturday stays right here because it’s simply one of many ahead of us.',
+        'Saturday still crosses my mind — especially those minutes we got turned around heading into town toward Shawarma Street. We both know I was the one actually lost, not you, even if I dragged both of us along for the detour.',
+        'Sitting across from you inside Shawarma Street and then stepping outdoors into the afternoon sun was genuinely refreshing. Easy stories, good laughs, zero awkwardness.',
+        'You mentioned looking forward to more days like Saturday, and honestly, same here. Glad we made time for it — looking forward to the next one.',
       ],
-      closing: 'Always glad it’s you,',
+      closing: 'Good vibes always,',
       signature: 'Solomon ✨',
       postScript:
-        'P.S. Check our Dec 12 cards above, open the Secret Santa box below 🎅, and claim whichever pass you want for next time.',
+        'P.S. Check our Dec 12 cards above, look at the Secret Santa box below 🎅, and pick whichever pass looks fun for next time.',
     },
   },
   {

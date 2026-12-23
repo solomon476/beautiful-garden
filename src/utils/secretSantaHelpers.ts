@@ -111,7 +111,7 @@ export const SECRET_SANTA_GIFT_STARTERS: readonly SecretSantaStarter[] = [
     title: 'From Dec 12 to Christmas ✨',
     clue: 'Open when everything is quiet tonight',
     message:
-      'I still smile thinking about Shawarma Street and getting lost together in town — somehow taking the long turn turned into my favorite part of the day. Everything since Saturday has felt like a real elevation, and I’m looking forward to many more days like that with you ✨',
+      'I still smile thinking about Shawarma Street and getting lost together in town — somehow taking the long turn turned into a really good laugh. Looking forward to more chill days like that ✨',
   },
   {
     id: 'midnight-voice-box',

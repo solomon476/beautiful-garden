@@ -36,7 +36,7 @@ export const CHAPTER_2_DEDICATION_SONGS: readonly Chapter2DedicationSong[] = [
     artist: 'Stephen Sanchez',
     shortLabel: 'Until I Found You',
     icon: '✨',
-    tagline: '“I would never fall in love again until I found her” — Dec 12 elevation ✨',
+    tagline: 'Second track on the Chapter 2 playlist — easy Dec 12 memories ✨',
     youtubeId: 'GxldQ9eX2wo',
     spotifyTrackId: '0T5iIrXA4p5GsubkhuBIKV',
   },

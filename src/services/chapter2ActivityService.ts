@@ -20,6 +20,16 @@ const STORAGE_KEY_RECAP = 'pt_ch2_recap_v1';
 const STORAGE_KEY_BOTTLE = 'pt_ch2_bottle_v1';
 const STORAGE_KEY_PASS = 'pt_ch2_pass_v1';
 
+// Cleared AI-seeded Solomon rows — pruned from cached devices when absent in cloud.
+const RETIRED_BOTTLE_IDS = new Set([
+  'ch2-bottle-user-solomon-uuid-dec15-open-note',
+]);
+const RETIRED_RECAP_ROW_IDS = new Set([
+  'ch2-recap-highlight-user-solomon-uuid',
+  'ch2-recap-vibe-user-solomon-uuid',
+  'ch2-recap-next-user-solomon-uuid',
+]);
+
 const listeners = new Set<() => void>();
 
 function notifyListeners(): void {
@@ -159,15 +169,43 @@ export const chapter2ActivityService = {
         }
       }
 
-      writeLocalJson(STORAGE_KEY_RECAP, mergeChapter2RecapEntries([...localRecap, ...remoteRecaps]));
+      const remoteRecapRowIds = new Set(
+        remoteRecaps.map((r) => `ch2-recap-${r.promptId}-${r.userId}`)
+      );
+      const remoteBottleIds = new Set(remoteBottles.map((b) => b.id));
+      const prunedIds: string[] = [];
+
+      const activeLocalRecap = localRecap.filter((r) => {
+        const rowId = `ch2-recap-${r.promptId}-${r.userId}`;
+        if (RETIRED_RECAP_ROW_IDS.has(rowId) && !remoteRecapRowIds.has(rowId)) {
+          prunedIds.push(rowId);
+          return false;
+        }
+        return true;
+      });
+      const activeLocalBottles = localBottles.filter((b) => {
+        if (RETIRED_BOTTLE_IDS.has(b.id) && !remoteBottleIds.has(b.id)) {
+          prunedIds.push(b.id);
+          return false;
+        }
+        return true;
+      });
+
+      writeLocalJson(
+        STORAGE_KEY_RECAP,
+        mergeChapter2RecapEntries([...activeLocalRecap, ...remoteRecaps])
+      );
       writeLocalJson(
         STORAGE_KEY_BOTTLE,
-        mergeChapter2BottleNotes([...localBottles, ...remoteBottles])
+        mergeChapter2BottleNotes([...activeLocalBottles, ...remoteBottles])
       );
       writeLocalJson(
         STORAGE_KEY_PASS,
         mergeChapter2PassClaims([...Object.values(localPasses), ...remotePasses])
       );
+      for (const prunedId of prunedIds) {
+        notificationService.removeNotificationsForEntity(prunedId);
+      }
       notifyListeners();
     } catch (err) {
       console.warn('Chapter 2 interactive sync warning:', err);
