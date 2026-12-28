@@ -235,6 +235,34 @@
         max-width: 40rem;
       }
 
+      /* Guided reading spotlight: current section stays bright, others gently dim */
+      body.read-all.focus-ready .screen .folio {
+        opacity: 0.44;
+        border-color: rgba(203, 178, 130, 0.18);
+        transition:
+          opacity 0.55s var(--ease-calm),
+          border-color 0.55s var(--ease-calm),
+          box-shadow 0.55s var(--ease-calm);
+      }
+
+      body.read-all.focus-ready .screen.in-focus .folio {
+        opacity: 1;
+        border-color: rgba(203, 178, 130, 0.56);
+        box-shadow:
+          0 30px 78px rgba(2, 5, 14, 0.72),
+          0 0 36px rgba(203, 178, 130, 0.08),
+          0 0 0 1px rgba(244, 239, 228, 0.04) inset;
+      }
+
+      body.read-all.focus-ready .screen.in-focus .confession-folio {
+        border-color: rgba(203, 178, 130, 0.72);
+        box-shadow:
+          0 34px 86px rgba(2, 4, 12, 0.78),
+          0 0 54px rgba(203, 178, 130, 0.12),
+          inset 0 0 0 6px rgba(10, 14, 25, 0.45),
+          inset 0 0 0 7px rgba(203, 178, 130, 0.24);
+      }
+
       body.read-all .screen.cover-screen {
         max-width: 40rem;
         padding: 0;
@@ -1179,17 +1207,60 @@
         const SECTION_LABELS = ['', 'I · IV', 'II · IV', 'III · IV', 'IV · IV', 'Closing'];
         let current = 0;
         let readAllMode = false;
+        let focusRaf = null;
+
+        function updateScrollFocus() {
+          focusRaf = null;
+          if (!readAllMode) return;
+          const anchorY = window.innerHeight * 0.42;
+          let bestIdx = 0;
+          let bestDist = Infinity;
+          const atTop = window.scrollY < 48;
+          const atBottom =
+            window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 40;
+
+          if (atTop) {
+            bestIdx = 0;
+          } else if (atBottom) {
+            bestIdx = screens.length - 1;
+          } else {
+            screens.forEach((sec, idx) => {
+              const rect = sec.getBoundingClientRect();
+              const center = rect.top + rect.height / 2;
+              const dist = Math.abs(center - anchorY);
+              if (dist < bestDist) {
+                bestDist = dist;
+                bestIdx = idx;
+              }
+            });
+          }
+
+          screens.forEach((sec, idx) => {
+            sec.classList.toggle('in-focus', idx === bestIdx);
+          });
+        }
+
+        function scheduleScrollFocus() {
+          if (!readAllMode || focusRaf !== null) return;
+          focusRaf = window.requestAnimationFrame(updateScrollFocus);
+        }
+
+        window.addEventListener('scroll', scheduleScrollFocus, { passive: true });
+        window.addEventListener('resize', scheduleScrollFocus, { passive: true });
 
         function setReadAll(enabled) {
           readAllMode = Boolean(enabled);
           document.body.classList.toggle('read-all', readAllMode);
+          document.body.classList.toggle('focus-ready', readAllMode);
           if (modeToggle) {
             modeToggle.textContent = readAllMode ? 'Card View' : 'Read Full';
           }
           if (readAllMode) {
             topBar.setAttribute('aria-hidden', 'false');
             window.scrollTo({ top: 0, behavior: 'smooth' });
+            window.requestAnimationFrame(updateScrollFocus);
           } else {
+            screens.forEach((sec) => sec.classList.remove('in-focus'));
             updateChrome();
           }
         }
