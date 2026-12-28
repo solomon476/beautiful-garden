@@ -216,6 +216,14 @@ export const FirstLightStage: React.FC<FirstLightStageProps> = ({
             <Sparkles className="w-4 h-4" />
             <span>Fireworks 🎆</span>
           </button>
+
+          <a
+            href="/before-the-year-turns.html"
+            className={styles.secondaryGoldBtn}
+            style={{ textDecoration: 'none' }}
+          >
+            <span>Before the Year Turns... ↗</span>
+          </a>
         </div>
 
         <div className={styles.portalGrid}>
