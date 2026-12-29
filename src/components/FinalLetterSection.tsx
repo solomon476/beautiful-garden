@@ -322,24 +322,6 @@ export const FinalLetterSection: React.FC<FinalLetterSectionProps> = ({
         </div>
       )}
 
-      {(isMoonlit || isFirstLight) && (
-        <div style={{ marginTop: '1.35rem', display: 'flex', justifyContent: 'center' }}>
-          <a
-            href="/before-the-year-turns.html"
-            className={styles.secondaryActionBtn}
-            style={{
-              textDecoration: 'none',
-              borderColor: 'rgba(203, 178, 130, 0.45)',
-              color: '#f4efe4',
-              background: 'rgba(11, 16, 28, 0.72)',
-            }}
-          >
-            <Mail className="w-3.5 h-3.5" />
-            <span>Before the Year Turns... ↗</span>
-          </a>
-        </div>
-      )}
-
       {onSelectChapter && (
         <ChapterSelectorStrip
           chapters={chapters}
