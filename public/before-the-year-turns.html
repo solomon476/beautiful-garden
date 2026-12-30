@@ -277,8 +277,19 @@
       padding: 0;
     }
 
+    body.read-all .cover-seal-btn {
+      pointer-events: none;
+      cursor: default;
+    }
+
+    body.read-all .star-divider {
+      opacity: 1 !important;
+      transform: none !important;
+      animation: none !important;
+    }
+
     body.read-all .cover-content {
-      padding: clamp(1.6rem, 4.5vw, 2.2rem) clamp(1.35rem, 5vw, 2.5rem) clamp(1.85rem, 4.5vw, 2.35rem);
+      padding: 0 clamp(1.35rem, 5vw, 2.5rem) clamp(1.85rem, 4.5vw, 2.35rem);
     }
 
     body.read-all .cover-sub {
@@ -311,11 +322,11 @@
       animation: none !important;
     }
 
-    body.read-all .closing-folio .read-all-back-top {
+    body.read-all .closing-folio .nav-btn.read-all-back-top {
       display: inline-flex;
     }
 
-    .read-all-back-top {
+    .nav-btn.read-all-back-top {
       display: none;
       margin-top: 1.5rem;
     }
@@ -445,11 +456,72 @@
       inset: 0;
       background:
         radial-gradient(circle at 50% 34%, transparent 22%, rgba(8, 13, 26, 0.45) 100%),
-        linear-gradient(180deg, rgba(8, 13, 26, 0.16) 0%, rgba(8, 13, 26, 0.42) 66%, #0c1120 100%);
+        radial-gradient(circle at 50% 96%, rgba(203, 178, 130, 0.14), transparent 58%),
+        linear-gradient(180deg, rgba(8, 13, 26, 0.14) 0%, rgba(8, 13, 26, 0.36) 62%, #0b1020 100%);
     }
 
     .cover-content {
-      padding: clamp(1.7rem, 5vw, 2.35rem) clamp(1.45rem, 6vw, 2.5rem) clamp(2.1rem, 5vw, 2.75rem);
+      position: relative;
+      z-index: 2;
+      padding: 0 clamp(1.45rem, 6vw, 2.5rem) clamp(2.1rem, 5vw, 2.75rem);
+    }
+
+    /* Matte champagne-gold embossed wax seal overlapping cover fade */
+    .cover-seal-btn {
+      position: relative;
+      z-index: 3;
+      width: 3.35rem;
+      height: 3.35rem;
+      margin: -1.68rem auto 1.05rem;
+      padding: 0;
+      border: none;
+      border-radius: 9999px;
+      background: transparent;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      filter: drop-shadow(0 8px 18px rgba(2, 5, 14, 0.65));
+      transition: transform 0.38s var(--ease-calm), opacity 0.35s ease, filter 0.35s ease;
+    }
+
+    .cover-seal-btn:hover {
+      transform: scale(1.06);
+      filter: drop-shadow(0 10px 24px rgba(203, 178, 130, 0.28));
+    }
+
+    .cover-seal-btn.unsealing {
+      transform: scale(1.22);
+      opacity: 0;
+      filter: drop-shadow(0 0 28px rgba(220, 193, 142, 0.55));
+    }
+
+    .star-divider {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.7rem;
+      width: 7.5rem;
+      margin: 1.15rem auto;
+      opacity: 0;
+      transform: translateY(6px);
+      animation: riseIn 0.85s var(--ease-calm) 0.62s forwards;
+    }
+
+    .star-divider-line {
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(203, 178, 130, 0.68));
+    }
+
+    .star-divider-line.right {
+      background: linear-gradient(90deg, rgba(203, 178, 130, 0.68), transparent);
+    }
+
+    .star-divider-glyph {
+      color: var(--champagne);
+      font-size: 0.72rem;
+      line-height: 1;
     }
 
     .cover-kicker {
@@ -706,10 +778,22 @@
     }
 
     .closing-divider {
-      width: 4.5rem;
-      height: 1px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.7rem;
+      width: 8rem;
       margin: 1.25rem auto 1.1rem;
-      background: linear-gradient(90deg, transparent, rgba(203, 178, 130, 0.65), transparent);
+    }
+
+    .closing-divider .star-divider-line {
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(203, 178, 130, 0.68));
+    }
+
+    .closing-divider .star-divider-line.right {
+      background: linear-gradient(90deg, rgba(203, 178, 130, 0.68), transparent);
     }
 
     .happy-ny {
@@ -731,9 +815,25 @@
 
     .signature {
       margin-top: 1.05rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.9rem;
       opacity: 0;
       transform: translateY(8px);
       transition: opacity 0.9s var(--ease-calm) 0.52s, transform 0.9s var(--ease-calm) 0.52s;
+    }
+
+    .signature-text {
+      text-align: left;
+    }
+
+    .sig-seal {
+      width: 2.65rem;
+      height: 2.65rem;
+      flex-shrink: 0;
+      opacity: 0.92;
+      filter: drop-shadow(0 4px 12px rgba(2, 5, 14, 0.55));
     }
 
     .screen.active .signature {
@@ -797,16 +897,24 @@
     }
 
     .song-disc {
-      width: 2.35rem;
-      height: 2.35rem;
-      border-radius: 9999px;
+      width: 2.55rem;
+      height: 2.55rem;
+      border-radius: 0.45rem;
       flex-shrink: 0;
-      border: 1px solid rgba(203, 178, 130, 0.4);
-      background: radial-gradient(circle, rgba(203, 178, 130, 0.2) 0%, rgba(15, 21, 36, 0.9) 68%);
+      border: 1px solid rgba(203, 178, 130, 0.36);
+      background: #0b0e17;
+      overflow: hidden;
       display: flex;
       align-items: center;
       justify-content: center;
-      color: var(--champagne);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
+    }
+
+    .song-art {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
     }
 
     .song-meta {
@@ -1064,9 +1172,28 @@
           <div class="cover-photo-scrim" aria-hidden="true"></div>
         </div>
         <div class="cover-content">
+          <button type="button" class="cover-seal-btn" id="coverSealBtn" aria-label="Break wax seal and open letter">
+            <svg viewBox="0 0 64 64" width="54" height="54" aria-hidden="true">
+              <defs>
+                <radialGradient id="sealWaxCover" cx="35%" cy="30%" r="72%">
+                  <stop offset="0%" stop-color="#3a2f1e" />
+                  <stop offset="55%" stop-color="#1f1b18" />
+                  <stop offset="100%" stop-color="#101219" />
+                </radialGradient>
+              </defs>
+              <path d="M32 3c5.2.3 10.1 1.4 14.3 4.2 4.3 2.9 8.2 6.8 10.6 11.4 2.4 4.7 3.8 9.9 3.5 15.2-.3 5.2-2.2 10.2-5.4 14.3-3.2 4.2-7.4 7.7-12.3 9.7-4.9 2-10.3 2.9-15.6 2.1-5.2-.8-10.1-3-14-6.4-3.9-3.4-6.9-7.8-8.3-12.8-1.4-5-1.4-10.4.3-15.4 1.7-5 4.9-9.5 9.1-12.8C18.4 6.1 25.1 2.7 32 3Z" fill="url(#sealWaxCover)" stroke="rgba(220,193,142,0.72)" stroke-width="1.4" />
+              <circle cx="32" cy="32" r="22" fill="none" stroke="rgba(220,193,142,0.46)" stroke-width="1" />
+              <circle cx="32" cy="32" r="19" fill="none" stroke="rgba(220,193,142,0.22)" stroke-width="0.7" stroke-dasharray="1.8 2.4" />
+              <text x="32" y="39" text-anchor="middle" fill="#e5cca0" font-family="'Cormorant Garamond', Georgia, serif" font-style="italic" font-weight="600" font-size="25">S</text>
+            </svg>
+          </button>
           <p class="cover-kicker">A Kept Note &middot; December 2026</p>
           <h1 class="cover-title">Before the Year Turns...</h1>
-          <div class="cover-rule" aria-hidden="true"></div>
+          <div class="star-divider" aria-hidden="true">
+            <span class="star-divider-line"></span>
+            <span class="star-divider-glyph">&#10022;</span>
+            <span class="star-divider-line right"></span>
+          </div>
           <p class="cover-sub">A few quiet words saved before midnight.</p>
           <button type="button" class="open-btn" id="openBtn">
             <span>Open Your Letter</span>
@@ -1164,7 +1291,6 @@
           <p class="letter-p">
             As we begin another year, my prayer is that we keep growing and exploring more in technology, business, and the opportunities ahead of us while sharing many more moments like the one we had on our dinner date. Wishing you an amazing start to the year and the fulfilment of the goals we&rsquo;ve set for ourselves.
           </p>
-          <p class="letter-pause">And yeah, if I have to be asked...</p>
         </div>
         <nav class="folio-nav" aria-label="Letter navigation">
           <button type="button" class="nav-btn" data-go="prev">&larr; Back</button>
@@ -1184,25 +1310,39 @@
           </p>
         </div>
 
-        <div class="closing-divider" aria-hidden="true"></div>
+        <div class="closing-divider" aria-hidden="true">
+          <span class="star-divider-line"></span>
+          <span class="star-divider-glyph">&#10022;</span>
+          <span class="star-divider-line right"></span>
+        </div>
 
         <p class="happy-ny">Happy New Year.</p>
 
         <div class="signature">
-          <p class="signature-closing">With appreciation,</p>
-          <p class="signature-name">Solomon</p>
+          <div class="signature-text">
+            <p class="signature-closing">With appreciation,</p>
+            <p class="signature-name">Solomon</p>
+          </div>
+          <svg class="sig-seal" viewBox="0 0 64 64" aria-hidden="true">
+            <defs>
+              <radialGradient id="sealWaxSig" cx="35%" cy="30%" r="72%">
+                <stop offset="0%" stop-color="#3a2f1e" />
+                <stop offset="55%" stop-color="#1f1b18" />
+                <stop offset="100%" stop-color="#101219" />
+              </radialGradient>
+            </defs>
+            <path d="M32 3c5.2.3 10.1 1.4 14.3 4.2 4.3 2.9 8.2 6.8 10.6 11.4 2.4 4.7 3.8 9.9 3.5 15.2-.3 5.2-2.2 10.2-5.4 14.3-3.2 4.2-7.4 7.7-12.3 9.7-4.9 2-10.3 2.9-15.6 2.1-5.2-.8-10.1-3-14-6.4-3.9-3.4-6.9-7.8-8.3-12.8-1.4-5-1.4-10.4.3-15.4 1.7-5 4.9-9.5 9.1-12.8C18.4 6.1 25.1 2.7 32 3Z" fill="url(#sealWaxSig)" stroke="rgba(220,193,142,0.72)" stroke-width="1.4" />
+            <circle cx="32" cy="32" r="22" fill="none" stroke="rgba(220,193,142,0.46)" stroke-width="1" />
+            <circle cx="32" cy="32" r="19" fill="none" stroke="rgba(220,193,142,0.22)" stroke-width="0.7" stroke-dasharray="1.8 2.4" />
+            <text x="32" y="39" text-anchor="middle" fill="#e5cca0" font-family="'Cormorant Garamond', Georgia, serif" font-style="italic" font-weight="600" font-size="25">S</text>
+          </svg>
         </div>
 
         <!-- Subtle Song Companion (no autoplay, no lyrics) -->
         <div class="song-card" role="group" aria-label="Dedicated song">
           <div class="song-left">
-            <div class="song-disc" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
-                stroke-linecap="round" stroke-linejoin="round">
-                <path d="M9 18V5l12-2v13" />
-                <circle cx="6" cy="18" r="3" />
-                <circle cx="18" cy="16" r="3" />
-              </svg>
+            <div class="song-disc">
+              <img src="./assets/before-the-year-turns/sweet-home-cover.jpg" alt="Sweet Home album cover" class="song-art" />
             </div>
             <div class="song-meta">
               <p class="song-kicker">A Song for This Note</p>
@@ -1367,15 +1507,25 @@
         });
 
         current = clamped;
-        // Support ?view=scroll deep-link directly from app or WhatsApp
-        if (new URLSearchParams(window.location.search).get('view') === 'scroll') {
-          setReadAll(true);
+        updateChrome();
+      }
+
+      const coverSealBtn = document.getElementById('coverSealBtn');
+      function unsealAndOpen() {
+        if (readAllMode) return;
+        if (coverSealBtn) {
+          coverSealBtn.classList.add('unsealing');
+          window.setTimeout(() => goTo(1), 240);
+          window.setTimeout(() => coverSealBtn.classList.remove('unsealing'), 900);
         } else {
-          updateChrome();
+          goTo(1);
         }
       }
 
-      openBtn.addEventListener('click', () => goTo(1));
+      openBtn.addEventListener('click', unsealAndOpen);
+      if (coverSealBtn) {
+        coverSealBtn.addEventListener('click', unsealAndOpen);
+      }
       replayBtn.addEventListener('click', () => {
         // Restart subtle cover animations cleanly
         const coverPhoto = document.querySelector('.cover-photo');
